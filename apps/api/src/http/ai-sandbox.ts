@@ -33,7 +33,9 @@ export function aiSandboxModule(deps: AppDeps) {
     const candidate = { ...talent, instructions: [...talent.instructions.filter(i => i.situation !== b.situation), { id: 'candidate', scope: 'talent' as const, situation: b.situation, text: b.candidateText, version: 'candidate' }] }
     // ponytail: the model call runs inside the idempotency transaction (≤ timeout); move it out if sandbox calls get long.
     const stored = await db.$transaction(tx => once(tx, { actorUserId: a.userId, routeKey: 'ai.instruction-test', requestKey: b.requestKey }, b, async () => {
-      const r = await runTask(ai.client, dailyTopics, { talent: candidate, date: new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10), recentThemes: [] }, { model: ai.model, timeoutMs: 30_000 })
+      // ponytail: the sandbox tests the instructions without today's news (no web search cost per test); weekday from today.
+      const today = new Date(Date.now() + 9 * 3_600_000), date = today.toISOString().slice(0, 10), weekday = '日月火水木金土'[today.getUTCDay()] + '曜日'
+      const r = await runTask(ai.client, dailyTopics, { talent: candidate, date, weekday, recentThemes: [], trends: [] }, { model: ai.model, timeoutMs: 30_000 })
       for (const u of r.usage) await tx.$executeRaw`INSERT INTO public.ai_usage_events(talent_id,model,input_tokens,output_tokens,request_ref,cached_input_tokens,reasoning_tokens,payer,task_key)
         VALUES(NULL,${ai.model},${u.inputTokens},${u.outputTokens},${u.requestRef},${u.cachedTokens},${u.reasoningTokens},'adesso','task.instruction_sandbox')`
       return { status: 200, body: { output: r.data, promptVersion: ref(dailyTopics.prompt), usage: { inputTokens: r.usage.reduce((n, u) => n + u.inputTokens, 0), outputTokens: r.usage.reduce((n, u) => n + u.outputTokens, 0) } } }

@@ -13,6 +13,11 @@ import { activeGrant, type TokenVerifier } from './auth.ts'
 // Manager MCP for ChatGPT (agent_spec/ai-core/API_DESIGN.md §6, ADR-14): ChatGPT runs the reasoning; every MCP tool is a call into the
 // same Control Plane / reader functions as the agent tools, no internal LLM. No confirm tool: the person confirms in the PWA
 // (/pwa/confirm/{id}, Manager aal2 session). Stateless Streamable HTTP: one server + transport per request, JSON responses.
+// Sent once at MCP initialize: the workflow across tools, so ChatGPT uses them in the right order.
+const MCP_INSTRUCTIONS = 'AI育成OS のタレント管理ツール。タレントを指定するときは、まず talent_search で talentId を得る。'
+  + '変更するときは context_read で現在の内容と version を読み、*_prepare で変更案を作る。*_prepare は保存しない。'
+  + '返った confirmUrl をマネージャーに渡し、確認ページで保存してもらう。保存されたかは proposal_status で確かめ、state=consumed になるまで「保存した」と書かない。'
+
 export function mcpModule(deps: AppDeps, verify: TokenVerifier) {
   const app = new Hono(), db = deps.db, proposals = deps.control!.proposals
   const resource = deps.env.MCP_RESOURCE_URL ?? 'http://localhost/mcp'
@@ -32,7 +37,7 @@ export function mcpModule(deps: AppDeps, verify: TokenVerifier) {
     if (!grant) return unauthorized('invalid_token')
     const ctx: AppRunContext = { actor, channel: 'manager_mcp', runId: null, conversationId: null, grantId: grant.id,
       pack: { kind: 'manager', today: new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) }, services: { db, proposals }, events: [] }
-    const server = new McpServer({ name: 'ai-talent-os', version: '1.0.0' })
+    const server = new McpServer({ name: 'ai-talent-os', version: '1.0.0' }, { instructions: MCP_INSTRUCTIONS })
     const result = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data) }], structuredContent: data as Record<string, unknown> })
     const failure = (e: unknown) => { const err = toolError(e); return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify(err) }], structuredContent: err } }
     for (const d of TOOLS.filter(t => t.ready && t.channels.includes('manager_mcp') && grant.capabilities.includes(t.capability))) {

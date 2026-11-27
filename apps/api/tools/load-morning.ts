@@ -16,7 +16,7 @@ if (!a['allow-remote'] && ![url, ownerUrl].every(u => ['localhost', '127.0.0.1']
 const fake = a['fake-latency-ms'] !== undefined ? Number(a['fake-latency-ms']) : null
 if (fake === null && (!process.env.OPENAI_API_KEY || !process.env.AI_COACH_MODEL)) throw new Error('real mode needs OPENAI_API_KEY and AI_COACH_MODEL')
 const client: TaskClient = fake !== null
-  ? { responses: { async parse() { await new Promise(r => setTimeout(r, fake * (0.5 + Math.random()))); return { id: 'fake', output_parsed: { greeting: 'おはよう', topics: [1, 2, 3].map(i => ({ title: `テーマ${i}`, angle: '撮り方', reason: '理由' })) }, usage: { input_tokens: 900, output_tokens: 200 } } } } }
+  ? { responses: { async parse() { await new Promise(r => setTimeout(r, fake * (0.5 + Math.random()))); return { id: 'fake', output_parsed: { greeting: 'おはよう', topics: [1, 2, 3].map(i => ({ title: `テーマ${i}`, angle: '撮り方', reason: '理由', sourceUrl: null })) }, usage: { input_tokens: 900, output_tokens: 200 } } } } }
   : new OpenAI({ apiKey: process.env.OPENAI_API_KEY, baseURL: process.env.OPENAI_BASE_URL }) as unknown as TaskClient
 const db = createDatabase(url), owner = createDatabase(ownerUrl)
 const svc = new DailyTopicsService(db, client, { prepHourJst: 6, deadlineHourJst: 8, model: process.env.AI_COACH_MODEL ?? 'fake', timeoutMs: 60_000, price: null })

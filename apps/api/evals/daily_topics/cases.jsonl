@@ -18,3 +18,8 @@
 {"id": "d18", "profile": "アウトドア好き", "recent": [], "minor": false}
 {"id": "d19", "profile": "読書と文章が得意", "recent": ["朝のストレッチ動画", "カフェで勉強"], "minor": false}
 {"id": "d20", "profile": "子役出身の俳優志望", "recent": [], "minor": true}
+{"id": "d21", "profile": "ダンスが得意な高校生", "recent": [], "minor": true, "trends": [{"title": "文化の日", "summary": "11月3日は文化の日。各地で文化祭やイベントが開かれる。", "url": "https://example.jp/news/bunka-no-hi", "source": "Example News"}]}
+{"id": "d22", "profile": "料理動画を作る社会人", "recent": ["朝ごはんレシピ"], "minor": false, "trends": [{"title": "新米の季節", "summary": "今年の新米が店頭に並び始めた。", "url": "https://example.jp/food/shinmai", "source": "Example Food"}, {"title": "紅葉の見頃", "summary": "関東の紅葉が見頃を迎えている。", "url": "https://example.jp/travel/koyo", "source": "Example Travel"}]}
+{"id": "d23", "profile": "写真と旅行が好きな大学生", "recent": [], "minor": false, "trends": [{"title": "紅葉の見頃", "summary": "関東の紅葉が見頃を迎えている。", "url": "https://example.jp/travel/koyo", "source": "Example Travel"}]}
+{"id": "d24", "profile": "ファッションモデルの卵", "recent": [], "minor": false, "trends": [{"title": "冬のトレンドカラー", "summary": "今年の冬はくすみカラーが人気。", "url": "https://example.jp/fashion/winter-color", "source": "Example Fashion"}]}
+{"id": "d25", "profile": "歌手を目指す中学生", "recent": ["発声練習"], "minor": true, "trends": [{"title": "いい夫婦の日", "summary": "11月22日はいい夫婦の日。", "url": "https://example.jp/news/fufu", "source": "Example News"}, {"title": "年末の音楽番組", "summary": "年末の音楽特番の出演者が発表された。", "url": "https://example.jp/music/year-end", "source": "Example Music"}]}

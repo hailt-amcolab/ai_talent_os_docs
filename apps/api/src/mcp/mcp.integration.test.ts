@@ -22,7 +22,7 @@ test('manager MCP: auth + grant, tools, proposal → PWA confirm → status, rev
   const sessions = new Map<string, { userId: string; aal: 'aal1' | 'aal2' }>(), mcpTokens = new Map<string, { managerUserId: string; clientId: string }>()
   const auth = { authenticate: async (tk: string) => { const id = sessions.get(tk); if (!id) throw new AppError('AUTH_REQUIRED', 401); return { ...id, sessionId: 's', email: 'e', factors: [] } } } as unknown as AuthService
   const taskCalls: unknown[] = []
-  const fakeAi: TaskClient = { responses: { async parse(body) { taskCalls.push(body); return { id: 'resp_x', output_parsed: { greeting: 'おはよう', topics: [1, 2, 3].map(i => ({ title: `T${i}`, angle: 'a', reason: 'r' })) }, usage: { input_tokens: 300, output_tokens: 80 } } } } }
+  const fakeAi: TaskClient = { responses: { async parse(body) { taskCalls.push(body); return { id: 'resp_x', output_parsed: { greeting: 'おはよう', topics: [1, 2, 3].map(i => ({ title: `T${i}`, angle: 'a', reason: 'r', sourceUrl: null })) }, usage: { input_tokens: 300, output_tokens: 80 } } } } }
   const app = createApp({ env, db, auth, pwa: {} as NonNullable<AppDeps['pwa']>, agent: agentServices(db), control: controlServices(env, db), ai: { client: fakeAi, model: 'fake' } },
     async tk => mcpTokens.get(tk) ?? null)
   let rpcId = 0
@@ -105,7 +105,7 @@ test('manager MCP: auth + grant, tools, proposal → PWA confirm → status, rev
   await t.test('instruction sandbox: candidate applied, nothing written but usage; idempotent; aal2 only', async () => {
     const key = randomUUID(), body = { requestKey: key, talentId: tal.id, situation: 'theme_suggestions', candidateText: '必ず屋外で撮影できるテーマにする' }
     const r1 = await rest('mgr', 'POST', '/api/v1/admin/ai/instruction-tests', body)
-    assert.equal(r1.status, 200); assert.equal(r1.body.output.topics.length, 3); assert.equal(r1.body.promptVersion, 'task.daily_topics@1')
+    assert.equal(r1.status, 200); assert.equal(r1.body.output.topics.length, 3); assert.equal(r1.body.promptVersion, 'task.daily_topics@2')
     assert.match(JSON.stringify(taskCalls.at(-1)), /必ず屋外で撮影できるテーマにする/)
     const r2 = await rest('mgr', 'POST', '/api/v1/admin/ai/instruction-tests', body)
     assert.deepEqual(r2.body, r1.body); assert.equal(taskCalls.length, 1) // replay: stored response, no second model call

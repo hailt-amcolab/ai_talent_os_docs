@@ -41,12 +41,16 @@ for (const r of [dispatchRedis, workerRedis]) r.on('error', () => log('warn', 'R
 type Source = { leaseDue(n: number): Promise<Array<{ eventId: string; sequence: bigint; token: string }>>; releaseDispatch(id: string, token: string, o: 'enqueued' | 'failed' | 'still_queued'): Promise<void> }
 // attempts=1: a job is only transport; recovery goes through the DB, never a blind BullMQ retry.
 const lanes = [
-  { name: 'agent-interactive', source: conversations as Source, handle: (id: string) => runAgentEvent(runtime, id), concurrency: env.AGENT_INTERACTIVE_CONCURRENCY },
-  { name: 'ai-tasks', source: daily as Source, handle: (id: string) => daily.run(id), concurrency: 2 },
+  { name: 'agent-interactive', source: conversations as Source, handle: (id: string) => runAgentEvent(runtime, id), concurrency: env.AGENT_INTERACTIVE_CONCURRENCY, perMinute: env.AGENT_JOBS_PER_MINUTE },
+  { name: 'ai-tasks', source: daily as Source, handle: (id: string) => daily.run(id), concurrency: 2, perMinute: env.AI_TASK_JOBS_PER_MINUTE },
 ].map(l => {
   const queue = new Queue(l.name, { connection: dispatchRedis, prefix })
+  // ponytail: limiter counts jobs, not model requests/tokens; TPM bursts are left to the SDK's 429 backoff and the OpenAI project
+  // spend limit (dashboard). Per-request token budgeting only if VT-09 shows 429s at peak. Waiting jobs stay 'pending' runs in the DB
+  // (the reconciler only touches expired 'running' leases), so a limited job is delayed, never lost.
   const worker = new Worker(l.name, async job => { const result = await l.handle(String(job.data.eventId)); log('info', 'JOB_DONE', { queue: l.name, jobId: job.id, result }); return result },
-    { connection: workerRedis, prefix, concurrency: l.concurrency, lockDuration: env.AGENT_COMPUTE_TIMEOUT_MS + 30_000 })
+    { connection: workerRedis, prefix, concurrency: l.concurrency, lockDuration: env.AGENT_COMPUTE_TIMEOUT_MS + 30_000,
+      ...(l.perMinute ? { limiter: { max: l.perMinute, duration: 60_000 } } : {}) })
   worker.on('failed', (job, e) => log('error', 'JOB_FAILED', { queue: l.name, jobId: job?.id, error: e.name }))
   return { ...l, queue, worker }
 })
@@ -73,14 +77,14 @@ function every(ms: number, name: string, fn: () => Promise<unknown>) {
 }
 const timers = [
   every(1_000, 'DISPATCH', dispatch),
-  every(60_000, 'SCHEDULE', async () => { const n = await daily.schedule(); if (n) log('info', 'SCHEDULED', { dailyTopics: n }) }),
+  every(60_000, 'SCHEDULE', async () => { const t = await daily.scheduleTrends(), n = await daily.schedule(); if (n || t) log('info', 'SCHEDULED', { dailyTrends: t, dailyTopics: n }) }),
   every(10_000, 'RECONCILE', async () => {
     const runs = await conversations.reconcile(), tasks = await daily.reconcile(), expired = await proposals.expireDue(), exports = await reclaimExports(db)
     if (runs.requeued || runs.lost || runs.dispatch || tasks || expired || exports) log('info', 'RECONCILED', { runs, tasks, expiredProposals: expired, exports })
   }),
   every(3_000, 'EFFECTS', async () => { const r = await runProfileExports(db, exporter); if (Object.keys(r).length) log('info', 'EFFECTS', r) }),
 ]
-log('info', 'WORKER_STARTED', { queues: lanes.map(l => l.name), prefix, model: env.AI_COACH_MODEL, writes: env.ENABLE_AGENT_WRITES, onedrive: !!exporter, usagePriced: !!price })
+log('info', 'WORKER_STARTED', { queues: lanes.map(l => ({ name: l.name, concurrency: l.concurrency, perMinute: l.perMinute ?? null })), prefix, model: env.AI_COACH_MODEL, writes: env.ENABLE_AGENT_WRITES, onedrive: !!exporter, usagePriced: !!price })
 
 // Stop taking work, let running jobs finish (heartbeats keep going), then close Redis and DB. Hard deadline > model timeout.
 let stopping = false

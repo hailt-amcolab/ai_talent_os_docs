@@ -53,7 +53,7 @@ const history = defineTool({
 const field = text(PROFILE_FIELD_MAX).optional()
 const profilePrepare = defineTool({
   name: 'profile_prepare', capability: 'talent_profile.prepare', channels: ['manager_ui', 'manager_mcp'], writes: true, ready: true,
-  description: 'タレントのプロフィール変更案を作る(まだ保存しない)。expectedVersion は context_read で見たプロフィールの version(まだないときは "0")。マネージャーが画面のカードで確認して保存すると、システムが保存する。',
+  description: 'タレントのプロフィール変更案を作る(まだ保存しない)。expectedVersion は context_read で見たプロフィールの version(まだないときは "0")。マネージャーが変更案を確認して保存すると、システムが保存する。',
   parameters: z.object({ talentId: uuid, expectedVersion: version, patch: z.object({ profile: field, direction: field, hobbiesSkills: field, futureGoal: field, tone: field }).strict() }).strict(),
   run: (a, ctx) => ctx.services.proposals.prepare<ProfileInput>(manager(ctx), ctx.channel, 'talent_profile.update',
     { talentId: a.talentId, expectedVersion: a.expectedVersion, patch: Object.fromEntries(Object.entries(a.patch).filter(([, v]) => v != null)) }, { idempotencyKey: keyOf(ctx, 'profile_prepare', a), runId: ctx.runId, clientGrantId: ctx.grantId }),

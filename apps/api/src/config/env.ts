@@ -47,6 +47,10 @@ const Env = z.object({
   AGENT_MODEL_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(45_000),
   AGENT_APPROVAL_TTL_SECONDS: z.coerce.number().int().min(30).max(86_400).default(600),
   AGENT_INTERACTIVE_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(1),
+  // BullMQ limiter per lane (jobs started per minute, shared by all workers of the queue). Unset = no limiter. Worst-case model
+  // requests/min of the agent lane ≈ value × AGENT_MODEL_MAX_STEPS; size it below the OpenAI project RPM (AI_RUNTIME_DESIGN.md §6).
+  AGENT_JOBS_PER_MINUTE: z.preprocess(blank, z.coerce.number().int().min(1).max(10_000).optional()),
+  AI_TASK_JOBS_PER_MINUTE: z.preprocess(blank, z.coerce.number().int().min(1).max(10_000).optional()),
   // Messages per person to the AI (AI_RUNTIME_DESIGN.md §6.4): technical abuse/cost guard, not a business limit.
   AGENT_RATE_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
   AGENT_RATE_PER_DAY: z.coerce.number().int().min(1).max(100_000).default(200),

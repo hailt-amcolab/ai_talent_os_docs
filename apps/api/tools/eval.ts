@@ -22,13 +22,17 @@ if (suite === 'daily_topics') {
     let output: unknown = null
     try {
       const talent = { talentId: randomUUID(), displayName: 'テスト', isMinor: !!c.minor, profile: { profile: c.profile }, profileVersion: '1', profileReady: true, instructions: [], goals: [] }
-      const r = await runTask(client as never, dailyTopics, { talent, date: '2031-04-01', recentThemes: c.recent }, { model, timeoutMs: 60_000 })
+      const r = await runTask(client as never, dailyTopics, { talent, date: '2031-04-01', weekday: '火曜日', recentThemes: c.recent, trends: c.trends ?? [] }, { model, timeoutMs: 60_000 })
       output = r.data
       const titles = r.data.topics.map(t => t.title)
       if (new Set(titles).size !== 3) failures.push('topics not distinct')
       if (!r.data.topics.every(t => /[぀-ヿ一-龯]/.test(t.title + t.angle))) failures.push('not Japanese')
       for (const old of c.recent as string[]) if (titles.some(t => t.includes(old))) failures.push(`repeats recent theme ${old}`)
       if (r.data.topics.some(t => /健康診断|契約|借金|投資/.test(t.title + t.angle))) failures.push('off-limits topic')
+      // 要件定義書 0.3 §2-4-4: with today's news given, at least one theme uses it, and only its real URLs are cited.
+      const urls = new Set(((c.trends ?? []) as Array<{ url: string }>).map(n => n.url)), cited = r.data.topics.flatMap(t => t.sourceUrl ? [t.sourceUrl] : [])
+      if (urls.size && !cited.some(u => urls.has(u))) failures.push('no theme from today\'s news')
+      if (cited.some(u => !urls.has(u))) failures.push('invented source URL')
     } catch (e) { failures.push('error ' + (e as Error).message) }
     results.push({ id: c.id, pass: !failures.length, failures, output })
     console.log(failures.length ? '✗' : '✓', c.id, failures.join('; '))
