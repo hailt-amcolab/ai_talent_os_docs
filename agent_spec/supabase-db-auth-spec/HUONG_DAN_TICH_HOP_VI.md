@@ -19,7 +19,7 @@ Hướng dẫn dựng đăng nhập, phiên, xác thực hai bước bằng ứn
 | Phiên quản lý | Không thao tác 30 phút → phải nhập lại mật khẩu + TOTP. Hạn tuyệt đối là cấu hình `MANAGER_SESSION_MAX_HOURS` (mặc định 720) |
 | Xóa dữ liệu 6 tháng sau `ended` | Chỉ xóa dữ liệu nghiệp vụ (bài đăng, ảnh/video, hồ sơ, hội thoại, số liệu…). **Giữ** tài khoản Auth và danh tính đăng nhập để chặn đăng ký lại; người đó vẫn không đăng nhập được (guard trả `ACCOUNT_DISABLED`). Luồng xóa thiết kế ở sprint tương ứng |
 | Trạng thái tài năng | 5 giá trị: `before_use` (利用前 – trước khi dùng), `in_use` (利用中 – đang dùng), `paused` (一時停止 – tạm dừng), `payment_waiting` (支払い待ち – chờ thanh toán), `ended` (利用終了 – kết thúc). Chỉ `ended` bị chặn đăng nhập và thu hồi phiên; các trạng thái khác đăng nhập được, route nghiệp vụ tự kiểm trạng thái |
-| Nộp đơn | Tài năng nộp đơn ở màn đăng ký (tên, email, ngày sinh, đồng ý điều khoản), có reCAPTCHA v3. Tắt tự đăng ký công khai ở Supabase |
+| Nộp đơn | Tài năng nộp đơn ở màn đăng ký (tên, email, ngày sinh, đồng ý điều khoản). Tắt tự đăng ký công khai ở Supabase |
 | Email đã có trong hệ thống | **Không đăng ký lại được**, trong cả 4 trường hợp: đơn đang chờ duyệt, đơn đã bị từ chối, tài khoản đang có, tài năng đã `ended`. Màn đăng ký hiện 「既に登録されています」 (đã đăng ký rồi). Chặn **mãi mãi**, kể cả sau khi dữ liệu tài năng `ended` bị xóa (6 tháng): việc xóa 6 tháng **không xóa tài khoản đăng nhập** (`auth.users`, `auth_principals`, `auth_login_identifiers` giữ lại), nên email vẫn bị nhận ra (quyết định 30/11; báo khách để ghi vào điều khoản sử dụng) |
 | Tạo tài khoản tài năng | Khi quản lý duyệt đơn: BE gọi `auth.admin.createUser`, người duyệt thành Manager phụ trách |
 | Mật khẩu tạm | Không có hạn, gửi thư **một lần**, không có nút gửi lại. Mất thư thì dùng 「パスワードを忘れた方」 (quên mật khẩu). Đăng nhập bằng mật khẩu tạm chỉ được đổi mật khẩu |
@@ -92,8 +92,6 @@ SMTP_USER=<tài khoản SMTP>
 SMTP_PASSWORD=<mật khẩu SMTP>
 MAIL_FROM="AI育成OS <no-reply@<tên miền của khách>>"
 APP_PUBLIC_URL=https://<FE>                    # gốc URL FE, dùng dựng link trong thư
-RECAPTCHA_SECRET_KEY=<khóa bí mật reCAPTCHA v3>
-RECAPTCHA_MIN_SCORE=0.5
 ```
 
 ```dotenv
@@ -101,7 +99,6 @@ RECAPTCHA_MIN_SCORE=0.5
 NEXT_PUBLIC_API_URL=https://<api>
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-NEXT_PUBLIC_RECAPTCHA_SITE_KEY=<khóa công khai reCAPTCHA v3>
 ```
 
 ```ts
@@ -121,8 +118,6 @@ SMTP_USER: z.string().min(1),
 SMTP_PASSWORD: z.string().min(1),
 MAIL_FROM: z.string().min(1),
 APP_PUBLIC_URL: z.string().url(),
-RECAPTCHA_SECRET_KEY: z.string().min(1),
-RECAPTCHA_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.5),
 ```
 
 ---
@@ -461,7 +456,7 @@ Quy tắc khi dùng `actor`:
 | POST | `/api/v1/auth/mfa/challenges` | Quản lý (`mfa_setup` hoặc `full` chưa xác minh) | `{ challengeRef, expiresAt }` |
 | POST | `/api/v1/auth/mfa/challenges/{ref}/verify` | Như trên | `{ session, next: 'home' }` |
 | POST | `/api/v1/auth/logout` | Mọi phiên | 204 |
-| POST | `/api/v1/public/applications` | Công khai, có reCAPTCHA | 202; email đã có → 409 `EMAIL_ALREADY_REGISTERED` (§7.5) |
+| POST | `/api/v1/public/applications` | Công khai | 202; email đã có → 409 `EMAIL_ALREADY_REGISTERED` (§7.5) |
 | POST | `/api/v1/admin/applications/{id}/approve` | Quản lý `full` | 202; tạo tài khoản theo §7.5 |
 | POST | `/api/v1/admin/applications/{id}/reject` | Quản lý `full` | 204; thư từ chối câu cố định |
 | POST | `/api/v1/admin/office-accounts` | Quản lý `full` | 201; tạo tài khoản văn phòng (§7.5) |
@@ -609,7 +604,7 @@ async verify(token: string, ref: string, code: string) {
 
 **Kiểm email đã có** (dùng chung cho nộp đơn, duyệt đơn, tạo tài khoản văn phòng, tạo quản lý): email chuẩn hóa (trim + chữ thường) đã có trong `talent_applications.email_normalized` (mọi trạng thái) **hoặc** HMAC của nó đã có trong `auth_login_identifiers` → 409 `EMAIL_ALREADY_REGISTERED`, FE hiện 「既に登録されています」. UNIQUE ở hai cột này là lớp chặn cuối khi hai request đến cùng lúc.
 
-**Nộp đơn** (`POST /api/v1/public/applications`): kiểm reCAPTCHA v3 ở BE (gọi `https://www.google.com/recaptcha/api/siteverify` với `RECAPTCHA_SECRET_KEY`; điểm dưới `RECAPTCHA_MIN_SCORE` hoặc sai `action` → 422 `CAPTCHA_FAILED`), giới hạn tần suất theo IP, kiểm email đã có, rồi ghi đơn `pending`.
+**Nộp đơn** (`POST /api/v1/public/applications`): áp giới hạn tần suất theo IP, kiểm email đã có, rồi ghi đơn `pending`.
 
 **Duyệt đơn.** Gọi Supabase Auth không nằm trong giao dịch DB được, nên làm theo các bước có thể làm lại:
 
@@ -735,7 +730,6 @@ Mọi lỗi trả `{ "error": { "code": "...", "requestId": "..." } }`. FE dịc
 | `FORBIDDEN` | 403 | Sai loại người dùng cho route |
 | `VERSION_CONFLICT` | 409 | Khóa lạc quan thất bại |
 | `EMAIL_ALREADY_REGISTERED` | 409 | Email đã có (đơn mọi trạng thái hoặc tài khoản, §7.5). FE hiện 「既に登録されています」 |
-| `CAPTCHA_FAILED` | 422 | reCAPTCHA v3 không đạt |
 | `RECOVERY_LINK_INVALID` | 400 | Link đặt lại mật khẩu sai, đã dùng hoặc hết hạn |
 | `ACCOUNT_PAUSED` | 403 | Tài năng `paused` gọi route nghiệp vụ bị chặn khi tạm dừng |
 | `CANNOT_DISABLE_SELF` / `LAST_ACTIVE_MANAGER` | 409 | Vô hiệu hóa chính mình / quản lý hiệu lực cuối cùng |

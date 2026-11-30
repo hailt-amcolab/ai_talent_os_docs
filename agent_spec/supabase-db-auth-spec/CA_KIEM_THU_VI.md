@@ -23,7 +23,7 @@ Script dựng một Postgres tạm dưới `/tmp`, chạy đủ migration, tạo
 - `TEST_DATABASE_URL`: LOGIN runtime `talent_api`, dùng để kiểm quyền thật của runtime (DB-04…DB-07 và mọi ca qua API).
 - `TEST_OWNER_DATABASE_URL`: chủ sở hữu, chỉ để tạo dữ liệu mẫu và thử dữ liệu sai.
 
-Script `tools/test-local.sh` do dự án viết. File test auth (`src/modules/auth/auth.integration.test.ts`) phải nằm trong danh sách bộ tích hợp của script này. Bộ gửi thư và reCAPTCHA dùng bản giả (ghi lại thư đã gửi, trả điểm cấu hình được), không gọi SMTP hay Google thật.
+Script `tools/test-local.sh` do dự án viết. File test auth (`src/modules/auth/auth.integration.test.ts`) phải nằm trong danh sách bộ tích hợp của script này. Bộ gửi thư dùng bản giả (ghi lại thư đã gửi), không gọi SMTP thật.
 
 ### 1.2. Khung test
 
@@ -176,8 +176,7 @@ Thử "đã qua 30 phút" mà không phải chờ: sửa thẳng dòng trong DB 
 
 | Mã | Bước | Kết quả mong đợi |
 |---|---|---|
-| AU-R01 | Nộp đơn hợp lệ, reCAPTCHA đạt | 202; đơn `pending`, `email_normalized` là email đã trim, chữ thường |
-| AU-R02 | Nộp đơn với điểm reCAPTCHA dưới ngưỡng | 422 `CAPTCHA_FAILED`; không có đơn |
+| AU-R01 | Nộp đơn hợp lệ sau khi qua kiểm tra đầu vào công khai | 202; đơn `pending`, `email_normalized` là email đã trim, chữ thường |
 | AU-R03 | Nộp lại cùng email (khác hoa thường, có khoảng trắng) khi đơn trước đang `pending`, đã `rejected`; email của tài năng đang dùng, của tài năng `ended`, của tài khoản văn phòng, của quản lý | Cả 6 trường hợp 409 `EMAIL_ALREADY_REGISTERED`; không có đơn mới |
 | AU-R04 | Hai request nộp cùng email gửi song song | Đúng một đơn được tạo; request kia 409 |
 | AU-R05 | Duyệt đơn | Đơn `approved`; có `auth_principals` (`must_change_password=true`), `talents` (`before_use`), một dòng `talent_manager_assignments` là người duyệt, `auth_login_identifiers`; đúng 1 thư mật khẩu tạm; mật khẩu không có trong DB, nhật ký, outbox |
