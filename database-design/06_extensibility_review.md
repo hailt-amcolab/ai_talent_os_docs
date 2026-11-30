@@ -1,10 +1,6 @@
-> **Căn cứ nghiệp vụ cập nhật26/11:** [Q&A đã trả lời và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). Chỉ cập nhật tài liệu; trạng thái triển khai/DDL và các trigger chặn ghi giữ theo bằng chứng kỹ thuật hiện có. Không coi trả lời nghiệp vụ là phê duyệt schema hoặc mở ghi.
-
 # 06. Tác động yêu cầu mới và khả năng mở rộng DB
 
-> **Cập nhật quyết định 25/11/2026:** Đã đồng bộ nhóm quyết định đã rõ vào nội dung tài liệu. Phân biệt yêu cầu nguồn, SQL hiện có và thiết kế đích chưa có migration. Cấu trúc repository: 13 migration/53 bảng ứng dụng; chưa kiểm DB live. Các ghi chú ngày 18/11 và 23/11 giữ vai trò lịch sử ở phần đã được thay. [Hồ sơ thay đổi](decisions-update-2026-11-25.json); [review và phần còn thiếu](08_full_review_2026-11-25.md).
-
-Bản 1.3 · Cập nhật 25/11/2026 · Người thực hiện: Codex (tác giả cập nhật, chưa có reviewer độc lập).
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 **Có ảnh hưởng đến thiết kế database.** Phần thay đổi chắc chắn ở mức quyết định nguồn gồm trạng thái tạm dừng, quyền hủy lịch, nơi nhận yêu cầu duyệt và bỏ các quy tắc cũ. Đề nghị inbox TikTok và lưu đồng ý phụ huynh đã có trả lời: giữ direct Upload-Post và không lưu hồ sơ phụ huynh. Ranking/voice ngoài phase hiện tại; không giữ ba mục này như quyết định còn chờ khách.
 
@@ -34,8 +30,8 @@ Locator trang dưới đây là số trang PDF thực tế; KS/QA là ô trong w
 | NG và xác nhận lại | KS `20261122!G4:I4`; YK3 P688: AI sửa rồi đặt lịch, không Manager sửa, không Talent xác nhận lại | Luồng chính đã rõ; chỉ timestamp chưa đủ provenance | P-23/P-26; rút xung đột ba nhánh của snapshot 23/11. QA96 ngày26/11: bản mới áp từ lần kiểm sau, giữ lịch đã kiểm. Auto không Manager duyệt; lỗi AI còn thiết kế. |
 | Theo từng SNS và TikTok inbox | KS `20261122!G16:I16/G20:H20`; YK3 P249–250 | Giờ khác nhau theoSNS; hướng TikTok direct đã rõ, chưa có plan/attempt đầy đủ | Thiết kế plan/delivery/effect theoSNS; không tạo inbox baseline. Provider capability/tuân thủ do đội kiểm. |
 | Media trước, chọn theo chủ đề | KS F8, K73, F18/F19: không FIFO hoặc tự sinh media AI trong autopost | Đề xuất hàng đợi mỗi ngày 1 video và quan hệ khoảng đăng chưa phù hợp | R05-05/P-12/U-13: tập media của khoảng đăng và bản tham chiếu khi gửi; không thêm counter FIFO |
-| Lưu media | QA No.8 `Q&A!G9/H9`19/11: Supabase/OneDrive | media_assets thiên OneDrive và đường dẫn tạm | P-24: tham chiếu nơi lưu, ownership, URL có hạn, dọn tệp/đối soát; không quy định Supabase luôn chỉ tạm |
-| Profile/readiness | QA101; YK3 P728–735 | Profile/history đã có SQL 25/11; readiness còn No.54/92 | DB nghiệp vụ; OneDrive export versioned. Không chờ khách duyệt lại việc lưu DB. |
+| Lưu media | QA No.8 `Q&A!G9/H9` 19/11: Supabase/OneDrive; chọn Supabase Storage | `media_assets.temp_object_path` là khóa object | P-24: tham chiếu nơi lưu, ownership, URL có hạn, dọn tệp/đối soát |
+| Profile/readiness | QA101; QA No.54/92 | Profile/history đã có bảng; readiness (M-08 「登録完了」) còn thiếu | DB nghiệp vụ; thêm cờ readiness (10) |
 | Nhóm và chỉ thị | YK3 P679/P705/P741/P783–797; QA99 | SQL đã có instruction global/Talent/history; category/membership/assignment còn thiếu | N:N category đã rõ, precedence Talent > category > global đã rõ; chỉ xung đột giữa category còn QA99. |
 | Mục tiêu follower | QA No.14 `Q&A!H15`: theo từng SNS, mặc định 10000 | follower_goals đã có hướng này nhưng chặn ghi | R02-04: rút blocker tổng/theo mạng; vẫn cần version/tích hợp và reconnect No.95. Ngưỡng 25/50/75% chưa chốt |
 | Hội thoại | QA No.7 `Q&A!H8`: Manager xem, Talent được báo trước | Mâu thuẫn riêng tư cũ đã rút | R01-15: không hỏi lại; kiểm guard và manager_view_logs khi triển khai |
@@ -83,7 +79,7 @@ Mức rủi ro migration:
 | Khía cạnh | Đánh giá |
 |---|---|
 | Bảng trung tâm | `talents` và `posts`. Mọi dữ liệu của tài năng đi qua `talent_id`; luồng đăng bài đi qua `posts`. Đổi khóa của hai bảng này là thay đổi lớn nhất có thể có, nhưng không có yêu cầu nào đang chờ đòi đổi khóa |
-| Gắn kết với dịch vụ ngoài | Chỉ là cột mã tham chiếu dạng text (`posting_service_profile_ref`, `provider_member_ref`, `provider_job_ref`, `onedrive_item_id`). Đổi nhà cung cấp chỉ đổi giá trị, không đổi cấu trúc |
+| Gắn kết với dịch vụ ngoài | Chỉ là cột mã tham chiếu dạng text (`posting_service_profile_ref`, `provider_member_ref`, `provider_job_ref`). Đổi nhà cung cấp chỉ đổi giá trị, không đổi cấu trúc |
 | Gắn kết với Supabase Auth | `auth_principals`, `managers`, `talents` có khóa ngoại thật tới `auth.users(id)` (RESTRICT); Prisma coi bảng Auth là bảng bên ngoài. Nếu sau này rời Supabase Auth: đổi đích của các khóa ngoại này và lớp adapter `infra/auth`, giữ nguyên `auth_principals` |
 | Gắn kết với giao diện | Không có bảng nào dựng theo màn hình. Mã màn hình ([AG]) không xuất hiện trong schema; `manager_view_logs.screen` dùng tên chức năng (thông tin, hội thoại, kết quả), không dùng mã màn |
 | Giá trị liệt kê | `text` + CHECK (D-16): thêm giá trị bằng một lệnh đổi CHECK, rủi ro thấp. Hai cột loại thông báo không có CHECK để tránh đổi DB mỗi khi thêm loại |

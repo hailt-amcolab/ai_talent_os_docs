@@ -386,7 +386,7 @@ Chức năng: [7-3](../SCD/EP01_Danh_tinh_va_quyen_truy_cap/7-3_Doi_trang_thai_t
 **MEDIUM · Thiếu vận hành lưu trữ · G11/G17/G19**  
 Chức năng: [6-3](../SCD/EP05_Tu_lieu_va_video_AI/6-3_Gui_anh_va_video.md), [6-4](../SCD/EP05_Tu_lieu_va_video_AI/6-4_Luu_tu_lieu.md), [5-3](../SCD/EP05_Tu_lieu_va_video_AI/5-3_Xem_va_xu_ly_video_da_tao.md), [4-3](../SCD/EP04_Tao_noi_dung_bai_dang/4-3_Chap_nhan_ban_nhap.md). Theo dõi: C2; S05-02/03; Q&A No.8/55/70 Open.
 
-- **Bằng chứng:** Biên bản action9 chờ xử lý đầy OneDrive; guide có ONEDRIVE_QUOTA_EXCEEDED và SCD 6-4 giữ bản tạm theo bài cuối/auto period, nhưng chưa khép kín xóa tay trên OneDrive, quota cả kho và media đang giữ cho job/lịch.
+- **Bằng chứng:** (30/11/2026: media chuyển sang Supabase Storage, rủi ro dung lượng nay ở Storage.) Biên bản action9 chờ xử lý đầy OneDrive; guide có ONEDRIVE_QUOTA_EXCEEDED và SCD 6-4 giữ bản tạm theo bài cuối/auto period, nhưng chưa khép kín xóa tay trên OneDrive, quota cả kho và media đang giữ cho job/lịch.
 - **Ảnh hưởng:** Lịch không tải được file, xóa nhầm tư liệu dùng chung, tiếp nhận upload vô hạn khi bản chính đầy.
 - **Phương án sửa/điều kiện đóng:** Định nghĩa ready/transferring/missing, reference/reservation, ngưỡng quota/cảnh báo, đường cleanup và phục hồi khi Manager xóa file; không xóa theo tuổi đơn thuần khi còn tham chiếu.
 - **Trade-off:** Giữ media đến kết thúc mọi job tăng chi phí; chặn upload cần thông báo rõ và người xử lý.

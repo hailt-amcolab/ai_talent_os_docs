@@ -75,7 +75,7 @@ Cách đánh dấu trong tài liệu:
 2. **Mỗi loại việc chạy đúng chỗ của nó:**
    - Vercel: giao diện và các lệnh gọi ngắn.
    - Supabase: dữ liệu, đăng nhập, lưu file tạm, hàng đợi việc.
-   - VPS: các việc chạy lâu hoặc chạy theo lịch, như lô buổi sáng, chờ video, lấy kết quả, đồng bộ OneDrive.
+   - VPS: các việc chạy lâu hoặc chạy theo lịch, như lô buổi sáng, chờ video, lấy kết quả, xuất tài liệu sang OneDrive (không chép media).
 3. **Không thêm dịch vụ khi dịch vụ đã có làm được.** Hàng đợi và lịch chạy dùng ngay Postgres của Supabase, không thêm Redis hay một trình lập lịch riêng. Thông báo đẩy dùng chuẩn Web Push tự gửi, không thuê dịch vụ ngoài. Có thể thay nếu khách chọn khác ở C6.
 4. **Đặt tại Nhật:** Supabase ở vùng Tokyo, hàm của Vercel chạy ở Tokyo, Xserver VPS vốn đặt tại Nhật. Lý do là người dùng ở Nhật và dữ liệu cá nhân nên nằm trong nước. Khách cần đồng ý điểm này (câu I7).
 
@@ -96,11 +96,11 @@ flowchart TB
     AUTH["Auth: email + mật khẩu,<br/>MFA TOTP cho quản lý"]
     DB["Postgres: dữ liệu nghiệp vụ,<br/>hội thoại, nhật ký, cài đặt<br/>+ RLS tách dữ liệu tài năng"]
     Q["Hàng đợi việc (pgmq)<br/>+ lịch chạy (pg_cron)"]
-    ST["Storage: ảnh, video tạm"]
+    ST["Storage: ảnh, video (bản gốc)"]
   end
 
   subgraph VPS["Xserver VPS – container riêng"]
-    WK["Worker: lô buổi sáng, gửi đăng bài,<br/>chờ video, lấy kết quả,<br/>đồng bộ OneDrive, gửi thông báo đẩy"]
+    WK["Worker: lô buổi sáng, gửi đăng bài,<br/>chờ video, lấy kết quả,<br/>xuất tài liệu OneDrive, gửi thông báo đẩy"]
   end
 
   subgraph EXT["Dịch vụ ngoài (hợp đồng của アデッソ)"]
@@ -146,11 +146,11 @@ flowchart TB
 | Đăng nhập | Supabase Auth | Có sẵn email và mật khẩu, đặt lại mật khẩu, MFA TOTP ([SM] tr.28) | EP01 |
 | Cơ sở dữ liệu | Supabase Postgres | Dùng RLS (bảo mật theo dòng) để chặn tài năng xem dữ liệu của người khác ngay ở tầng dữ liệu (1-5, §10-1) | Mọi module |
 | Hàng đợi việc và lịch chạy | Supabase Queues (pgmq) và pg_cron | Có sẵn trong Postgres, không thêm dịch vụ. Lịch đọc giờ từ bảng cài đặt, nên quản lý đổi giờ là áp dụng ngay (§5-6) | EP10 |
-| Ảnh và video tạm | Supabase Storage | Điện thoại tải thẳng lên qua URL ký sẵn. Hàm Vercel giới hạn kích thước dữ liệu gửi lên, video không đi qua được. Nơi lưu chính thức là OneDrive (§7-2); thời gian giữ bản tạm: câu C2 | EP05 |
+| Ảnh và video (bản gốc lâu dài, quyết định người dùng 30/11/2026) | Supabase Storage private | Điện thoại tải thẳng lên qua URL ký sẵn. Hàm Vercel giới hạn kích thước dữ liệu gửi lên, video không đi qua được. Không chép sang OneDrive ([YK2] §7-2 còn ghi OneDrive, cần báo khách); chính sách xóa media cũ còn mở | EP05 |
 | Worker (tiến trình chạy nền) | Container Docker trên Xserver VPS | Việc chạy lâu (lô buổi sáng cho tới 1.000 người, chờ video vài phút) vượt giới hạn thời gian của hàm Vercel. VPS có địa chỉ IP cố định, dùng được nếu GMO hay Microsoft yêu cầu danh sách IP được phép (câu I5) | EP03, EP04, EP05, EP06, EP07 |
 | Thông báo đẩy | Chuẩn Web Push với khóa VAPID (khóa định danh máy chủ gửi), worker tự gửi | Không cần dịch vụ ngoài. iPhone cần iOS 16.4 trở lên và đã thêm ứng dụng vào màn hình chính (§9-1). Chờ câu C6 | EP09 |
 | Gửi thư | Dịch vụ gửi thư giao dịch, gửi từ tên miền của アデッソ, cấu hình làm SMTP riêng cho Supabase Auth | Thư mặc định của Supabase không dùng được cho môi trường thật. Chờ câu C1 | EP01 |
-| Tệp OneDrive | Microsoft Graph API, ứng dụng đăng ký trong Microsoft 365 của アデッソ | Đọc thông tin tài năng mỗi sáng, ghi kết quả, lưu ảnh và video. Cần quản trị viên của アデッソ cấp quyền, nên chỉ xin quyền tối thiểu (câu I3) | EP02, EP05, EP07 |
+| Tệp OneDrive | Microsoft Graph API, ứng dụng đăng ký trong Microsoft 365 của アデッソ | Đọc thông tin tài năng mỗi sáng, ghi kết quả (không lưu ảnh và video từ 30/11/2026). Cần quản trị viên của アデッソ cấp quyền, nên chỉ xin quyền tối thiểu (câu I3) | EP02, EP05, EP07 |
 
 ## 5. Môi trường [Đề xuất]
 
@@ -263,7 +263,7 @@ Mục này xác định các thành phần và điều kiện vận hành cần 
 | Dispatcher/scheduler/reconciler | Có thể cùng deployment worker để khởi đầu, tách vai trò khi tải tăng | Claim/lease bền vững, chống chạy trùng khi nhiều process; phục hồi backlog từ DB |
 | Redis dành cho BullMQ | Mạng riêng; persistence và volume bền vững; `noeviction` | Không mở cổng công khai; đủ RAM/headroom và disk; theo dõi enqueue lỗi, lag và queue backlog |
 | Supabase Postgres/Auth | Dịch vụ DB/xác thực bên ngoài application host | Pool connection được chia theo vai trò; backup và kiểm restore; quyền DB tối thiểu, không dùng role owner cho agent |
-| Media/OneDrive | Kho ngoài application host, truy cập qua adapter | Quyền theo asset/owner/version; URL truy cập có hạn phù hợp provider; backup/retention riêng khỏi DB |
+| Media (Supabase Storage) / tài liệu (OneDrive) | Kho ngoài application host, truy cập qua adapter | Quyền theo asset/owner/version; URL truy cập có hạn phù hợp provider; backup/retention riêng khỏi DB |
 | OpenAI và dịch vụ ngoài | Gọi API qua mạng từ BE/worker | Credential ở backend, timeout/quota, request reference và đối soát; không cần GPU hoặc chạy model trên máy BE |
 | Giám sát và backup | Log/metric/alert cùng nơi lưu backup ngoài application host | Theo dõi lỗi, queue wait, run quá hạn, usage, RAM/disk; không ghi secret hoặc toàn hội thoại vào log kỹ thuật |
 
@@ -283,7 +283,7 @@ API trả operation ID; UI nhận tiến độ/kết quả qua polling hoặc st
 | Auth và quyền | Talent email/password, đổi mật khẩu tạm và reset qua email; Manager MFA/TOTP, enrollment/recovery và disable có kiểm phiên. Giá trị 8 ký tự, 5 lần/15 phút, 30 ngày Talent, 30 phút Manager trong YK3 là dự kiến theo P105, cần kiểm cấu hình Auth/support và quyết định thiết kế trước dùng làm AC. Không giả định Supabase mặc định khớp. DB runtime role tối thiểu, RLS/quyền query theo đường truy cập thực, tách credential fixture/production |
 | Dữ liệu/secret | TLS, mã hóa lưu trữ/backup và secret quản lý riêng; URL media ký ngắn hạn, scope theo asset/version, log redact. Model/tool không có secret hoặc generic SQL/HTTP. Nội dung user/media/news chống prompt injection bằng scope/schema/service, eval vượt quyền. Cấu hình sử dụng dữ liệu/retention của model/video provider phải kiểm theo hợp đồng thực; không hứa no-training/no-storage chỉ từ prompt |
 | Giới hạn và chi phí | File count/type/size, tổng quota, context/output budget và concurrency do team thiết kế/kiểm provider, UI/API đồng bộ; technical run limits không thành giới hạn số lần Talent nhờ viết lại. Usage theo call/model/Talent/month, media analysis/news/video theo loại riêng; ChatGPT subscription tách phí API, office và global/Manager allocations không gán Talent giả |
-| Backup/restore, retention và nhật ký | Chốt RPO/RTO, chu kỳ/retention và chủ vận hành; backup DB cùng quyền/schema, object media/OneDrive theo phạm vi, mapping provider và secret recovery an toàn. Redis không là bản lưu duy nhất. Thử restore staging với pending approvals/outbox/effect và deletion manifest. View logs bất biến với Manager; access log, action log, processing log và AI ledger có quyền/retention riêng, CR07 chưa chốt phần mở rộng |
+| Backup/restore, retention và nhật ký | Chốt RPO/RTO, chu kỳ/retention và chủ vận hành; backup DB cùng quyền/schema, object media trên Supabase Storage (không nằm trong backup DB của Supabase), tài liệu OneDrive theo phạm vi, mapping provider và secret recovery an toàn. Redis không là bản lưu duy nhất. Thử restore staging với pending approvals/outbox/effect và deletion manifest. View logs bất biến với Manager; access log, action log, processing log và AI ledger có quyền/retention riêng, CR07 chưa chốt phần mở rộng |
 | Môi trường và hệ thống đang chạy | Dev/test/prod tách DB/storage/Redis keys/provider users/OAuth redirect/secrets/webhooks; fixture giả, dữ liệu thật chỉ trong phạm vi chấp thuận bằng văn bản. Domain/network/resource tách ứng dụng Instagram DM, kiểm hồi quy OAuth/webhook/rate limit; không dùng chung user mapping hay đổi integration đang chạy khi chưa có thiết kế |
 | Thiết bị và bàn giao | Ma trận OS/browser được team chốt; test PWA install, reconnect callbacks, permission denied, notification mở đúng màn, đổi account và mobile Manager trên thiết bị thật. Asset/text/terms/pricing/NG/profile/goal/instruction/provider test credentials có checklist Adesso cung cấp. Test không tự thay phê duyệt thương mại hoặc quyền dùng dữ liệu thật |
 

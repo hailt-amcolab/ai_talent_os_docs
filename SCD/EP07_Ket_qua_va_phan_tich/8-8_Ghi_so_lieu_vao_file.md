@@ -1,5 +1,7 @@
 # 8-8 Ghi số liệu vào file
 
+> **Chức năng này BỎ (30/11/2026):** không còn OneDrive (quyết định người dùng, căn cứ QA No.101). Số liệu ở DB; quản lý xem ở màn quản trị và tải CSV. [YK2] còn ghi chức năng này, cần báo khách. Phần dưới giữ để truy vết.
+
 ## Đối chiếu nguồn hiện hành — 20/11/2026
 
 Lấy số liệu/follower 1 lần ngày trong phạm vi dịch vụ; ghi kết quả vào file Talent, sáng hôm sau AI dùng.

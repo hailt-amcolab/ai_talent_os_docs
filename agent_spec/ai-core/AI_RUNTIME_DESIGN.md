@@ -98,6 +98,35 @@ Heartbeat mỗi 5 giây gia hạn lease và đọc `cancel_requested_at`. Lỗi 
 
 Tool là **adapter mỏng**: parse (SDK + zod strict), lấy `actor` từ `runContext`, gọi một hàm Control Plane hoặc port module, trả `ToolResult`. Không chứa luật nghiệp vụ.
 
+**Mức ghi của tool** (chốt nội bộ 27/11/2026; áp dụng cho mọi tool ở bảng dưới):
+
+| Mức | Nghĩa | Cách ghi | Tool |
+|---|---|---|---|
+| 1 · Đọc | Đọc, tìm, kiểm tra; không ghi dữ liệu nghiệp vụ (nhật ký xem vẫn ghi) | — | `context_read`, `talent_search`, `instruction_history`, `media_read`, `post_delivery_read`, `metrics_read`, `ng_check`, `proposal_status` (MCP); `list_tables`, `execute_sql` của Supabase MCP (chỉ trợ lý Manager, đề xuất ADR-18) |
+| 2 · Ghi không cần cấp phép | Dữ liệu của chính actor hoặc việc chính chủ vừa yêu cầu; vẫn qua Control Plane với cùng kiểm tra như UI | `commands.execute` trực tiếp, có audit/receipt | `draft_create`, `draft_revise`, `memory_note`, `challenge_respond`, `autopost_set_theme`, `video_idea_draft`, `schedule_change`, `post_publish_now` |
+| 3 · Ghi cần cấp phép | Ảnh hưởng rộng (cấu hình coach) hoặc tốn tiền/cần duyệt | Tool chỉ tạo proposal hoặc dừng ở trạng thái chờ; người có quyền bấm trên UI (ADR-04) | `profile_prepare`, `instruction_prepare`; tạo video (đồng ý giá trên UI); bài công việc (Manager duyệt) |
+
+Không có tool "lưu", "xác nhận" hay "đồng ý giá". Mức 2 cho đăng/lịch (`schedule_change`, `post_publish_now`) là yêu cầu của team 27/11/2026, chưa có trong tài liệu nguồn ([module §4](BUSINESS_MODULES.md#4-luồng-talent-từ-hội-thoại-đến-đăng-sns) mô tả adopt trên T-12); cần đối chiếu với khách. Điểm thiết kế còn mở: lệnh đăng phải gắn với chính tin nhắn của Talent trong lượt đó và đúng draft/version vừa hiển thị, để không thành "đồng ý giả từ model".
+
+**Tool theo tính năng** (thứ tự gọi thường gặp; model vẫn tự chọn ở mỗi lượt):
+
+| Tính năng | Kênh | Chuỗi tool |
+|---|---|---|
+| Talent hỏi coach | talent | `context_read` |
+| Sửa hồ sơ | manager_ui, manager_mcp | `talent_search` → `context_read` → `profile_prepare` |
+| Sửa chỉ thị | manager_ui, manager_mcp | `talent_search` → `context_read` → `instruction_prepare` (chỉ thị global bỏ bước tìm) |
+| Khôi phục chỉ thị | manager_ui, manager_mcp | `context_read` → `instruction_history` → `instruction_prepare` (`change.kind=restore`) |
+| Biết đã lưu chưa | manager_mcp | `proposal_status` |
+| Hỏi dữ liệu tự do (đề xuất ADR-18) | manager_ui | Supabase MCP: `list_tables` → `execute_sql` |
+| Tạo bài từ hội thoại | talent | `media_read` → `draft_create` → `draft_revise` |
+| Kiểm từ cấm | talent, manager_ui | `ng_check` → `draft_revise` |
+| Lịch đăng | talent (bài của mình), manager_ui | `post_delivery_read` → `schedule_change` |
+| Đăng ngay | talent | `ng_check` → `post_publish_now` |
+| Kết quả đăng, số liệu | talent | `post_delivery_read`, `metrics_read` |
+| Chủ đề kỳ tự đăng, thử thách, ghi nhớ, ý tưởng video | talent | `autopost_set_theme`, `challenge_respond`, `memory_note`, `context_read` → `video_idea_draft` |
+
+Bản trình bày cho người ngoài nhóm: [KIEN_TRUC_AI_CORE.html](KIEN_TRUC_AI_CORE.html).
+
 | Tool | Agent | Gọi vào | Ghi? | Trạng thái |
 |---|---|---|---|---|
 | `context_read {talentId?, sections[]}` | cả hai | `coachConfig.readContext(actor, …)` | Không | Có (chuyển từ code demo) |
@@ -107,6 +136,14 @@ Tool là **adapter mỏng**: parse (SDK + zod strict), lấy `actor` từ `runCo
 | `instruction_prepare {scope, situation, expectedVersion, change}` | manager | `proposals.prepare(actor, 'ai_instruction.write', …)` | Đề xuất | Có; category trả `FEATURE_NOT_READY` |
 | `autopost_set_theme {periodId, expectedVersion, theme}` | talent | `commands.execute(actor, 'autopost.set_theme', …)` | Lệnh trực tiếp | `ready:false` (QA70/83) |
 | `challenge_respond`, `draft_create`, `draft_revise`, `media_read`, `post_delivery_read` | talent | port module tương ứng | Tùy | `ready:false` (chờ module) |
+| `video_idea_draft {topicRef?, assetIds?}` | talent | port module Video: lưu ý tưởng/kịch bản (chưa tính phí) | Dữ liệu làm việc | `ready:false`; **bổ sung 27/11/2026**, chưa thiết kế chi tiết. Tạo video tốn tiền không có tool: Talent đồng ý giá trên UI |
+| `metrics_read {sns?, period}` | talent | `MetricsQuery` (snapshot theo SNS/bài, có độ mới và khả dụng) | Không | `ready:false`; **bổ sung 27/11/2026**, chưa thiết kế chi tiết. Thiếu số liệu khác 0 |
+| `memory_note {kind, text, source}` | talent | port module Coach & Personalization: thêm quan sát, chỉ thêm không ghi đè, nhãn suy luận của AI | Dữ liệu làm việc | `ready:false`; **bổ sung 27/11/2026**: nghiệp vụ memory ([module §2.1](BUSINESS_MODULES.md#21-coach-chủ-động-memory-challenge-persona)) chưa có tool |
+| `ng_check {draftId? \| text}` | talent, manager | AI Task kiểm từ cấm theo ngữ cảnh (danh sách chung) | Không (sửa vào nháp qua `draft_revise`) | `ready:false`; **yêu cầu của team 27/11/2026**, chưa có trong tài liệu nguồn. Bước kiểm tự động trước khi đặt lịch/gửi vẫn chạy |
+| `schedule_change {draftId \| postId, expectedVersion, action: set\|move\|cancel, at?, sns?}` | talent (bài của mình), manager (mọi talent) | `commands.execute` → Posting (cùng lệnh với màn hình) | Lệnh trực tiếp khi chính chủ ra lệnh | `ready:false`; **yêu cầu của team 27/11/2026**, chưa có trong tài liệu nguồn, cần đối chiếu với khách. Kiểm nội dung/NG/duyệt/tài khoản/trạng thái như UI; không mở qua MCP |
+| `post_publish_now {draftId, expectedVersion, sns[]}` | talent | `commands.execute` → Posting → effect Upload-Post | Lệnh trực tiếp khi Talent ra lệnh | `ready:false`; **yêu cầu của team 27/11/2026**, chưa có trong tài liệu nguồn, cần đối chiếu với khách. Chỉ đúng draft/version vừa hiển thị; bài công việc vẫn chờ duyệt; không tự đăng lại bài lỗi; không mở qua MCP |
+
+| `list_tables`, `execute_sql` (tool của **Supabase MCP chính thức**, không phải tool của mình) | manager_ui | `MCPServerStreamableHttp` tới `mcp.supabase.com` (`read_only=true`, `project_ref`, `features=database`); `toolFilter` chỉ hai tool này; `toolInputGuardrails` chặn SQL chạm `auth`/`storage`/`vault`/bảng bí mật; worker ghi `db_read_logs` | Không | Đề xuất 30/11 (ADR-18); prompt `agent.manager@3` phải nêu câu SQL đã dùng; guardrail là lớp chặn theo chữ, không phải ranh giới bảo mật |
 
 Không có tool `change_commit` (ADR-04).
 
@@ -173,16 +210,36 @@ Task không có tool, không có vòng lặp, không tự ghi bảng nghiệp v�
 
 | Task | Gọi bởi | Đầu vào | Đầu ra (schema) | Route | Trạng thái |
 |---|---|---|---|---|---|
-| `daily_topics` | Scheduler (`coach-daily`) | profile, chỉ thị `theme_suggestions` + `daily_greeting`, mục tiêu, chủ đề 7 ngày gần nhất (metrics: khi module Metrics mở ghi) | `{topics:[{title, angle, reason}] (đúng 3), greeting}` | fast | **Có** |
+| `daily_topics` | Scheduler (`coach-daily`) | profile, chỉ thị `theme_suggestions` + `daily_greeting`, mục tiêu, chủ đề 7 ngày gần nhất. từ 27/11 (`@2`): thứ trong tuần, tin tức của `daily_trends`, `sourceUrl` mỗi chủ đề (service bỏ URL không có trong tin). **Còn thiếu:** bài phản hồi tốt, thông tin Manager đăng ký, kết quả hôm qua, hội thoại (bảng đối chiếu dưới) | `{topics:[{title, angle, reason}] (đúng 3), greeting}` | fast | **Có** |
 | `caption` | Posting | chủ đề, phân tích media, chỉ thị `post_writing`, profile | `{caption, hashtags[], shotList[], script?}` | fast | Chờ Posting |
-| `caption_rewrite` | Posting (giới hạn 2 lần do Posting đếm) | bản trước, yêu cầu sửa | như trên | fast | Chờ Posting |
+| `caption_rewrite` | Posting (không giới hạn số lần, DEC-0001 ngày 20/11) | bản trước, yêu cầu sửa | như trên | fast | Chờ Posting |
 | `ng_check` | Posting | caption, danh sách từ cấm (global) | `{hit, terms[], reason, suggestion?}` | fast | Chờ Posting; khớp chính xác chạy trước bằng code |
 | `media_analysis` | Media | ảnh (URL ký ngắn hạn) hoặc khung hình video | `{subjects[], setting, mood, usableFor[]}` | standard | Chờ Media; VT-06 |
 | `post_time` | Posting | khung giờ chỉ thị, metrics theo giờ | `{platformTimes:[{platform, at}], reason}` | fast | Chờ Posting; service kiểm trong khung |
 | `daily_review`, `weekly_review` | Scheduler | metrics, bài đã đăng | `{summary, highlights[], nextActions[]}` | standard | P5 |
 | `challenge_suggest` | Scheduler/agent tool | mục tiêu, lịch sử | `{challenges:[{title, target, deadline}]}` | fast | QA72 ngày26/11: tiêu chí số, trạng thái và hạn; prompt Nonaka còn xác nhận27/11 |
 | `video_script` | Video | ý tưởng, asset | `{scenes[], durationSec}` | standard | Chờ 確認61/62 |
+| `daily_trends` | Scheduler, **một lần mỗi ngày JST, dùng chung mọi Talent**, xong trước giờ chuẩn bị `daily_topics` | ngày, thứ, vị trí JP; không có dữ liệu Talent | `{items:[{title, summary, url, sourceTitle, publishedAt?}]}` (≤ 10), nguồn lấy từ `url_citation` / `web_search_call.action.sources` | fast + tool `web_search` (`tool_choice:"required"`, `user_location` JP/`Asia/Tokyo`, `search_context_size:"low"`, `filters.allowed_domains` tùy chọn) | **Chạy 27/11** (`ai/tasks/daily-trends.ts` @2, `DailyTopicsService.scheduleTrends`, migration `20261127000000_daily_trends` đã áp Supabase dev). Chạy thật: `web_search` + `text.format` strict dùng được cùng nhau với `gpt-6-luna`; cần `reasoning.effort:"low"` và `max_output_tokens` 4.000 (1.500 bị suy luận dùng hết → `incomplete`). Bắt buộc theo yêu cầu; CR-05/Q&A No.38, KS 確認16 (một lần/ngày, dùng chung). Demo 23/11 từng có (bảng `ai_daily_trends`, bỏ 26/11) nhưng không làm lại. Cần kiểm: `web_search` cùng `text.format` strict; model hỗ trợ web search ở mức suy luận thấp; phí tool. Không lấy được tin thì `daily_topics` vẫn chạy |
 | `instruction_sandbox` | Manager (M-15 thử) | chỉ thị ứng viên + tình huống mẫu | đầu ra của task tương ứng | như task | **Có** (hiện chạy `daily_topics`); không ghi gì ngoài usage |
+
+#### Đối chiếu đầu vào của ba chủ đề buổi sáng với yêu cầu (rà 27/11/2026)
+
+Nguồn: 要件定義書 0.3 (24/11/2026) §2-4-4 毎日の投稿, mục 「AI が作るもの」: 「テーマの候補…もとにする情報は、タレントの方向性・趣味・特技、反応が良かった過去の投稿、マネージャーが登録した情報（誕生日、出演の予定など）、世の中の話題・ニュースとする。世の中の話題・ニュースは、AI の Web 検索の機能で調べる。アデッソ様のノウハウの指示（曜日ごとの企画など）がある場合は、その指示を優先する。」; yêu cầu 4-2 (kèm kết quả bài hôm trước, có tin tức); 4-9 (tần suất theo chỉ thị); T-09 ❸; đoạn 「声かけの文章」 (朝: 前日の投稿の結果、続けて投稿した日数、フォロワーが増えたこと、今日のテーマの候補、その日のチャレンジ); câu 「前日までの実績と会話を、翌朝の声かけ、テーマの候補、投稿案に反映する」.
+
+| Đầu vào theo yêu cầu | Code hiện tại (`daily-topics.ts`, `coach-daily/service.ts`) | Thiếu và cách bổ sung |
+|---|---|---|
+| Định hướng, sở thích, sở trường (hồ sơ) | Có: 5 trường hồ sơ + mục tiêu follower + nhãn dưới 18 | — |
+| Chỉ thị know-how, ưu tiên (ví dụ kế hoạch theo thứ trong tuần) | Có chỉ thị `theme_suggestions` + `daily_greeting`, đặt dưới mục "優先する"; có ngày và **thứ trong tuần** (từ `@2`, 27/11) | Chỉ thị theo category khi category mở |
+| **Tin tức, chủ đề xã hội, tìm bằng web search của AI** | **Có từ 27/11** (`daily_trends` + `daily_topics@2`): khối tin có nhãn dữ liệu kèm URL; ít nhất một chủ đề dùng tin khi có; link không có trong tin bị bỏ; không lấy được tin vẫn tạo chủ đề | Hiển thị link nguồn trên màn chủ đề: `theme_suggestions.content` chưa có link (link nằm trong `ai_task_runs.output`) |
+| **Bài đăng phản hồi tốt trong quá khứ** | **Không có** (chỉ có tên chủ đề 7 ngày gần nhất để tránh lặp) | Khi Metrics mở ghi (T5.6): top bài theo phản hồi trong N ngày, tóm tắt (tiêu đề/chủ đề, SNS, chỉ số), có nhãn thiếu số liệu ≠ 0 |
+| **Thông tin Manager đăng ký (sinh nhật, lịch xuất hiện…)** | **Không có chỗ lưu riêng.** QA54/92 (26/11): thông tin ngoài M-08 đưa qua M-17; tool hiện chỉ có 8 tình huống chỉ thị, task chỉ đọc 2 tình huống nên thông tin đặt ở tình huống khác bị bỏ qua | Cần quyết định thiết kế: nơi lưu "thông tin bổ sung có ngày" (gợi ý: mục ghi chú của talent có trường ngày, Manager thêm qua M-17, chỉ lọc mục sắp tới/đúng ngày vào đầu vào). Chưa tự chốt |
+| Kết quả bài hôm trước, số ngày đăng liên tiếp, follower tăng (cho lời chào) | **Không có** | Theo Metrics (T5.6) và Challenge (T5.4); lời chào hiện chỉ là một câu ngắn |
+| Hội thoại hôm trước | **Không có** | Tóm tắt ngắn hội thoại 24 giờ qua (hoặc ghi nhớ `memory_note`) đưa vào khối dữ liệu |
+| Không chọn chủ đề thì hôm sau 3 chủ đề mới | Có: mỗi ngày tạo mới, tránh lặp 7 ngày | — |
+| Tần suất (mỗi ngày / vài ngày / mỗi tuần) và khung sáng/trưa/tối theo chỉ thị (4-9; KS 確認14/18) | Một khung buổi sáng cố định, chuẩn bị 06:00, hạn 08:00 JST | Đọc chỉ thị `posting_window_frequency` khi lên lịch; đã ghi là việc sau |
+| Điều kiện bắt đầu: Manager bấm 登録完了, M-08 không có trường bắt buộc (QA54/92) | Code coi hồ sơ "sẵn sàng" khi trường `profile` không rỗng (`profileReady`) | Đổi điều kiện sang dấu 登録完了 khi màn/cột có; hiện là lệch so với trả lời 26/11 |
+
+"Thu thập những thứ đang thịnh hành trên toàn SNS" là chức năng giai đoạn sau (要件定義書 §1-3, 「SNS 全体で流行しているものの収集」), khác với tin tức tìm bằng web search ở trên. Danh sách loại trừ (sự cố, tai nạn, thiên tai, chính trị) của bản demo 23/11 là đề xuất nội bộ, chưa phải luật của khách.
 
 ## 4. Context và memory
 
@@ -249,7 +306,6 @@ class PrismaSession implements Session {
 
 - Mỗi prompt là một file `ai/prompts/<key>.ts` xuất `{ key, version, build(vars) }`. Văn bản tiếng Nhật nằm trong code, review qua PR.
 - `version` là số nguyên tăng khi đổi nội dung có ảnh hưởng hành vi. Mọi run/task ghi `prompt_key@version`.
-- Đổi prompt phải chạy eval của task đó (§9) và không giảm dưới ngưỡng.
 - Không dùng prompt object của OpenAI vì đang bị khai tử (`v1/prompts` tắt 30/11/2026).
 - Chỉ thị Manager **không** phải prompt registry: đó là dữ liệu nghiệp vụ có version trong DB, được chèn vào phần 3 của context.
 
@@ -288,7 +344,7 @@ SDK session và RunState **không** bảo đảm phục hồi sau crash tùy ý 
 | Version đổi giữa đọc và ghi | CAS; model đọc lại và đề xuất lại | `VERSION_CONFLICT` |
 | AI Task lỗi tạm thời (mạng, provider) | Service trả task về `pending`, giao lại sau 60 giây, tối đa 3 lần (không dùng retry của BullMQ); quá hạn khung thì bỏ | `MISSED_WINDOW` |
 | AI Task output sai / bị từ chối | Kết thúc, không thử lại | `TASK_OUTPUT_INVALID` / `TASK_REFUSED` |
-| Provider ngoài (OneDrive, push…) lỗi | Effect trong outbox có retry/backoff riêng; không ảnh hưởng chat | — |
+| Provider ngoài (push, Upload-Post…) lỗi | Effect trong outbox có retry/backoff riêng; không ảnh hưởng chat | — |
 
 ### 6.3. Idempotency của tool ghi
 
@@ -297,13 +353,13 @@ SDK session và RunState **không** bảo đảm phục hồi sau crash tùy ý 
 ### 6.4. Giới hạn tốc độ và đồng thời
 
 - Theo người dùng: `AGENT_RATE_PER_MINUTE` (mặc định 10) và `AGENT_RATE_PER_DAY` (200) tin mới, đếm trong transaction gửi tin bằng `auth_rate_buckets` ([control/rate-limit.ts](../../apps/api/src/control/rate-limit.ts), cửa sổ cố định); gửi lại cùng `requestKey` không bị đếm; vượt trả 429 `RATE_LIMITED`.
-- Theo hàng đợi: concurrency của lane ([Kiến trúc §10](AI_CORE_ARCHITECTURE.md#10-kiến-trúc-job-nền)). BullMQ `limiter` theo RPM/TPM của project OpenAI **chưa làm** (P6, T6.3).
+- Theo hàng đợi: concurrency của lane ([Kiến trúc §10](AI_CORE_ARCHITECTURE.md#10-kiến-trúc-job-nền)). BullMQ `limiter` số job/phút mỗi lane: `AGENT_JOBS_PER_MINUTE`, `AI_TASK_JOBS_PER_MINUTE` (mặc định tắt). Lane agent: giá trị × `AGENT_MODEL_MAX_STEPS` ≈ số request model tối đa mỗi phút, phải dưới RPM của project. TPM để backoff 429 của SDK; giới hạn chi tiêu đặt ở trang quản trị OpenAI.
 - Một run active mỗi conversation (DB).
 
 ## 7. Tracing và usage
 
 - Mỗi run agent chạy qua `new Runner(traceConfig(run, promptVersion))` ([ai/runtime/run-agent.ts](../../apps/api/src/ai/runtime/run-agent.ts)): `traceIncludeSensitiveData = false`, `workflowName = agent.talent | agent.manager`, `groupId = conversationId`, `traceMetadata = {runId, promptVersion}`. **Không gọi `run()` mặc định của SDK** ở code sản phẩm: nó gửi cả nội dung. Test `run-agent.test.ts` giữ cấu hình này.
-- Đặt `OPENAI_AGENTS_DISABLE_TRACING=1` ở test, eval và khi tổ chức OpenAI bật ZDR.
+- Đặt `OPENAI_AGENTS_DISABLE_TRACING=1` ở test và khi tổ chức OpenAI bật ZDR.
 - AI Task gọi Responses trực tiếp nên không có trace SDK; ledger DB là đủ.
 - Usage: ghi một dòng `ai_usage_events` cho mỗi request model (từ `runContext.usage.requestUsageEntries` của SDK hoặc `usage` của Responses), gồm input, output, cached, reasoning token, model, `price_revision`, chi phí bằng numeric. Không có giá thì chi phí = NULL, không ghi 0. Run Manager/global: `talent_id = NULL`, `payer = 'adesso'`.
 
@@ -348,12 +404,8 @@ Thứ tự prompt: chính sách tĩnh → định nghĩa tool → chỉ thị gl
 | Unit | Tool adapter, ContextBuilder, cắt lịch sử, ánh xạ lỗi; Agents SDK với `ModelProvider` giả trả kịch bản cố định | Mỗi commit |
 | Integration DB | Control Plane: proposal/confirm/commit, idempotency, CAS, ACL role runtime; PrismaSession; claim/lease/reconciler | Mỗi commit (DB tạm) |
 | HTTP | Hono `app.request()`: auth, schema, idempotency, mã lỗi | Mỗi commit |
-| Eval AI Task | Bộ dữ liệu JSONL giả (`apps/api/evals/<suite>/cases.jsonl`), grader tất định trong `tools/eval.ts` (schema, tiếng Nhật, không lặp chủ đề, không chủ đề cấm). Grader model theo rubric: chưa làm, thêm khi có ca cần phán đoán | Khi đổi prompt/model |
-| Eval Agent | Kịch bản hội thoại có service giả: kiểm chọn đúng tool, tham số, không gọi tool ngoài quyền, hỏi lại khi mơ hồ, không khẳng định đã lưu khi chưa | Khi đổi prompt/model/tool |
 | Smoke thật | `npm run agent:smoke` với OpenAI, Redis, worker, DB tạm | Trước release |
 
-Eval chạy bằng script trong repo (`npm run eval -- <task>`) gọi Responses API; kết quả ghi JSON làm artifact CI. Không dùng Evals API (tắt 30/11/2026). Trace grading trong dashboard chỉ dùng thủ công khi điều tra.
-
-Ngưỡng: tỷ lệ ca đạt ≥ 90% (`EVAL_THRESHOLD`), dưới ngưỡng thì lệnh thoát mã 1. Kết quả ghi `evals/results/` (không commit). Chưa gắn vào CI (AIC-T39). Dữ liệu eval là dữ liệu giả (YK3 § 10-3).
+Không có bộ eval chất lượng AI bằng model thật (đã bỏ 30/11/2026 vì tốn token, khách không yêu cầu). Chất lượng câu trả lời kiểm tay khi đổi prompt, mô tả tool hoặc model.
 
 Lịch sử P2–P4 và các điểm lệch so với thiết kế ban đầu: [Lịch sử triển khai](LICH_SU_TRIEN_KHAI.md).

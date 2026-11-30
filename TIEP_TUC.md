@@ -1,5 +1,7 @@
 # Tiếp tục công việc – bàn giao phiên 16/11/2026
 
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+
 ## Quy ước nguồn mới nhất theo người dùng
 
 Cập nhật **19/11/2026**: đọc [TAI_LIEU_NGUON.md](TAI_LIEU_NGUON.md). Nguồn hiện hành nằm ở `source_requiments/`, gồm `base/`, các đợt ngày 16/17/18-11 và `Q&A/`; danh mục hiện có 12 tệp, không còn giới hạn chín nguồn. Chín tệp cũ có hash giữ nguyên; DOCX v1 được đưa vào danh mục lịch sử, hai PDF định nghĩa màn hình 18/11 là tài liệu bổ sung. Không coi việc bổ sung PDF là phản hồi mới hoặc tự đóng Q&A.

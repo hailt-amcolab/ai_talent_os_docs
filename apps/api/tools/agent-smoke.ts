@@ -1,8 +1,8 @@
 // Live smoke of the AI Core (Agents SDK runtime + Control Plane) with the REAL worker process (src/worker.ts), Redis/BullMQ and the configured OpenAI model.
-// API runs in this process with a fake Auth (token → login) on a DISPOSABLE local Postgres; nothing touches Supabase or OneDrive.
+// API runs in this process with a fake Auth (token → login) on a DISPOSABLE local Postgres; nothing touches Supabase.
 //   TEST_DATABASE_URL=postgresql://<runtime login>@127.0.0.1/... TEST_OWNER_DATABASE_URL=postgresql://<owner>@127.0.0.1/... npm run agent:smoke
 // Start the worker against the same DB first, e.g.:
-//   DATABASE_URL=$TEST_DATABASE_URL REDIS_URL=redis://127.0.0.1:6379 ENABLE_AGENT_CORE=true ENABLE_AGENT_WRITES=true ONEDRIVE_AUTH_MODE= npm run worker
+//   DATABASE_URL=$TEST_DATABASE_URL REDIS_URL=redis://127.0.0.1:6379 ENABLE_AGENT_CORE=true ENABLE_AGENT_WRITES=true npm run worker
 // Flow: Manager M-17 asks for a profile change → proposal → Manager confirms (saved at once, no AI run) → Manager asks if saved;
 // Talent asks with the new profile; Talent asks a forbidden change.
 import { randomUUID } from 'node:crypto'

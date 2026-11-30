@@ -1,4 +1,6 @@
 <!-- QA26112026 -->
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 
 Áp dụng các trả lời và phần chấp thuận được nêu dưới đây theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Phần lịch sử chỉ còn hiệu lực ở chủ đề không bị thay. Mã màn trong trả lời25–26/11 theo YK3 bản0.3, không đổi mã SD18/SD19.
@@ -115,7 +117,7 @@ Căn cứ: `T19:23,30;M19:12;BF19:9` (T19=SD-T19, M19=SD-M19; số sau dấu hai
 | Mạng mất kết nối lúc đến giờ | Mạng đó lỗi; báo qua 8-5 và 8-6 | §6-10 |
 | Không nhận được kết quả sau 1 giờ | Hỏi Upload-Post; vẫn không rõ thì ghi "không rõ" và cảnh báo đội vận hành | [Đề xuất nội bộ] |
 | Upload-Post ngừng dịch vụ | Không hẹn được bài mới; bài sang "hẹn giờ lỗi", báo như 8-5 | §9-3 |
-| Bản tạm trên Supabase đã xóa | Lấy lại từ OneDrive trước khi gửi (6-4) | S05-03 |
+| Tệp trên Supabase Storage không còn | Không gửi; bài lỗi phần tư liệu, báo tài năng/quản lý (6-4). Không lấy từ OneDrive | Quyết định người dùng 30/11/2026 |
 
 ## Quy tắc và giá trị
 

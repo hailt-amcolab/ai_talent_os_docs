@@ -15,7 +15,6 @@ Mã ca `AIC-Txx` theo [Kế hoạch §4](IMPLEMENTATION_PLAN.md#4-ánh-xạ-ca-k
 | 3 | VT-08: MCP với ChatGPT thật qua OAuth (§3.1) | Chờ đầu vào | URL HTTPS công khai, tài khoản ChatGPT thêm được connector, authorization server | Đội + chủ tài khoản ChatGPT |
 | 4 | Áp migration lên Supabase dev (§3.2) | **Xong 26/11** (`ai_core` + `drop_coach_demo`; 14/14, `db:diff` rỗng) | Lần sau: đồng ý áp, login owner | Tech Lead |
 | 5 | Dọn bảng demo `20261123*` trên Supabase dev | **Xong 26/11** ([Lịch sử §5](LICH_SU_TRIEN_KHAI.md#5-lịch-sử-migration)) | — | — |
-| 6 | Xuất `Profile.md` lên OneDrive thật (§3.4) | Chờ đầu vào | OneDrive đã kết nối; Talent có folder | Đội |
 | 7 | Kiểm tay giao diện `/pwa/coach`, `/pwa/confirm` (§3.5) | Chờ đầu vào | Login demo Talent và Manager (Manager có TOTP) | Đội |
 | 8 | P6: giới hạn tần suất và SSE (đã có, có test); VT-09 (script sẵn, đã chạy chế độ giả); backup/restore AIC-T16, review bảo mật (§3.6) | Một phần sẵn sàng | Staging, hạn mức OpenAI cho lần đo thật | Đội |
 | 9 | Kiểm phụ thuộc quyết định của khách (§3.7) | Chờ khách | Trả lời Q-AI-01…03 | Khách (qua đầu mối) |
@@ -27,11 +26,10 @@ Mọi lệnh chạy trong `apps/api`. Script tự dựng Postgres tạm dưới 
 | Lệnh | Nội dung | Kết quả gần nhất (26/11) |
 |---|---|---|
 | `npm run test:local` | Replay toàn bộ migration + kiểm `schema.prisma` khớp DB; 5 bộ tích hợp bằng role runtime (Control Plane, runtime agent, `daily_topics`, MCP + sandbox, giới hạn tần suất + SSE); toàn bộ `npm test` theo quy ước owner; unit; typecheck | Khớp schema; 40/40; 45 đạt 0 lỗi; 24 đạt; sạch |
-| `npm run test:local -- --evals` | Thêm 3 bộ eval AI (dữ liệu giả, model thật, ngưỡng 90%) | `agent.talent` 100%, `agent.manager` 100%, `daily_topics` 100% |
-| `npm run test:local -- --smoke` | Thêm smoke đầu cuối: worker thật + Redis + OpenAI (OneDrive tắt, tracing tắt) | Đạt 4 bước |
+| `npm run test:local -- --smoke` | Thêm smoke đầu cuối: worker thật + Redis + OpenAI (tracing tắt) | Đạt 4 bước |
 | `cd apps/web && npm run lint && npm test && npm run build` | FE | Sạch; 11/11; build đạt |
 
-Biến môi trường của script: `PG_BIN` (mặc định `/usr/lib/postgresql/16/bin`), `PG_PORT` (55433), `REDIS_PORT` (56380), `TEST_ROOT`. Eval ghi kết quả vào `apps/api/evals/results/` (không commit).
+Biến môi trường của script: `PG_BIN` (mặc định `/usr/lib/postgresql/16/bin`), `PG_PORT` (55433), `REDIS_PORT` (56380), `TEST_ROOT`.
 
 Ca đã có test tự động: AIC-T01–T13, T15, T17, T18, T20 (export bằng exporter giả), T36–T41; T14 phần resource server (chưa có OAuth thật).
 
@@ -87,18 +85,9 @@ Ca đã có test tự động: AIC-T01–T13, T15, T17, T18, T20 (export bằng 
 
 Đã làm 26/11/2026 bằng `20261126000300_drop_coach_demo` ([Lịch sử §5](LICH_SU_TRIEN_KHAI.md#5-lịch-sử-migration)). Mục giữ số để các liên kết cũ không lệch.
 
-### 3.4. Xuất `Profile.md` lên OneDrive thật (AIC-T20 trên tài khoản thật)
+### 3.4. (Bỏ) Xuất `Profile.md` lên OneDrive
 
-**Cần:**
-- OneDrive cấu hình theo [onedrive-agent-spec](../onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md) (tài khoản chính đã kết nối);
-- một Talent có `onedrive_folder_id` (`npm run ai:talent -- --link-onedrive`);
-- worker chạy với OneDrive bật.
-
-**Các bước:**
-1. Manager tạo đề xuất sửa profile và xác nhận.
-2. Trong vòng khoảng 3 giây, `Talents/<folder>/Profile.md` phải có nội dung mới với dấu version.
-3. `talent_profile_exports.version` phải bằng version mới.
-4. Ngắt mạng hoặc gỡ quyền OneDrive rồi lưu tiếp: DB vẫn lưu; event chuyển sang trạng thái retry; nối lại thì file được cập nhật đúng một lần.
+Đã bỏ 30/11/2026 cùng toàn bộ OneDrive. Mục giữ số để các liên kết cũ không lệch.
 
 ### 3.5. Kiểm tay giao diện (demo Auth)
 
@@ -118,7 +107,7 @@ Ca đã có test tự động: AIC-T01–T13, T15, T17, T18, T20 (export bằng 
 |---|---|---|---|
 | VT-09 tải buổi sáng | **Script sẵn** `npm run load:morning`; chế độ giả đã đạt (§2) | Staging; hạn mức OpenAI đủ cho 300 Talent; chạy không có `--fake-latency-ms` và với `--allow-remote` | `pass: true`: mọi task xong và tổng thời gian ≤ 70% khung 2 giờ; ghi p50/p95 |
 | Giới hạn tần suất người dùng | **Đã có** (`AGENT_RATE_PER_MINUTE`=10, `AGENT_RATE_PER_DAY`=200), có test | — | Đạt: tin thứ 3 với giới hạn 2/phút → 429; gửi lại cùng key không tính |
-| SSE `…/runs/{id}/stream` | **Đã có ở BE** (Redis pub/sub, cần `REDIS_URL` ở API), có test; FE vẫn dùng polling | Reverse proxy không đệm `text/event-stream`; FE đọc stream bằng `fetch` (vì `EventSource` không gửi được header `Authorization`) | Đạt ở test: delta từ bus, `end` từ DB, người khác 404, không có Redis 503 |
+| SSE `…/runs/{id}/stream` | **Đã có ở BE và FE** (Redis pub/sub, cần `REDIS_URL` ở API), có test BE; FE quay về polling khi stream lỗi | Reverse proxy không đệm `text/event-stream`; FE đọc stream bằng `fetch` (vì `EventSource` không gửi được header `Authorization`) | Đạt ở test: delta từ bus, `end` từ DB, người khác 404, không có Redis 503 |
 | Backup/restore (AIC-T16) | — | Staging Supabase, quyền restore | Restore xong, proposal/run/receipt còn nguyên; không chạy lại tác động đã đối soát |
 | VT-10 prompt caching | Có số liệu `cached_input_tokens` | Một tuần chạy staging | > 30% input chat là cached (smoke 26/11: ~90% từ request thứ ba) |
 | Review bảo mật | — | Người review khác tác giả | Theo [SECURITY_DESIGN](SECURITY_DESIGN.md) |

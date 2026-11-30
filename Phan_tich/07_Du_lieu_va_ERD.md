@@ -66,7 +66,7 @@ Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên d
 
 G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ thị, khen, đề xuất và ghi tiến độ Challenge, nhập chỉ thị qua hội thoại M-17 trong phạm vi; dữ liệu trong DB có backup; Adesso trả token và chỉnh prompt; không bảo đảm phán đoán đúng. J101 là phân vai NỘI BỘ25/11: OS nhập dữ liệu dịch vụ ngoài; agent quyết định giờ rồi ghi lịch để OS thực thi.
 
-**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Vị trí byte media và vai trò OneDrive chưa chốt lại toàn bộ. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
+**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); OneDrive không chứa media, chỉ còn bản xuất hồ sơ/chỉ thị/số liệu. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
 
 <!-- /DELIVERY24112026 -->
 
@@ -78,7 +78,7 @@ Phần dưới cập nhật hiệu lực theo nguồn mới; các mã [AG]/SD18 
 
 - **2-3** — M-21 (SD-M19 trang 26) nhập hồ sơ, định hướng, sở thích/sở trường, mục tiêu tương lai, giọng văn; có lưu/hủy/lịch sử. Xem/sửa được từ quản trị và ChatGPT, không sửa trực tiếp file OneDrive. Còn mở: Năm mục là danh sách dự kiến tại KS 20261120 No.39, chưa có trả lời; trường bắt buộc để AI chạy còn No.54. Không hỏi lại màn nhập có tồn tại không. Căn cứ: `M19:11,26;BF19:18`.
 - **C-01** — Ba trạng thái nguồn mô tả: chưa dùng/đang dùng/đã kết thúc. Kết thúc dừng lời nhắn/thu phí/hủy lịch/chặn login; không trở lại đang dùng; giữ 6 tháng rồi xóa. Thanh toán đăng ký xong tự chuyển có thể dùng theo T19 trang 8–9. Còn mở: Tạm dừng vì nợ và ảnh hưởng thu phí chưa được trả lời; không đồng nhất dừng đăng với kết thúc sử dụng. Căn cứ: `M19:14,15;BF19:3,16`.
-- **6-4** — Dùng lại ảnh/video đã gửi; OneDrive vẫn là kho hồ sơ/chỉ thị. GJ19§14 cho phép cân nhắc kho ảnh/video khác nếu không thêm chi phí. Còn mở: Không tự chuyển kho lưu. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
+- **6-4** — Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). OneDrive không chứa media. Còn mở: dung lượng/chi phí Storage và chính sách xóa media cũ. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
 
 Chi tiết từng finding/Q&A và hiệu lực gate: [báo cáo đối chiếu hiện hành](../docs/requirement-review/corrections-2026-11-19/NEW_DELIVERY_IMPACT.md). Không dùng các giả định mâu thuẫn bên dưới làm kết luận hiện hành.
 
@@ -97,7 +97,7 @@ Hệ thống cần quản lý 28 entity, nằm ở 3 nơi lưu: cơ sở dữ li
 
 | Nơi lưu | Dữ liệu | Ai được xem | Trạng thái | Nguồn [YK2] |
 | --- | --- | --- | --- | --- |
-| OneDrive, thư mục riêng của từng tài năng | Hồ sơ, mục tiêu, kinh nghiệm đăng bài riêng, số liệu, ngày riêng, file bộ nhớ do AI ghi, ảnh và video. Thư mục tạo khi tài năng đăng ký thanh toán xong, được gắn với ChatGPT project của tài năng | Quản lý, AI (chỉ tài năng đó). Ảnh và video thì tài năng và quản lý xem | Đã xác nhận | 7-1, 7-2, 7-5, UC-01 前提, 確認5 |
+| OneDrive, thư mục riêng của từng tài năng | Hồ sơ, mục tiêu, kinh nghiệm đăng bài riêng, số liệu, ngày riêng, file bộ nhớ do AI ghi (ảnh và video không lưu ở đây từ 30/11/2026, xem dòng Supabase Storage). Thư mục tạo khi tài năng đăng ký thanh toán xong, được gắn với ChatGPT project của tài năng | Quản lý, AI (chỉ tài năng đó). Ảnh và video thì tài năng và quản lý xem | Đã xác nhận | 7-1, 7-2, 7-5, UC-01 前提, 確認5 |
 | OneDrive, thư mục chung | Kinh nghiệm đăng bài, chỉ dẫn thuật toán, chỉ dẫn cho AI. Bên phát triển gửi mẫu định dạng file | Quản lý, AI | Đã xác nhận | 7-1, 6-4 (2-1), UC-02 前提 |
 | Cơ sở dữ liệu của hệ thống (Supabase theo dự kiến) | Hội thoại với AI | Tài năng, quản lý | Đã xác nhận | 7-2, 8 |
 | Cơ sở dữ liệu của hệ thống | Đơn đăng ký, tài khoản, bài đăng, duyệt, thông báo, hóa đơn, cài đặt, nhật ký, từ cấm (quản lý đăng ký trên màn hình quản trị) | Theo từng loại | Giả định: tài liệu không nói nơi lưu, nhưng các chức năng cần | 6, 9-4, UC-02 前提 |
@@ -140,7 +140,7 @@ Trong cột thuộc tính, phần trước dấu "|| Giả định:" là đã x�
 | KHOANG_DANG_TU_DONG (mới) | Một khoảng 自動投稿 (đăng tự động): tài năng chọn chủ đề, tải tư liệu, đặt thời gian; hệ thống tự soạn và đăng trong khoảng ([KS] 確認19, 25) | Cơ sở dữ liệu | Tài năng, chủ đề, ngày bắt đầu, ngày kết thúc (ví dụ 1–2 tuần), tư liệu dùng, trạng thái \|\| Chưa rõ: nhịp đăng trong khoảng, xử lý khi hết tư liệu, có duyệt không | Có (mới) | [KS] 確認25 |
 | KET_QUA_DANG | Kết quả đăng trên từng mạng xã hội | Cơ sở dữ liệu | Bài đăng, mạng xã hội, thành công hay lỗi, lý do lỗi \|\| Giả định: mã bài trên mạng xã hội, thời điểm đăng thực tế, đã gắn nhãn AI chưa | Có | 5-1, 6-10 (8-3, 8-5) |
 | YEU_CAU_DUYET | Mỗi lần gửi duyệt một bài | Cơ sở dữ liệu | Bài đăng, kết quả (duyệt / trả lại / hủy do quá giờ ⚠), lý do trả lại (bắt buộc khi trả lại), quản lý đã quyết ⚠. Một bài có thể gửi lại nhiều lần ⚠ \|\| Giả định: thời điểm gửi và xử lý | Có | 6-9 (7-7), 確認34, 35, 36 |
-| TU_LIEU | Ảnh hoặc video gốc | File trên OneDrive, thông tin trên cơ sở dữ liệu | Tài năng, loại (ảnh / video), người gửi (tài năng; quản lý chỉ với tài khoản công ty, [KS] 確認27), thuộc khoảng 自動投稿 nào ([KS] 確認25), video tự làm hay không, thứ tự lưu (với video tự làm: CR-23, chưa làm) \|\| Giả định: đường dẫn file, dung lượng, định dạng, đã dùng cho bài nào, do AI tạo hay không | Có | 6-7 (6-3, 6-4), 確認27, 32 |
+| TU_LIEU | Ảnh hoặc video gốc | File trên Supabase Storage private (quyết định người dùng 30/11/2026), thông tin trên cơ sở dữ liệu | Tài năng, loại (ảnh / video), người gửi (tài năng; quản lý chỉ với tài khoản công ty, [KS] 確認27), thuộc khoảng 自動投稿 nào ([KS] 確認25), video tự làm hay không, thứ tự lưu (với video tự làm: CR-23, chưa làm) \|\| Giả định: đường dẫn file, dung lượng, định dạng, đã dùng cho bài nào, do AI tạo hay không | Có | 6-7 (6-3, 6-4), 確認27, 32 |
 | LAN_TAO_VIDEO | Mỗi lần yêu cầu AI tạo video | Cơ sở dữ liệu | Tài năng hoặc tài khoản công ty, loại (video ngắn / video trình chiếu ảnh ⚠), ảnh gốc, đơn giá lúc xác nhận, có tính lần không (lỗi thì không tính), kết quả (dùng / tạo lại / bỏ), video kết quả \|\| Giả định: người yêu cầu (tài năng / quản lý), mã việc trên fal.ai, tháng tính | Có | 5-4, 5-7, 6-8, 6-3 (5-4), UC-12 前提, 確認31  Video trình chiếu ghép ở máy chủ, không gọi fal.ai (CR-04). Tính lượt lúc gửi yêu cầu, lỗi phía dịch vụ không tính (Q&A No.1). |
 | TU_CAM | Danh sách từ cấm chung, quản lý đăng ký trên màn hình quản trị | Cơ sở dữ liệu | Từ hoặc cách nói \|\| Giả định: nhóm (vi phạm quy định mạng xã hội / gây hiểu lầm / công ty không dùng), người sửa cuối | Có | 6-6 (4-4), UC-02 前提, 確認4 |
 

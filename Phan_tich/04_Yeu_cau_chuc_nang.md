@@ -363,7 +363,7 @@ Nguồn: [YK2] 6-6, 5-3, UC-05, UC-05 前提, 確認15, 16, 24–30.
 | Chức năng | Tác nhân | Đầu vào | Điều kiện thực hiện | Luồng xử lý chính | Đầu ra | Kết quả mong đợi |
 | --- | --- | --- | --- | --- | --- | --- |
 | **6-3** Gửi ảnh và video (高) | Tài năng, quản lý (thay tài năng ⚠) | Ảnh hoặc video chọn từ máy, hoặc chụp ngay | Đúng định dạng và dưới dung lượng tối đa (chưa quyết) | 1) Chọn hoặc chụp rồi gửi. 2) Vượt giới hạn thì báo lý do. 3) Mất mạng thì báo và cho gửi lại. 4) Quản lý chọn tài năng rồi gửi từ màn hình quản trị | Tư liệu đã tải lên | Có tư liệu để đăng bài |
-| **6-4** Lưu tư liệu (高) | Xử lý tự động, tài năng | Tư liệu đã gửi | — | 1) Lưu vào thư mục tài năng trên OneDrive. 2) Tài năng xem danh sách và dùng lại sau. 3) Video tự làm thì mỗi ngày dùng một cái theo thứ tự lưu để làm bản nháp ⚠ (確認32) | Danh sách tư liệu | Tư liệu được giữ và dùng lại được. Video tự làm tự động thành bản nháp, không mất phí  Phần video tự làm thành bản nháp mỗi ngày là CR-23, chưa làm. |
+| **6-4** Lưu tư liệu (高) | Xử lý tự động, tài năng | Tư liệu đã gửi | — | 1) Lưu vào Supabase Storage private theo tài năng ([YK2] ghi OneDrive; đổi theo quyết định người dùng 30/11/2026). 2) Tài năng xem danh sách và dùng lại sau. 3) Video tự làm thì mỗi ngày dùng một cái theo thứ tự lưu để làm bản nháp ⚠ (確認32) | Danh sách tư liệu | Tư liệu được giữ và dùng lại được. Video tự làm tự động thành bản nháp, không mất phí  Phần video tự làm thành bản nháp mỗi ngày là CR-23, chưa làm. |
 | **6-5** Nhắc gửi tư liệu (中) | Xử lý tự động | Giờ đăng, tình trạng đã có tư liệu chưa, giờ nhắc đã cài đặt | Trước giờ đăng 2 tiếng (mặc định) mà chưa có tư liệu | Gửi nhắc một lần mỗi ngày | Thông báo nhắc | Tài năng gửi tư liệu kịp giờ |
 
 Nguồn: [YK2] 6-7, UC-05, UC-06, 確認27, 32.

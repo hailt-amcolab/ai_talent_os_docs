@@ -1,12 +1,6 @@
-> **Căn cứ nghiệp vụ cập nhật26/11:** [Q&A đã trả lời và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). Chỉ cập nhật tài liệu; trạng thái triển khai/DDL và các trigger chặn ghi giữ theo bằng chứng kỹ thuật hiện có. Không coi trả lời nghiệp vụ là phê duyệt schema hoặc mở ghi.
-
 # 07. Phạm vi triển khai và quy tắc khi viết mã
 
-> **Cập nhật quyết định 25/11/2026:** Đã đồng bộ nhóm quyết định đã rõ vào nội dung tài liệu. Phân biệt yêu cầu nguồn, SQL hiện có và thiết kế đích chưa có migration. Cấu trúc repository: 13 migration/53 bảng ứng dụng; chưa kiểm DB live. Các ghi chú ngày 18/11 và 23/11 giữ vai trò lịch sử ở phần đã được thay. [Hồ sơ thay đổi](decisions-update-2026-11-25.json); [review và phần còn thiếu](08_full_review_2026-11-25.md).
-
-> **Rà soát 23/11/2026:** Đối chiếu QA/KS hiện hành và bộ `23112026`; xem [kết quả tác động DB](06_extensibility_review.md) và [danh mục nguồn](../TAI_LIEU_NGUON.md). Tách schema trong repository, quyết định nguồn và đề xuất thiết kế. Lần rà này chỉ cập nhật tài liệu, chưa áp migration hoặc kiểm tra database đang chạy; không cấp phê duyệt nghiệp vụ, thương mại hay release.
-
-Bản 2.0 · 18/11/2026 · Bước 7. Dành cho AI agent lập trình. Thay `10_confirmed_scope_and_remediation.md` (bản 17/11/2026): phạm vi đợt 1, bảng đang chặn ghi, cách viết mã truy cập DB và quy tắc migration.
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 Bộ thiết kế DB:
 
@@ -47,7 +41,7 @@ Quyết định của chủ dự án ngày 17/11/2026: **chỉ làm phần đã 
 | Một loại quản lý; vô hiệu; nhật ký xem | [QA] No.5, 21; CR-13 | Có | Guard kiểm DB mỗi request; thời hạn phiên là cấu hình (HD-Auth §4), không viết cứng vào CHECK |
 | Tài khoản công ty: loại riêng, không thu phí, không duyệt bài | [QA] No.20, 47–48; CR-11 | Dữ liệu + tạo tài khoản | Chưa làm màn đăng bài cho tài khoản công ty (chờ luồng đăng). Chi tiết vận hành chờ [QA] No.66 |
 | Trạng thái tài năng, ngừng sử dụng | KS K116; YK3 P159/P660–677 | Thiết kế 4 trạng thái và history; ended chặn quyền | Paused vẫn thu phí, dừng lời nhắc; chuyển in_use khi đăng ký phương thức thanh toán hoàn tất. SQL còn 3 trạng thái; không tự mở writer trước migration. Login/lịch khi paused và purge/công nợ giữ nhánh còn mở. |
-| Tư liệu do tài năng/quản lý gửi, hướng lưu Supabase/OneDrive (QA No.8) | CR-09, CR-10 | Metadata, chủ sở hữu, outbox `media.transfer` | Giới hạn tệp, link chia sẻ, dọn bản tạm phải chốt khi tích hợp OneDrive. Không mở link công khai mặc định  Phạm vi Manager gửi thay cần rà KS 確認27 với F20; không tự thêm trigger office-only P-19. |
+| Tư liệu do tài năng/quản lý gửi, lưu Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép) | CR-09, CR-10 | Metadata, chủ sở hữu; không có outbox `media.transfer` sang OneDrive | Giới hạn tệp, signed URL, xóa media cũ phải chốt khi làm Storage. Không mở link công khai mặc định  Phạm vi Manager gửi thay cần rà KS 確認27 với F20; không tự thêm trigger office-only P-19. |
 | Chủ đề, bản nháp; danh sách từ cấm chung | [QA] No.9, 13, 40–41; CR-02, 06, 07 | Lưu và sửa bản nháp, tư liệu | Chưa làm: adopt (chấp nhận bản nháp), duyệt, hẹn giờ, gửi sang Upload-Post. Hạn và giờ đăng chờ [QA] No.55–57  AI viết lại không giới hạn lượt (KS K65/20-11; DEC-0001); P-13 cũ đã rút. Revision được duyệt cần thiết kế P-23. |
 | Hội thoại và chi phí AI | [QA] No.17; CR-16 | Lưu tin nhắn, chi phí, outbox | Manager xem hội thoại đã có phản hồi QA No.7 H 8; kiểm guard và ghi nhật ký trước triển khai, không còn chờ quyết định riêng tư cũ. Gọi AI phải chống ghi trùng từng lần gọi |
 | Thông báo cho tài năng | [QA] No.42; nền tảng PWA | Tin trong ứng dụng, đăng ký push, outbox | Không thêm loại thông báo chưa chốt; thông báo quản lý và "đã xử lý" chờ U-10, U-11 |
@@ -88,6 +82,7 @@ Các đề xuất (P-01…P-26; P-13 giới hạn 2 lần đã rút, P-18 cần 
 - BE kết nối bằng `talent_api` (nhóm `talent_runtime`). Policy RLS của runtime là `USING (true)`: **DB không lọc theo người dùng**. Mọi truy vấn của tài năng phải có điều kiện chủ sở hữu lấy từ phiên đã xác minh (`talent_id` tra theo `actor.userId`), không lấy từ body.
 - Khóa ngoại kép (`id`, `talent_id`) chặn gắn tư liệu, chủ đề, bài của người khác. Ghi bảng con thì truyền đúng `talent_id` của chủ.
 - Quản lý xem dữ liệu riêng của tài năng: ghi `manager_view_logs` trong cùng giao dịch, trước khi trả dữ liệu.
+- **Kết nối thẳng Supabase MCP, đề xuất P-27 (chưa có migration):** trợ lý Manager nối MCP chính thức của Supabase (`read_only`, `project_ref`, `features=database`; yêu cầu của khách truyền đạt qua team ngày 30/11/2026, chưa ghi trong Q&A表; `agent_spec/ai-core` ADR-18). Không có login mới: Supabase chạy SQL bằng user chỉ đọc của Supabase, nên **quyền DB không chặn được bảng/cột cho kênh này**; worker lọc SQL theo chữ và ghi `app_private.db_read_logs` thay cho `manager_view_logs` theo từng Talent. Vì vậy không để bí mật ở dạng rõ trong bảng.
 
 ### 4.3. Khóa lạc quan
 
@@ -102,7 +97,7 @@ if (n !== 1) throw new AppError('VERSION_CONFLICT', 409)   // quản lý khác �
 
 ### 4.4. Tác động ra ngoài: operation + outbox
 
-Mọi việc gọi dịch vụ ngoài (tạo người dùng Auth, chuyển tư liệu sang OneDrive, gửi push…) đi theo giao thức này. Bảng: `app_private.domain_operations`, `app_private.outbox_events`.
+Mọi việc gọi dịch vụ ngoài (tạo người dùng Auth, gửi push, gửi lịch Upload-Post…) đi theo giao thức này. Bảng: `app_private.domain_operations`, `app_private.outbox_events`.
 
 1. Server tạo `operation_key` (theo người gọi + use case + lệnh). Cùng khóa mà khác `payload_hash` → 409. Không băm mật khẩu hay mã OTP làm khóa.
 2. Thay đổi nghiệp vụ + `domain_operations` + `outbox_events` ghi **trong cùng một giao dịch**.
@@ -127,7 +122,7 @@ Lệnh và quy trình: [apps/api/PRISMA.md](../apps/api/PRISMA.md). Quy tắc:
 
 1. Chỉ thay đổi bằng migration mới. **Không sửa migration đã áp**; sai thì sửa tiến bằng migration sau. Không `prisma db push`, không `migrate reset` trên Supabase.
 2. Dùng `npm run db:dev` / `db:diff` / `db:pull` (bọc qua `tools/prisma-safe.ts` để Prisma coi các bảng `auth.*` là bảng bên ngoài). Migration không được CREATE/ALTER/DROP gì trong schema `auth`.
-3. Thêm tay vào SQL: CHECK, trigger `updated_at`, chỉ mục theo biểu thức, **GRANT + POLICY cho `talent_runtime`** đúng các lệnh cần (bảng nhật ký chỉ SELECT/INSERT); mẫu ở HD-Auth §5.2.
+3. Thêm tay vào SQL: CHECK, trigger `updated_at`, chỉ mục theo biểu thức, **GRANT + POLICY cho `talent_runtime`** đúng các lệnh cần (bảng nhật ký chỉ SELECT/INSERT); mẫu ở HD-Auth §5.2. Bảng mới chứa bí mật: không lưu dạng rõ (ví dụ niêm phong như token OneDrive) và thêm vào danh sách chặn của guardrail Supabase MCP (P-27), vì kênh đó không bị quyền DB chặn.
 4. Migration có dữ liệu thật: `SET LOCAL lock_timeout = '5s'`; kiểm dữ liệu sai trước khi thêm ràng buộc, không tự xóa hay sửa dữ liệu theo phỏng đoán; thay đổi lớn chia thành mở rộng → điền dữ liệu → kiểm.
 5. Trước khi áp lên Supabase: chạy lại toàn bộ migration trên Postgres cục bộ (`apps/api/prisma/local/bootstrap.sql` rồi `migrate deploy`); chạy thử trong giao dịch rồi ROLLBACK trên Supabase dev; kiểm không bảng nào tắt RLS và `anon`/`authenticated` không có quyền.
 6. Sau migration: sinh lại `05_data_dictionary.md` bằng `gen_tu_dien.py` (thêm mô tả cho bảng/cột mới trong script); cập nhật `01` (truy vết), `02`–`04`, `06` và §2–§3 của tệp này nếu phạm vi đổi.
@@ -144,11 +139,11 @@ Lệnh và quy trình: [apps/api/PRISMA.md](../apps/api/PRISMA.md). Quy tắc:
 - Trước EP06: thiết kế cancellation cho Talent/Manager (KS K84), bỏ nút global stop (K85), retry do Talent thực hiện (K87), revision/consent và trạng thái từng SNS. KS20261122 G4:I 4 đã chốt AI sửa NG rồi đặt lịch, không Manager sửa/không Talent xác nhận lại; G20:H 20 giữ TikTok direct. Không giữ các đề nghị 22/11 như blocker nghiệp vụ; QA96 ngày26/11 đã chốt không quét lại lịch đã kiểm khi đổi danh sách. Các nhánh lỗi AI/provider riêng vẫn cần thiết kế; không tự mở ghi từ trả lời nghiệp vụ.
 - Trước EP08: mô hình kỳ trả trước và snapshot giá; tạm dừng tự nguyện vẫn thu phí (K116), dừng do quá hạn một tháng mới là hướng cân nhắc (K104). Không bật auto-lock hoặc tự quyết xử lý công nợ khi ended (No.98).
 - Không tạo bảng đồng ý phụ huynh theoKS 20261122 G18:H 18; ranking/voice ngoài phase theoYK 3 P62–65. So sánh liên Talent vẫn đề nghị riêng. Tech Lead thiết kế và kiểm provider; khách quyết định chính sách/phạm vi, không thay bằng dữ liệu demo.
-- Từ điển 05 giữ nguyên snapshot 38 bảng và có bổ sung mô tả 2 bảng demo theo SQL. Khi thực sự regenerate từ catalog, dùng danh mục/mô tả cập nhật của `gen_tu_dien.py` để đủ 53 bảng và ghi nguồn catalog, migration thực áp, thời điểm; không chạy script lên DB chỉ để hoàn tất đợt tài liệu này.
+- Từ điển 05 sinh từ catalog sau khi chạy đủ migration (`gen_tu_dien.py`, bỏ bảng demo). Chạy lại script mỗi khi có migration mới.
 
 ## 8. Hợp đồng triển khai nhóm đã rõ 25/11
 
-1. Agent chỉ gọi tool/domain service allowlist có actor thật; không cấp SQL tùy ý. Profile/instruction trong DB, OneDrive export có version. SQL 25/11 là lát cắt hiện có, chưa chứng minh đủ production. Xem 02 §8,03 §8 và 04 §5.
+1. Agent chỉ gọi tool/domain service allowlist có actor thật; không cấp SQL tùy ý. Profile/instruction chỉ trong DB. SQL 25/11 là lát cắt hiện có, chưa chứng minh đủ production. Xem 02 §8,03 §8 và 04 §5.
 2. Dùng operation/outbox hiện có; run/attempt/step/proposal/command giữ checkpoint và receipt. Một attempt có nhiều model call; báo cáo hợp nhất legacy usage với model steps, không tính đôi. Adesso chịu token; không tự đưa vào hóa đơn Talent.
 3. NG rewrite không yêu cầu Talent duyệt lại. Duyệt bài công việc vẫn theo source; autopost/office không thêm Manager approval. Lưu revision/ruleset; không cho model ghi provider success/paid.
 4. Giờ đăng nằm ở plan từng SNS; agent quyết trong policy, OS thực thi. Dedupe/cancel/unknown/reconciliation là việc đội thiết kế, không chờ khách duyệt kỹ thuật. Không tự retry bài đã failed.

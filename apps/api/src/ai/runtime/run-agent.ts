@@ -11,7 +11,7 @@ import type { AppRunContext, ToolEvent } from '../tools/define.ts'
 // One BullMQ job = one agent run on the Agents SDK (agent_spec/ai-core/AI_RUNTIME_DESIGN.md §2.3, §6). The SDK runs the
 // model/tool loop; this file only owns lease, cancel, timeout, usage, and the backend-built text of action runs.
 export type RuntimeConfig = { model: string | Model; modelName: string; maxTurns: number; computeMs: number; heartbeatMs: number; maxOutputTokens: number
-  reasoningEffort: 'none' | 'low' | 'medium'; writesEnabled: boolean; history: { items: number; chars: number }
+  reasoningEffort: 'none' | 'low' | 'medium'; writesEnabled: boolean; history: { items: number; chars: number }; managerMcp?: import('@openai/agents').MCPServer[]
   price: { inputPerMTok: number; outputPerMTok: number; currency: string } | null }
 export type RuntimeDeps = { db: Database; store: ConversationStore; proposals: ProposalService; cfg: RuntimeConfig; onDelta?: (runId: string, text: string) => void }
 type Abort = 'cancel' | 'lease' | 'timeout'

@@ -36,15 +36,27 @@ NHOM = {
     'Module còn chặn ghi: có quyết định nghiệp vụ nhưng chưa đủ triển khai': ['public.billing_accounts', 'public.social_accounts', 'public.follower_goals',
                                                'public.follower_snapshots', 'public.post_approval_decisions', 'public.post_deliveries',
                                                'public.post_metric_snapshots', 'public.video_generations', 'public.video_generation_inputs'],
-    'Chỉ dùng cho demo công nghệ: không dùng cho tính năng thật': ['app_private.tech_demo_sessions', 'app_private.tech_demo_push_subscriptions',
-                                                                   'app_private.demo_auth_deliveries'],
 }
 
-# Cập nhật25/11: danh mục SQL hiện có; không suy đã áp lên DB live.
-NHOM['AI runtime và dữ liệu nghiệp vụ agent'] = ['app_private.ai_executions', 'app_private.ai_execution_attempts', 'app_private.ai_daily_trends', 'app_private.agent_conversations', 'app_private.agent_entries', 'app_private.agent_talent_profiles', 'app_private.agent_talent_profile_versions', 'app_private.agent_instructions', 'app_private.agent_instruction_versions', 'app_private.agent_profile_exports', 'app_private.agent_steps', 'app_private.agent_change_proposals', 'app_private.agent_commands']
-NHOM['Chỉ dùng cho demo công nghệ: không dùng cho tính năng thật'] += ['app_private.tech_demo_onedrive_connections', 'app_private.tech_demo_onedrive_oauth_states']
+NHOM['AI Core: hội thoại, lệnh ghi, chỉ thị và hồ sơ'] = ['app_private.agent_conversations', 'app_private.agent_runs', 'app_private.agent_session_items', 'app_private.ai_task_runs', 'app_private.business_proposals', 'app_private.business_commands', 'app_private.idempotency_requests', 'app_private.talent_profiles', 'app_private.talent_profile_versions', 'app_private.ai_instructions', 'app_private.ai_instruction_versions', 'app_private.mcp_grants', 'app_private.db_read_logs']
+# Bảng demo của DB dev: không thuộc DB thật, không đưa vào từ điển.
+EXCLUDE = {'app_private.tech_demo_sessions', 'app_private.tech_demo_push_subscriptions', 'app_private.demo_auth_deliveries'}
 
 MO_TA_BANG = {
+    'app_private.agent_conversations': 'Một cuộc hội thoại của Talent với coach, hoặc của Manager với trợ lý (M-17).',
+    'app_private.agent_runs': 'Một lượt chạy agent (yêu cầu → worker → kết quả), có lease để không chạy trùng.',
+    'app_private.agent_session_items': 'Lịch sử hội thoại theo định dạng của Agents SDK (PrismaSession); chỉ thêm.',
+    'app_private.ai_task_runs': 'Một lượt tác vụ AI một lần gọi (chủ đề buổi sáng, xu hướng…), khóa theo `task_key`.',
+    'app_private.business_proposals': 'Đề xuất thay đổi cấu hình coach do AI soạn; Manager xác nhận mới ghi.',
+    'app_private.business_commands': 'Biên nhận lệnh ghi (Control Plane): chống ghi trùng theo khóa, chỉ thêm.',
+    'app_private.idempotency_requests': 'Khóa chống trùng của request HTTP ghi.',
+    'app_private.talent_profiles': 'Hồ sơ tài năng cho AI (JSON theo trường cố định), có `version`.',
+    'app_private.talent_profile_versions': 'Lịch sử phiên bản hồ sơ; chỉ thêm.',
+    'app_private.ai_instructions': 'Chỉ thị AI theo phạm vi (`global`/`category`/`talent`) và tình huống, có bật/tắt và `version`.',
+    'app_private.ai_instruction_versions': 'Lịch sử phiên bản chỉ thị; chỉ thêm.',
+    'app_private.mcp_grants': 'Quyền MCP cấp cho Manager (ChatGPT), đọc lại mỗi lần gọi.',
+    'app_private.db_read_logs': 'Nhật ký mỗi lần trợ lý Manager đọc DB qua Supabase MCP (kể cả bị chặn); chỉ thêm.',
+
     'app_private.auth_principals': 'Danh tính ứng dụng: một dòng cho mỗi người dùng Supabase Auth được cấp quyền. Quyết định là quản lý hay tài năng; buộc đổi mật khẩu; `security_version` tăng thì mọi phiên cũ hết hiệu lực.',
     'public.managers': 'Quản lý (một loại quyền duy nhất, [QA] No.5, No.21). Vô hiệu thì trigger thu hồi mọi phiên.',
     'public.talent_applications': 'Đơn đăng ký tự gửi từ PWA; quản lý duyệt hoặc từ chối ([QA] No.11, CR-01).',
@@ -58,7 +70,7 @@ MO_TA_BANG = {
     'public.theme_suggestions': '3 chủ đề AI đề xuất mỗi ngày cho mỗi tài năng.',
     'public.posts': 'Bản nháp bài đăng. Đợt 1 chỉ tạo và sửa bản nháp; trigger chặn adopt, hẹn giờ, đăng.',
     'public.post_media': 'Tư liệu gắn vào bài, có thứ tự.',
-    'public.media_assets': 'Ảnh/video có owner; byte media theo adapter Supabase/OneDrive (QA8). Không suy dữ liệu agent trongDB nghĩa byte media trongPostgres.',
+    'public.media_assets': 'Ảnh, video của tài năng (tài năng hoặc quản lý gửi); lưu lâu dài ở Supabase Storage private, không chép OneDrive (quyết định người dùng 30/11/2026; CR-09, CR-10).',
     'public.coach_messages': 'Tin nhắn giữa tài năng và AI coach (chỉ thêm, không sửa).',
     'public.ai_usage_events': 'Một dòng cho mỗi lần gọi nhà cung cấp AI: token và chi phí ([QA] No.17, CR-16).',
     'public.ng_words': 'Danh sách từ cấm chung toàn hệ thống.',
@@ -165,7 +177,6 @@ MO_TA_COT = {
     'public.posts.status': '`draft` 投稿案 (bản nháp), `awaiting_approval` 承認待ち (chờ duyệt), `scheduled` 予約済み (đã hẹn), `published` 投稿済み (đã đăng), `failed` 失敗 (lỗi), `cancelled` 取り消し (đã hủy). Đợt 1 runtime chỉ ghi được `draft`',
     'public.talent_notifications.kind': 'Loại thông báo theo 別紙A (phụ lục A của [YK2]); không có CHECK vì danh sách chưa chốt (U-11)',
     'public.talent_applications.decided_at': 'Lúc quản lý duyệt hoặc từ chối; NULL khi còn `pending`',
-    'public.talents.onedrive_folder_created_at': 'Lúc tạo thư mục OneDrive',
     'public.posts.cancelled_at': 'Lúc hủy; có khi và chỉ khi `status = cancelled`',
     'public.media_assets.kind': '`photo` hoặc `video`',
     'public.media_assets.mime_type': 'Kiểu tệp (image/jpeg, video/mp4…)',
@@ -257,15 +268,15 @@ def main():
     old = mo_ta_cu(sys.argv[2] if len(sys.argv) > 2 else None)
     tables = q("""SELECT n.nspname||'.'||c.relname AS t, c.oid::int AS oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                   WHERE c.relkind='r' AND n.nspname IN ('public','app_private') AND c.relname<>'_prisma_migrations'""")
-    oid = {r['t']: r['oid'] for r in tables}
+    oid = {r['t']: r['oid'] for r in tables if r['t'] not in EXCLUDE}
     listed = {t for ts in NHOM.values() for t in ts}
     assert listed == set(oid), f'NHOM lệch catalog: thiếu {set(oid) - listed}, thừa {listed - set(oid)}'
     missing = []
     print('# 05. Từ điển dữ liệu\n')
-    print('Bản 2.0 · 18/11/2026 · Bước 5. **Sinh tự động** từ catalog sau khi chạy đủ 6 migration tới `20261118000100_technology_demo` '
-          '(script `gen_tu_dien.py`; đừng sửa tay phần bảng, sửa mô tả trong script hoặc trong tệp này rồi chạy lại). '
-          'Nguồn đúng nhất là SQL migration ở `apps/api/prisma/migrations/`. Cột "Yêu cầu" dùng mã ở `01_confirmed_requirements.md`; '
-          '"KT" là cột kỹ thuật, không có yêu cầu nghiệp vụ riêng. Phạm vi được làm: `07_implementation_scope_and_rules.md`.\n')
+    print('> **Trạng thái 30/11/2026:** từ điển các bảng của DB thật, **sinh tự động** từ catalog sau khi chạy đủ migration trong `apps/api/prisma/migrations/` '
+          '(script `gen_tu_dien.py`; sửa mô tả trong script hoặc trong tệp này rồi chạy lại, đừng sửa tay phần bảng). Bảng demo của DB dev không đưa vào. '
+          'Bảng và cột còn thiếu so với nghiệp vụ nằm ở `10_target_data_dictionary.md`. Cột "Yêu cầu" dùng mã ở `01_confirmed_requirements.md`; "KT" là cột kỹ thuật. '
+          'Phạm vi và quy tắc: `07_implementation_scope_and_rules.md`.\n')
     print('Viết tắt: PK khóa chính, FK khóa ngoại (mọi khóa ngoại là ON DELETE RESTRICT trừ khi DDL ghi khác), FK kép = khóa ngoại nhiều cột '
           '(thường là `id` + `talent_id` để bảo đảm cùng chủ), UQ duy nhất, CK CHECK. "Quyền runtime" là quyền của nhóm `talent_runtime` '
           '(LOGIN `talent_api` của BE). "**Chặn ghi**" = trigger `reject_deferred_write` từ chối INSERT/UPDATE/DELETE (SQLSTATE 55000). '

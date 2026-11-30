@@ -79,7 +79,7 @@ services:
       timeout: 3s
       retries: 5
 
-  # Worker agent: cùng image với api nhưng chạy dist/worker.js (dispatcher + reconciler + BullMQ + xuất OneDrive), không có HTTP. Cần ENABLE_AGENT_CORE=true.
+  # Worker agent: cùng image với api nhưng chạy dist/worker.js (dispatcher + reconciler + BullMQ), không có HTTP. Cần ENABLE_AGENT_CORE=true.
   worker:
     build: ./apps/api
     env_file: ./apps/api/.env

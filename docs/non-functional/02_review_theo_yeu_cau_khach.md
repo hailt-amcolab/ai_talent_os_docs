@@ -146,7 +146,7 @@ Mục3-8 liệt kê các đầu vào như điều khoản, câu chữ thông bá
 
 Các nội dung dưới đây là căn cứ liên quan, không phải hạng mục review hoặc yêu cầu sửa chương khác trong đợt này.
 
-- **Mục2-5 — nơi lưu dữ liệu:** Nội dung này và QA No.101 cần được đối chiếu khi xác định phạm vi sao lưu (3-3), mã hóa (3-5) và dữ liệu cung cấp ra ngoài (3-6). QA No.8 đã trả lời ảnh/video có thể lưu ở cả Supabase và OneDrive. Không tự suy toàn bộ media nằm trong cơ sở dữ liệu. Căn cứ: p885; QA!G101, G9:H9.
+- **Mục2-5 — nơi lưu dữ liệu:** Nội dung này và QA No.101 cần được đối chiếu khi xác định phạm vi sao lưu (3-3), mã hóa (3-5) và dữ liệu cung cấp ra ngoài (3-6). QA No.8 đã trả lời ảnh/video có thể lưu ở cả Supabase và OneDrive; từ 30/11/2026 đội chọn Supabase Storage. Không tự suy toàn bộ media nằm trong cơ sở dữ liệu. Căn cứ: p885; QA!G101, G9:H9.
 - **Mục2-5 — thông tin thẻ:** Cam kết không lưu số thẻ vẫn có ở đây; không coi việc chương3 không lặp lại là đã xóa cam kết.
 - **Chương4 — nghiệm thu:** Khi hoàn thiện kế hoạch kiểm thử, BA/QA cần nối các cam kết chương3 đã chốt với điều kiện thử và kết quả đạt. Chương4 p954–956, p963 được dẫn để xem ảnh hưởng đến nghiệm thu; bản review này không đánh giá toàn bộ chương4 hoặc soạn tiêu chí từng chức năng.
 - **Ghi chú ước tính trong QA:** Ngoài quy mô và nhật ký đã nêu, cần đối chiếu phạm vi màn quản lý trên điện thoại tại3-1. Ghi chú dẫn ước tính chưa gồm màn quản lý dành cho điện thoại; chúng không thay bản báo giá/SOW ký.

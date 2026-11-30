@@ -31,11 +31,11 @@
     "start:worker": "node dist/worker.js",
     "ai:talent": "node --env-file-if-exists=.env tools/ai-talent.ts",
     "agent:smoke": "node tools/agent-smoke.ts",
-    "eval": "node --env-file-if-exists=.env tools/eval.ts",
     "test:local": "bash tools/test-local.sh",
     "load:morning": "node --env-file-if-exists=.env tools/load-morning.ts"
   },
   "dependencies": {
+    "@fal-ai/client": "1.11.0",
     "@hono/node-server": "^2.1.8",
     "@hono/zod-openapi": "^1.6.3",
     "@modelcontextprotocol/sdk": "1.32.2",

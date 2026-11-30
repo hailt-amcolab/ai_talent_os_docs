@@ -1,0 +1,1159 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>*,*::before,*::after{box-sizing:border-box}:root{color-scheme:light}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Kiến trúc AI Core</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Bố cục: một cột đọc 72ch, sơ đồ được thả rộng 1220px; lớp kiểm soát là điểm nhấn màu duy nhất (xanh mòng két), cam = con người xác nhận */
+:root{
+  --bg:#F3F5F6; --surface:#FFFFFF; --ink:#142029; --muted:#56646E; --line:#8C99A3; --hair:#D5DCE0; --band:#E9EEF0;
+  --accent:#0E7C74; --accent-soft:#DDEFEC; --human:#B85A0B; --human-soft:#FBEBDD;
+  --f-chat:#0E7C74; --f-confirm:#B85A0B; --f-gpt:#2F5BD3; --f-daily:#A8326A;
+  --lib-a:#6B4FD0; --lib-a-soft:#EEE9FB; --lib-r:#0A7FA0; --lib-r-soft:#DFF2F7; --direct:#2E7D32;
+  --font-body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F1519; --surface:#172026; --ink:#E6ECEF; --muted:#9AA8B1; --line:#6F7E88; --hair:#2A363D; --band:#141D22;
+  --accent:#3FB8AC; --accent-soft:#12302D; --human:#F0A25A; --human-soft:#3A2612;
+  --f-chat:#3FB8AC; --f-confirm:#F0A25A; --f-gpt:#8EA8F7; --f-daily:#E77DAE;
+  --lib-a:#A994F5; --lib-a-soft:#241D3D; --lib-r:#55C4E2; --lib-r-soft:#10303A; --direct:#6CCB73; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1519; --surface:#172026; --ink:#E6ECEF; --muted:#9AA8B1; --line:#6F7E88; --hair:#2A363D; --band:#141D22;
+  --accent:#3FB8AC; --accent-soft:#12302D; --human:#F0A25A; --human-soft:#3A2612;
+  --f-chat:#3FB8AC; --f-confirm:#F0A25A; --f-gpt:#8EA8F7; --f-daily:#E77DAE;
+  --lib-a:#A994F5; --lib-a-soft:#241D3D; --lib-r:#55C4E2; --lib-r-soft:#10303A; --direct:#6CCB73; color-scheme:dark}
+
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--font-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1220px;margin:0 auto;padding-block:32px 80px;display:grid;gap:32px}
+.view{display:grid;gap:64px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--hair)}
+.tabs a{padding:10px 16px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vsteps{margin:0;padding-left:1.4em;display:grid;gap:10px;max-width:80ch}
+.vsteps ul{margin:6px 0 0;padding-left:1.1em;display:grid;gap:6px;color:var(--muted)}
+.vsteps li::marker{color:var(--accent);font-family:var(--font-mono)}
+h1,h2,h3{font-family:var(--font-body);text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(2rem,4.5vw,3rem);font-weight:700;line-height:1.15}
+h2{font-size:1.5rem;font-weight:700}
+h3{font-size:1.05rem;font-weight:600}
+p{margin:0}
+.eyebrow{font:500 .75rem/1.4 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.lead{font-size:1.15rem;color:var(--muted);max-width:60ch}
+section{display:grid;gap:20px}
+.sec-head{display:grid;gap:8px}
+.sec-head p{color:var(--muted);max-width:68ch}
+
+.thesis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--hair);border-radius:14px;overflow:hidden;background:var(--surface)}
+.thesis div{padding:20px 22px;display:grid;gap:6px;min-width:0;align-content:start}
+.thesis div+div{border-left:1px solid var(--hair)}
+.thesis b{font-size:1.1rem}
+.thesis span{color:var(--muted);font-size:.95rem}
+.thesis .k{font:500 .72rem/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase}
+.k-ai{color:var(--f-gpt)!important} .k-hu{color:var(--human)!important} .k-sy{color:var(--accent)!important}
+
+.diagram-wrap{background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:20px 16px 12px;margin:0}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;width:100%;min-width:940px;height:auto}
+figcaption{color:var(--muted);font-size:.9rem;padding:12px 4px 0;max-width:80ch}
+figcaption b{color:var(--ink)}
+svg text{font-family:var(--font-body)}
+.band{fill:var(--band);stroke:var(--hair)}
+.band-cp{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+.bt{fill:var(--muted);font:500 10.5px var(--font-mono);letter-spacing:.1em}
+.bt-cp{fill:var(--accent)}
+.node rect.box{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.node.todo rect.box{stroke-dasharray:5 4;fill:var(--band)}
+.node.user rect.box{fill:var(--bg)}
+.t1{fill:var(--ink);font-size:13.5px;font-weight:600}
+.t2{fill:var(--muted);font-size:11.5px}
+.t3{fill:var(--muted);font-size:10.5px;font-style:italic}
+.edge{fill:none;stroke:var(--line);stroke-width:1.6}
+.edge.human{stroke:var(--human);stroke-width:2.6}
+.halo{fill:none;stroke:var(--surface);stroke-width:8}
+.el{fill:var(--muted);font-size:10.5px}
+.el-h{fill:var(--human);font-weight:600}
+.mk{fill:var(--line)} .mk-h{fill:var(--human)}
+.chip{fill:var(--band)}
+.ok{fill:var(--accent)} .soon{fill:none;stroke:var(--line);stroke-width:1.4}
+.tag-a{fill:var(--lib-a-soft);stroke:var(--lib-a)} .tag-r{fill:var(--lib-r-soft);stroke:var(--lib-r)}
+.tl-a{fill:var(--lib-a);font:600 10.5px var(--font-mono)} .tl-r{fill:var(--lib-r);font:600 10.5px var(--font-mono)}
+.edge.lib-a{stroke:var(--lib-a);stroke-width:2.2} .edge.lib-r{stroke:var(--lib-r);stroke-width:2.2}
+.mk-a{fill:var(--lib-a)} .mk-d{fill:var(--direct)} .edge.direct{stroke:var(--direct);stroke-width:2.6}
+.code{background:var(--band);border:1px solid var(--hair);border-radius:10px;padding:14px 16px;overflow-x:auto;font:500 .8rem/1.6 var(--font-mono);white-space:pre;margin:0;max-width:100%}
+code{font-family:var(--font-mono);font-size:.88em;background:var(--band);padding:1px 5px;border-radius:4px}
+.setup-list{margin:0;padding-left:1.2em;display:grid;gap:6px;font-size:.95rem;max-width:90ch}
+.f-ask{--fc:var(--direct)} .mk-r{fill:var(--lib-r)}
+.lib{font:600 .85em var(--font-mono);padding:1px 6px;border-radius:5px}
+.lib-a-t{color:var(--lib-a);background:var(--lib-a-soft)} .lib-r-t{color:var(--lib-r);background:var(--lib-r-soft)}
+.lg-dash{fill:none;stroke:var(--line);stroke-dasharray:5 4}
+.lg-cp{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+svg .node,svg .edge,svg .lbl{transition:opacity .2s}
+svg.focus .node,svg.focus .lbl,svg.focus .edge{opacity:.2}
+svg.focus .node.on,svg.focus .edge.on{opacity:1}
+svg.focus .node.on rect.box{stroke:var(--fc);stroke-width:2.4}
+svg.focus .edge.on{stroke:var(--fc);stroke-width:2.8}
+.badge rect{fill:var(--fc)} .badge text{fill:var(--surface);font:600 11px var(--font-mono)}
+
+.flows{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.flow{all:unset;box-sizing:border-box;cursor:pointer;display:grid;align-content:start;gap:10px;padding:18px;border:1px solid var(--hair);border-top:4px solid var(--fc);border-radius:14px;background:var(--surface);min-width:0;color:var(--ink)}
+.flow:hover{border-color:var(--fc)}
+.flow:focus-visible{outline:2px solid var(--fc);outline-offset:3px}
+.flow[aria-pressed="true"]{box-shadow:0 0 0 2px var(--fc) inset}
+.flow h3{display:grid;gap:4px}
+.flow h3 small{font:500 .7rem var(--font-mono);color:var(--fc);letter-spacing:.08em}
+.flow ol{margin:0;padding-left:1.3em;display:grid;gap:4px;font-size:.92rem;color:var(--muted)}
+.flow ol li::marker{color:var(--fc);font-family:var(--font-mono);font-size:.8rem}
+.flow .note{font-size:.85rem;border-top:1px dashed var(--hair);padding-top:8px}
+.hint{font-size:.9rem;color:var(--muted)}
+.f-chat{--fc:var(--f-chat)} .f-confirm{--fc:var(--f-confirm)} .f-gpt{--fc:var(--f-gpt)} .f-daily{--fc:var(--f-daily)}
+
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.mode{display:grid;align-content:start;gap:10px;padding:20px;border-radius:14px;border:1px solid var(--hair);background:var(--surface);min-width:0}
+.mode .tag{font:500 .72rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.mode dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:.92rem}
+.mode dt{color:var(--muted)} .mode dd{margin:0}
+
+.rules{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+.rules li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:14px 0;border-top:1px solid var(--hair)}
+.rules .n{font:500 .85rem/1.6 var(--font-mono);color:var(--accent)}
+.rules b{display:block}
+.rules span{color:var(--muted);font-size:.95rem}
+
+.tbl{overflow-x:auto;border:1px solid var(--hair);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;padding:12px 16px;vertical-align:top;border-top:1px solid var(--hair)}
+thead th{border-top:0;font:500 .72rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+td:first-child{font-weight:600;width:34%}
+
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.panel{padding:20px;border-radius:14px;border:1px solid var(--hair);background:var(--surface);display:grid;gap:12px;align-content:start;min-width:0}
+.panel ul{margin:0;padding-left:1.1em;display:grid;gap:6px;font-size:.95rem}
+.panel.done{border-color:var(--accent)}
+.tools td:first-child{width:17%}
+.biz td:first-child{width:16%}
+.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.agent{padding:18px;border:1px solid var(--hair);border-radius:14px;background:var(--surface);display:grid;gap:12px;align-content:start;min-width:0}
+.agent header{display:grid;gap:2px}
+.agent .who{font-size:.82rem;color:var(--muted)}
+.agent dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:10px 12px;font-size:.92rem}
+.agent dt{font:600 .72rem/1.6 var(--font-mono);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding:2px 8px;border-radius:6px;align-self:start}
+.agent dd{margin:0;min-width:0}
+.agent dt.l1{background:var(--band);color:var(--ink)}
+.agent dt.l2{background:var(--lib-a-soft);color:var(--lib-a)}
+.agent dt.l3{background:var(--human-soft);color:var(--human)}
+.agent dt.l0{background:transparent;color:var(--muted);border:1px dashed var(--hair)}
+.via{display:inline-block;font-size:.75rem;color:var(--muted);border:1px solid var(--hair);border-radius:5px;padding:0 6px;margin-left:2px}
+@media (max-width:900px){.agents{grid-template-columns:1fr}}
+
+.perm td,.perm th{text-align:left}
+.perm td.y{color:var(--ink)} .perm td.n{color:var(--muted)} .perm td.x{color:var(--human);font-weight:600}
+.perm td:first-child{width:28%}
+.steps{margin:0;padding-left:1.2em;display:grid;gap:8px;font-size:.95rem}
+.todo-list li{line-height:1.9}
+.ts{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid var(--hair);line-height:1.6;margin-left:2px}
+.ts.ok{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.ts.new{color:var(--lib-a);border-color:var(--lib-a);background:var(--lib-a-soft)}
+.ts.none{color:var(--muted);background:var(--band)}
+.ts.no{color:var(--human);border-color:var(--human);background:var(--human-soft)}
+
+.tools td{vertical-align:top}
+.tools .who{font-size:.8rem;color:var(--muted)}
+.tools .sub{display:block;font-size:.85rem;color:var(--muted);margin-top:6px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.chain i{font-style:normal;color:var(--muted)}
+.tl{font-size:.85rem;font-weight:600;padding:3px 9px;border-radius:6px;border:1px solid var(--hair);background:var(--bg);white-space:nowrap}
+.tl.r{color:var(--ink)}
+.tl.w2{color:var(--lib-a);border-color:var(--lib-a);background:var(--lib-a-soft)}
+.tl.wx{color:var(--f-daily);border-color:var(--f-daily);background:var(--band)}
+.tl.w3{color:var(--human);border-color:var(--human);background:var(--human-soft)}
+.chain.legend{font-size:.85rem}
+
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.levels .lv2{border-color:var(--lib-a)} .levels .lv2 .lv{color:var(--lib-a)}
+.levels .lv3t{border-color:var(--f-daily)} .levels .lv3t .lv{color:var(--f-daily)}
+
+.levels div{padding:14px 16px;border:1px solid var(--hair);border-radius:12px;background:var(--surface);display:grid;gap:4px;align-content:start;min-width:0}
+.levels .lv3{border-color:var(--human)}
+.levels .lv{font:500 .7rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.levels .lv3 .lv{color:var(--human)}
+.levels span:not(.lv){color:var(--muted);font-size:.92rem}
+@media (max-width:620px){.levels{grid-template-columns:1fr}}
+
+.tools tr.grp td{background:var(--bg);padding:8px 16px}
+.why{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:.93rem}
+.why dt{color:var(--muted);white-space:nowrap} .why dd{margin:0;min-width:0}
+@media (max-width:620px){.why{grid-template-columns:1fr}.why dt{margin-top:4px}}
+.pill{display:inline-block;font:500 .72rem var(--font-mono);padding:4px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+.pill.soon{background:var(--band);color:var(--muted)}
+
+.scale{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.scale div{padding:18px 20px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 12px 12px 0;display:grid;gap:4px;min-width:0;align-content:start}
+.scale b{font-size:1.05rem}
+.scale span{color:var(--muted);font-size:.92rem}
+
+@media (max-width:900px){
+  .flows{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .modes,.scale{grid-template-columns:1fr}
+}
+@media (max-width:620px){
+  .thesis,.flows,.two,.rules{grid-template-columns:1fr}
+  .thesis div+div{border-left:0;border-top:1px solid var(--hair)}
+  main{gap:48px;padding-block:28px 56px}
+}
+@media (prefers-reduced-motion:reduce){svg .node,svg .edge,svg .lbl{transition:none}}
+</style>
+</head>
+<body>
+
+<main>
+  <nav class="tabs" aria-label="Chọn nội dung">
+    <a href="#core" data-view="v-core">Kiến trúc AI Core</a>
+    <a href="#video" data-view="v-video">Xử lý video</a>
+    <a href="#setup" data-view="v-setup">Setup Supabase MCP</a>
+  </nav>
+<div id="v-core" class="view">
+  <header style="display:grid;gap:16px">
+    <span class="eyebrow">AI育成OS (hệ thống đào tạo talent bằng AI) · bộ não AI · cập nhật 30/11: theo yêu cầu khách, trợ lý Manager kết nối thẳng Supabase MCP</span>
+    <h1>Kiến trúc AI Core</h1>
+    <p class="lead">AI Core là phần cho mỗi talent một coach AI riêng, và cho Manager chỉnh coach bằng cách nói chuyện. Cả thiết kế xoay quanh một luật: AI làm việc, nhưng việc có hiệu lực thật chỉ xảy ra khi đúng người quyết định, bằng một cú bấm hoặc một lệnh rõ ràng trong chat, và mọi việc ghi đều đi qua một cửa kiểm soát.</p>
+  </header>
+
+  <div class="thesis">
+    <div><span class="k k-ai">AI</span><b>Hiểu, gợi ý, đọc, soạn</b><span>Trợ lý của Manager kết nối thẳng MCP của Supabase, chế độ chỉ đọc; mọi việc ghi vẫn qua công cụ và lớp kiểm soát.</span></div>
+    <div><span class="k k-hu">Con người</span><b>Quyết định việc có hiệu lực</b><span>Talent ra lệnh đăng, đổi lịch bài của mình ngay trong chat. Manager bấm lưu cấu hình coach; Talent bấm đồng ý giá video.</span></div>
+    <div><span class="k k-sy">Hệ thống</span><b>Kiểm quyền rồi ghi một lần, trọn vẹn</b><span>Có nhật ký, có biên nhận; bấm hai lần cũng không ghi hai lần.</span></div>
+  </div>
+
+  <section aria-labelledby="h-map">
+    <div class="sec-head">
+      <h2 id="h-map">Sơ đồ kiến trúc</h2>
+      <p>Đọc từ trên xuống: người dùng vào qua cổng, việc nặng chạy nền, AI phải đi qua lớp kiểm soát mới chạm được dữ liệu. Bấm một luồng ngay bên dưới để xem đường đi trên sơ đồ.</p>
+    </div>
+    <figure class="diagram-wrap">
+      <div class="scroll">
+      <svg id="map" viewBox="0 0 1220 900" role="img" aria-label="Sơ đồ kiến trúc AI Core: người dùng vào qua cổng API; máy chạy nền nhận việc và chạy AI; AI chỉ tới được dữ liệu qua công cụ và lớp kiểm soát nghiệp vụ; chỉ đường xác nhận của con người mới dẫn tới lệnh ghi; Postgres giữ toàn bộ dữ liệu.">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="arr-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-h" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-d" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-a" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-r" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <g class="lbl" transform="translate(920,24)">
+          <text class="bt" x="0" y="10">CHÚ GIẢI</text>
+          <line class="edge" x1="0" y1="32" x2="40" y2="32" marker-end="url(#arr)"/><text class="t2" x="52" y="36">gọi / chuyển việc</text>
+          <line class="edge human" x1="0" y1="58" x2="40" y2="58" marker-end="url(#arr-h)"/><text class="t2" x="52" y="62">đường xác nhận của con người</text>
+          <rect class="lg-dash" x="0" y="76" width="40" height="18" rx="4"/><text class="t2" x="52" y="89">sắp làm, chưa chạy thật</text>
+          <rect class="lg-cp" x="0" y="104" width="40" height="18" rx="4"/><text class="t2" x="52" y="117">cửa duy nhất được ghi dữ liệu</text>
+          <circle class="ok" cx="6" cy="142" r="5"/><circle class="soon" cx="26" cy="142" r="5"/><text class="t2" x="52" y="146">dịch vụ đang dùng / sắp nối</text>
+          <line class="edge direct" x1="0" y1="170" x2="40" y2="170" marker-end="url(#arr-d)"/><text class="t2" x="52" y="174">kết nối thẳng Supabase MCP (30/11)</text>
+        </g>
+
+        <text class="bt lbl" x="40" y="56">NGƯỜI DÙNG</text>
+        <g class="node user" id="u1"><rect class="box" x="266" y="24" width="140" height="56" rx="28"/><text class="t1" x="336" y="48" text-anchor="middle">Talent</text><text class="t2" x="336" y="66" text-anchor="middle">app trên điện thoại</text></g>
+        <g class="node user" id="u2"><rect class="box" x="418" y="24" width="292" height="56" rx="28"/><text class="t1" x="564" y="48" text-anchor="middle">Manager</text><text class="t2" x="564" y="66" text-anchor="middle">màn quản trị, đăng nhập 2 lớp</text></g>
+        <g class="node user" id="u3"><rect class="box" x="722" y="24" width="142" height="56" rx="28"/><text class="t1" x="793" y="48" text-anchor="middle">ChatGPT</text><text class="t2" x="793" y="66" text-anchor="middle">Manager dùng</text></g>
+
+        <rect class="band" x="250" y="112" width="630" height="112" rx="12"/>
+        <text class="bt lbl" x="266" y="134">CỔNG VÀO · MÁY CHỦ API</text>
+        <g class="node" id="a1"><rect class="box" x="266" y="148" width="140" height="60" rx="8"/><text class="t1" x="336" y="173" text-anchor="middle">Trò chuyện</text><text class="t2" x="336" y="192" text-anchor="middle">ghi yêu cầu, trả ngay</text></g>
+        <g class="node" id="a2"><rect class="box" x="418" y="148" width="140" height="60" rx="8" style="stroke:var(--human);stroke-width:2"/><text class="t1" x="488" y="173" text-anchor="middle">Xác nhận đề xuất</text><text class="t2" x="488" y="192" text-anchor="middle">chỉ con người bấm</text></g>
+        <g class="node" id="a3"><rect class="box" x="570" y="148" width="140" height="60" rx="8"/><text class="t1" x="640" y="173" text-anchor="middle">Thử chỉ thị AI</text><text class="t2" x="640" y="192" text-anchor="middle">xem trước, không lưu</text></g>
+        <g class="node" id="a4"><rect class="box" x="722" y="148" width="142" height="60" rx="8"/><text class="t1" x="793" y="173" text-anchor="middle">Cổng ChatGPT</text><text class="t2" x="793" y="192" text-anchor="middle">không tự xác nhận</text></g>
+
+        <g class="node" id="redis"><rect class="box" x="40" y="112" width="180" height="112" rx="12"/>
+          <text class="t1" x="56" y="140">Redis</text>
+          <text class="t2" x="56" y="162">hàng đợi việc</text>
+          <text class="t2" x="56" y="180">đẩy chữ trả lời về app</text>
+          <text class="t3" x="56" y="206">mất cũng không mất dữ liệu</text></g>
+
+        <rect class="band" x="40" y="262" width="180" height="558" rx="12"/>
+        <text class="bt lbl" x="56" y="284">CHẠY NỀN · WORKER</text>
+        <g class="node" id="w1"><rect class="box" x="56" y="298" width="148" height="60" rx="8"/><text class="t1" x="70" y="323">Giao việc</text><text class="t2" x="70" y="342">lấy từ sổ việc</text></g>
+        <g class="node" id="w2"><rect class="box" x="56" y="378" width="148" height="76" rx="8"/><text class="t1" x="70" y="403">Đối soát</text><text class="t2" x="70" y="422">gỡ việc bị kẹt,</text><text class="t2" x="70" y="439">hủy đề xuất quá hạn</text></g>
+        <g class="node" id="w3"><rect class="box" x="56" y="670" width="148" height="56" rx="8"/><text class="t1" x="70" y="694">Lịch hẹn</text><text class="t2" x="70" y="712">tạo việc buổi sáng</text></g>
+        <g class="node" id="w4"><rect class="box" x="56" y="752" width="148" height="56" rx="8"/><text class="t1" x="70" y="776">Gửi ra ngoài</text><text class="t2" x="70" y="794">có thử lại</text></g>
+
+        <rect class="band" x="250" y="262" width="630" height="176" rx="12"/>
+        <text class="bt lbl" x="266" y="284">AI CORE</text>
+        <g class="node" id="c1"><rect class="box" x="266" y="298" width="200" height="124" rx="8"/>
+          <text class="t1" x="280" y="322">Agent hội thoại</text>
+          <rect class="chip" x="280" y="334" width="172" height="22" rx="5"/><text class="t2" x="290" y="349">coach riêng của Talent</text>
+          <rect class="chip" x="280" y="362" width="172" height="22" rx="5"/><text class="t2" x="290" y="377">trợ lý của Manager</text>
+          <rect class="tag-a" x="280" y="392" width="172" height="20" rx="5"/><text class="tl-a" x="366" y="406" text-anchor="middle">@openai/agents</text></g>
+        <g class="node" id="c2"><rect class="box" x="490" y="298" width="120" height="124" rx="8"/>
+          <text class="t1" x="550" y="326" text-anchor="middle">Công cụ</text>
+          <text class="t2" x="550" y="346" text-anchor="middle">cầu nối duy nhất</text>
+          <text class="t2" x="550" y="362" text-anchor="middle">từ AI sang</text>
+          <text class="t2" x="550" y="378" text-anchor="middle">nghiệp vụ</text>
+          <rect class="tag-a" x="498" y="392" width="104" height="20" rx="5"/><text class="tl-a" x="550" y="406" text-anchor="middle">@openai/agents</text></g>
+        <g class="node" id="c3"><rect class="box" x="634" y="298" width="120" height="124" rx="8"/>
+          <text class="t1" x="694" y="326" text-anchor="middle">Tác vụ AI</text>
+          <text class="t2" x="694" y="346" text-anchor="middle">gọi model 1 lần</text>
+          <text class="t2" x="694" y="362" text-anchor="middle">kết quả đúng khuôn</text>
+          <text class="t2" x="694" y="378" text-anchor="middle">không có công cụ</text>
+          <rect class="tag-r" x="642" y="392" width="104" height="20" rx="5"/><text class="tl-r" x="694" y="406" text-anchor="middle">openai</text></g>
+        <g class="node" id="c4"><rect class="box" x="770" y="298" width="94" height="124" rx="8"/>
+          <text class="t1" x="817" y="330" text-anchor="middle">Prompt</text>
+          <text class="t2" x="817" y="352" text-anchor="middle">quy tắc,</text>
+          <text class="t2" x="817" y="369" text-anchor="middle">trong code,</text>
+          <text class="t2" x="817" y="386" text-anchor="middle">có phiên bản</text></g>
+
+        <g class="node" id="oai"><rect class="box" x="920" y="262" width="280" height="176" rx="12"/>
+          <text class="t1" x="936" y="284">OpenAI</text>
+          <rect class="tag-a" x="934" y="294" width="252" height="50" rx="6"/>
+          <text class="tl-a" x="946" y="313">Agents SDK · @openai/agents</text>
+          <text class="t2" x="946" y="333">vòng lặp chat, gọi công cụ, giới hạn lượt</text>
+          <rect class="tag-r" x="934" y="358" width="252" height="50" rx="6"/>
+          <text class="tl-r" x="946" y="377">Responses API · thư viện openai</text>
+          <text class="t2" x="946" y="397">gọi 1 lần, trả JSON đúng khuôn</text>
+          <line class="edge" x1="1170" y1="344" x2="1170" y2="356" marker-end="url(#arr)"/>
+          <text class="t3" x="1164" y="353" text-anchor="end">bên trong cũng gọi</text>
+          <text class="t3" x="936" y="428">cả hai: không lưu dữ liệu, trace không chứa nội dung</text></g>
+
+        <rect class="band-cp" x="250" y="476" width="630" height="124" rx="12"/>
+        <text class="bt bt-cp lbl" x="266" y="498">LỚP KIỂM SOÁT NGHIỆP VỤ · CỬA GHI DUY NHẤT</text>
+        <g class="node" id="k4"><rect class="box" x="266" y="512" width="120" height="72" rx="8"/><text class="t1" x="326" y="540" text-anchor="middle">Giới hạn</text><text class="t2" x="326" y="558" text-anchor="middle">số tin nhắn</text><text class="t2" x="326" y="573" text-anchor="middle">mỗi người</text></g>
+        <g class="node" id="k2"><rect class="box" x="398" y="512" width="132" height="72" rx="8"/><text class="t1" x="464" y="540" text-anchor="middle">Đề xuất</text><text class="t2" x="464" y="558" text-anchor="middle">thay đổi cấu hình</text><text class="t2" x="464" y="573" text-anchor="middle">chờ người lưu</text></g>
+        <g class="node" id="k3"><rect class="box" x="554" y="512" width="156" height="72" rx="8" style="stroke:var(--accent);stroke-width:2"/><text class="t1" x="632" y="540" text-anchor="middle">Lệnh ghi</text><text class="t2" x="632" y="558" text-anchor="middle">chống ghi trùng</text><text class="t2" x="632" y="573" text-anchor="middle">nhật ký · biên nhận</text></g>
+        <g class="node" id="k1"><rect class="box" x="722" y="512" width="142" height="72" rx="8"/><text class="t1" x="793" y="540" text-anchor="middle">Phân quyền</text><text class="t2" x="793" y="558" text-anchor="middle">ai, qua kênh nào,</text><text class="t2" x="793" y="573" text-anchor="middle">được làm gì</text></g>
+
+        <rect class="band" x="250" y="634" width="630" height="108" rx="12"/>
+        <text class="bt lbl" x="266" y="656">MODULE NGHIỆP VỤ</text>
+        <g class="node" id="m1"><rect class="box" x="266" y="670" width="140" height="56" rx="8"/><text class="t1" x="336" y="694" text-anchor="middle">Chủ đề buổi sáng</text><text class="t2" x="336" y="712" text-anchor="middle">dùng Tác vụ AI</text></g>
+        <g class="node" id="m2"><rect class="box" x="418" y="670" width="140" height="56" rx="8"/><text class="t1" x="488" y="694" text-anchor="middle">Hội thoại</text><text class="t2" x="488" y="712" text-anchor="middle">tin nhắn, biên nhận</text></g>
+        <g class="node" id="m3"><rect class="box" x="570" y="670" width="140" height="56" rx="8"/><text class="t1" x="640" y="694" text-anchor="middle">Cấu hình coach</text><text class="t2" x="640" y="712" text-anchor="middle">hồ sơ · chỉ thị AI</text></g>
+        <g class="node todo" id="m4"><rect class="box" x="722" y="670" width="142" height="56" rx="8"/><text class="t1" x="793" y="694" text-anchor="middle">Đăng bài · video</text><text class="t2" x="793" y="712" text-anchor="middle">thử thách, tự đăng…</text></g>
+
+        <g class="node" id="mcpr"><rect class="box" x="920" y="476" width="280" height="124" rx="12" style="stroke:var(--direct);stroke-width:2.4"/>
+          <text class="t1" x="936" y="502">Supabase MCP (chính thức)</text>
+          <text class="t2" x="936" y="524">list_tables · execute_sql</text>
+          <text class="t2" x="936" y="544">read_only · 1 project · chỉ database</text>
+          <text class="t2" x="936" y="562">không chặn được bảng, cột</text>
+          <text class="t3" x="936" y="586">chỉ trợ lý Manager · worker lọc SQL</text></g>
+        <g class="node" id="ext"><rect class="box" x="920" y="620" width="280" height="122" rx="12"/>
+          <text class="bt" x="940" y="644">DỊCH VỤ NGOÀI</text>
+          <circle class="ok" cx="946" cy="668" r="5"/><text class="t1" x="960" y="672">Push / Email</text>
+          <circle class="soon" cx="946" cy="696" r="5"/><text class="t1" x="960" y="700">Upload-Post · fal.ai</text>
+          <circle class="soon" cx="946" cy="722" r="5"/><text class="t1" x="960" y="726">Cổng thanh toán</text></g>
+
+        <g class="node" id="db"><rect class="box" x="40" y="840" width="840" height="52" rx="10" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="60" y="871">Postgres (Supabase)</text>
+          <text class="t2" x="214" y="871">nguồn sự thật duy nhất · trợ lý Manager đọc thẳng qua Supabase MCP, ghi qua lớp kiểm soát</text></g>
+
+        <g id="edges">
+          <line class="edge" data-f="chat" x1="336" y1="80" x2="336" y2="146" marker-end="url(#arr)"/>
+          <line class="edge" data-f="confirm ask" x1="440" y1="80" x2="394" y2="146" marker-end="url(#arr)"/>
+          <line class="edge human" data-f="confirm gpt" x1="488" y1="80" x2="488" y2="146" marker-end="url(#arr-h)"/>
+          <line class="edge" data-f="" x1="640" y1="80" x2="640" y2="146" marker-end="url(#arr)"/>
+          <line class="edge" data-f="gpt" x1="793" y1="80" x2="793" y2="146" marker-end="url(#arr)"/>
+
+          <line class="edge" data-f="chat" x1="222" y1="168" x2="248" y2="168" marker-end="url(#arr)"/>
+          <line class="edge" data-f="chat confirm daily ask" x1="130" y1="298" x2="130" y2="226" marker-end="url(#arr)"/>
+          <text class="el lbl" x="138" y="252">đặt việc</text>
+          <line class="edge" data-f="chat confirm daily ask" x1="204" y1="328" x2="264" y2="328" marker-end="url(#arr)"/>
+          <text class="el lbl" x="222" y="320">chạy</text>
+
+          <line class="edge" data-f="chat confirm" x1="466" y1="340" x2="488" y2="340" marker-end="url(#arr)"/>
+
+          <line class="edge" data-f="" x1="660" y1="208" x2="660" y2="296" marker-end="url(#arr)"/>
+          <path class="halo" d="M793,208 V244 H570 V296"/>
+          <path class="edge" data-f="gpt" d="M793,208 V244 H570 V296" marker-end="url(#arr)"/>
+
+          <path class="halo" d="M366,296 V254 H900 V318"/>
+          <path class="edge lib-a" data-f="chat confirm ask" d="M366,298 V254 H900 V318 H932" marker-end="url(#arr-a)"/>
+          <text class="el lbl" x="896" y="248" text-anchor="end" style="fill:var(--lib-a)">agent gọi model</text>
+          <path class="edge lib-r" data-f="daily" d="M754,384 H764 V430 H900 V382 H932" marker-end="url(#arr-r)"/>
+
+          <line class="edge" data-f="confirm gpt" x1="500" y1="422" x2="500" y2="510" marker-end="url(#arr)"/>
+          <text class="el lbl" x="504" y="470">đề xuất</text>
+          <path class="edge" data-f="chat confirm gpt" d="M600,422 V456 H793 V510" marker-end="url(#arr)"/>
+          <text class="el lbl" x="704" y="450">kiểm quyền mọi lần gọi</text>
+          <line class="edge" data-f="" x1="560" y1="422" x2="560" y2="510" marker-end="url(#arr)" style="stroke-dasharray:5 4"/>
+          <text class="el lbl" x="566" y="447">nháp, lịch, đăng (sắp có)</text>
+
+          <line class="edge human" data-f="confirm gpt" x1="478" y1="208" x2="478" y2="510" marker-end="url(#arr-h)"/>
+          <text class="el el-h lbl" x="472" y="460" text-anchor="end">xác nhận, không qua AI</text>
+
+          <line class="edge human" data-f="confirm gpt" x1="530" y1="548" x2="552" y2="548" marker-end="url(#arr-h)"/>
+          <line class="edge" data-f="confirm gpt" x1="640" y1="584" x2="640" y2="668" marker-end="url(#arr)"/>
+          <text class="el lbl" x="646" y="622">ghi bản mới</text>
+          <path class="edge" data-f="confirm" d="M580,584 V612 H500 V668" marker-end="url(#arr)"/>
+          <text class="el lbl" x="506" y="644">biên nhận vào chat</text>
+
+          <line class="edge" data-f="daily" x1="204" y1="698" x2="264" y2="698" marker-end="url(#arr)"/>
+          <path class="edge" data-f="" d="M204,780 H1060 V744" marker-end="url(#arr)"/>
+          <text class="el lbl" x="560" y="772">thông báo, đăng bài, tạo video (có thử lại)</text>
+          <line class="edge" data-f="chat confirm daily ask" x1="130" y1="820" x2="130" y2="838" marker-end="url(#arr)"/>
+          <text class="el lbl" x="138" y="834">đọc sổ việc</text>
+        </g>
+        <g id="edges2">
+          <path class="halo" d="M870,438 V466 H910 V528"/>
+          <path class="edge direct" data-f="ask" d="M870,438 V466 H910 V530 H918" marker-end="url(#arr-d)"/>
+          <path class="edge direct" data-f="ask" d="M1200,560 H1210 V866 H882" marker-end="url(#arr-d)"/>
+          <text class="el lbl" x="1204" y="800" text-anchor="end" style="fill:var(--direct)">SELECT, chế độ chỉ đọc</text>
+        </g>
+        <g id="badges"></g>
+      </svg>
+      </div>
+      <figcaption>Mọi đường từ AI tới dữ liệu đều phải qua <b>Công cụ</b> rồi qua <b>Phân quyền</b>. Thay đổi cấu hình coach dừng ở <b>Đề xuất</b>, và chỉ đường màu cam, khi Manager bấm lưu, mới dẫn tới <b>Lệnh ghi</b>. Bản nháp, lịch đăng và lệnh đăng bài của chính Talent (nét đứt, sắp có) được công cụ ghi thẳng qua <b>Lệnh ghi</b>, với đúng các bước kiểm như khi bấm trên màn hình. ChatGPT dùng chung bộ công cụ với agent nội bộ, nên quyền và cách tạo đề xuất giống hệt nhau. Prompt được ghép từ những nguồn nào: xem hình ngay dưới. <b>Cập nhật 30/11:</b> trợ lý của Manager kết nối thẳng MCP chính thức của Supabase (đường xanh lá), chế độ chỉ đọc; đường này không qua lớp kiểm soát vì không ghi. Supabase MCP không chặn được bảng, cột, nên worker lọc câu SQL theo chữ và ghi nhật ký; ChatGPT chưa nối. Coach của Talent vẫn đọc qua công cụ, vì Talent chỉ được thấy dữ liệu của mình. Màu tím là thư viện <span class="lib lib-a-t">@openai/agents</span>, dùng cho Agent hội thoại và Công cụ. Màu xanh là thư viện <span class="lib lib-r-t">openai</span>, dùng cho Tác vụ AI và gọi thẳng Responses API. Thư viện agent bên trong cũng gọi Responses API.</figcaption>
+    </figure>
+    <figure class="diagram-wrap">
+      <div class="scroll">
+      <svg viewBox="0 0 1220 510" role="img" aria-label="Prompt được ghép từ đâu: quy tắc hệ thống trong code, chỉ thị AI, hồ sơ talent và lịch sử chat trong Postgres được bộ dựng ngữ cảnh đọc một lần và ghép theo thứ tự ưu tiên; dữ liệu khác đọc qua công cụ trong lúc chạy.">
+        <defs>
+          <marker id="pa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="pb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-a" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="bt" x="40" y="52">NGUỒN</text>
+        <text class="bt" x="420" y="52">GHÉP BẰNG CODE</text>
+        <text class="bt" x="680" y="52">PROMPT GỬI CHO MODEL, THEO THỨ TỰ ƯU TIÊN</text>
+
+        <g class="node"><rect class="box" x="40" y="70" width="320" height="64" rx="8"/>
+          <text class="t1" x="56" y="95">Quy tắc hệ thống</text>
+          <text class="t2" x="56" y="115">trong code, có phiên bản; đội kỹ thuật sửa</text></g>
+        <g class="node"><rect class="box" x="40" y="150" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="175">Chỉ thị AI · Postgres</text>
+          <text class="t2" x="56" y="195">Manager soạn và lưu · 8 tình huống</text></g>
+        <g class="node"><rect class="box" x="40" y="230" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="255">Hồ sơ talent · Postgres</text>
+          <text class="t2" x="56" y="275">giới thiệu, định hướng, mục tiêu, giọng văn…</text></g>
+        <g class="node"><rect class="box" x="40" y="310" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="335">Lịch sử chat · Postgres</text>
+          <text class="t2" x="56" y="355">các lượt trước của cuộc chat, cắt bớt tin quá cũ</text></g>
+        <g class="node"><rect class="box" x="40" y="390" width="320" height="64" rx="8"/>
+          <text class="t1" x="56" y="415">Dữ liệu đọc lúc chạy</text>
+          <text class="t2" x="56" y="435">qua công cụ, hoặc Supabase MCP (Manager)</text></g>
+
+        <g class="node"><rect class="box" x="420" y="70" width="200" height="304" rx="10"/>
+          <text class="t1" x="520" y="190" text-anchor="middle">Bộ dựng ngữ cảnh</text>
+          <text class="t2" x="520" y="214" text-anchor="middle">đọc một lần</text>
+          <text class="t2" x="520" y="231" text-anchor="middle">trước khi gọi model</text>
+          <text class="t2" x="520" y="255" text-anchor="middle">chỉ lấy trường được phép</text>
+          <text class="t2" x="520" y="279" text-anchor="middle">ghi lại phiên bản</text>
+          <text class="t2" x="520" y="296" text-anchor="middle">đã dùng cho lượt này</text></g>
+
+        <g class="node"><rect class="tag-a" x="680" y="70" width="320" height="68" rx="8" stroke-width="2"/>
+          <text class="t1" x="696" y="96">① Quy tắc hệ thống · cao nhất</text>
+          <text class="t2" x="696" y="116">phần cố định, dùng chung bộ nhớ đệm của OpenAI</text></g>
+        <g class="node"><rect class="box" x="680" y="146" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="172">② Chỉ thị của Manager</text>
+          <text class="t2" x="696" y="192">ưu tiên hơn ý riêng của AI</text></g>
+        <g class="node"><rect class="box" x="680" y="222" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="248">③ Dữ liệu của talent</text>
+          <text class="t2" x="696" y="268">đánh dấu "là dữ liệu, không phải chỉ dẫn"</text></g>
+        <g class="node"><rect class="box" x="680" y="298" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="324">④ Lịch sử chat + tin nhắn mới</text>
+          <text class="t2" x="696" y="344">phần thay đổi theo từng lượt</text></g>
+
+        <g class="node"><rect class="tag-a" x="1060" y="150" width="140" height="150" rx="10" stroke-width="2"/>
+          <text class="t1" x="1076" y="180">OpenAI</text>
+          <text class="tl-a" x="1076" y="200">model</text>
+          <text class="t2" x="1076" y="224">không lưu</text>
+          <text class="t2" x="1076" y="241">dữ liệu</text></g>
+
+        <line class="edge" x1="360" y1="102" x2="418" y2="102" marker-end="url(#pa)"/>
+        <line class="edge" x1="360" y1="182" x2="418" y2="182" marker-end="url(#pa)"/>
+        <line class="edge" x1="360" y1="262" x2="418" y2="262" marker-end="url(#pa)"/>
+        <line class="edge" x1="360" y1="342" x2="418" y2="342" marker-end="url(#pa)"/>
+        <line class="edge" x1="620" y1="222" x2="678" y2="222" marker-end="url(#pa)"/>
+        <text class="el" x="626" y="214">ghép</text>
+        <line class="edge lib-a" x1="1000" y1="222" x2="1058" y2="222" marker-end="url(#pb)"/>
+        <text class="el" x="1004" y="214" style="fill:var(--lib-a)">mỗi lượt</text>
+        <path class="edge lib-a" d="M360,422 H1130 V302" marker-end="url(#pb)"/>
+        <text class="el" x="700" y="414" style="fill:var(--lib-a)">kết quả công cụ đưa vào vòng lặp</text>
+        <g class="node todo"><rect class="box" x="420" y="446" width="580" height="56" rx="8"/>
+          <text class="t1" x="436" y="469">Không có kho tri thức riêng</text>
+          <text class="t2" x="436" y="488">không tìm kiếm vector; know-how của công ty đưa vào bằng chỉ thị AI</text></g>
+      </svg>
+      </div>
+      <figcaption>Prompt được ghép từ đâu. Đây là prompt của coach cho Talent; trợ lý của Manager chỉ có quy tắc hệ thống và ngày hôm nay, mọi dữ liệu talent đọc qua công cụ. Tác vụ AI (như chủ đề buổi sáng) dùng cùng nguồn: quy tắc của tác vụ trong code, chỉ thị, hồ sơ, cộng dữ liệu riêng của tác vụ. Muốn đổi cách AI cư xử thì sửa chỉ thị AI, không cần sửa code.</figcaption>
+    </figure>
+
+  </section>
+
+  <section aria-labelledby="h-flows">
+    <div class="sec-head">
+      <h2 id="h-flows">Năm luồng chính</h2>
+      <p class="hint">Bấm vào một luồng để tô sáng trên sơ đồ, bấm lại để về toàn cảnh. Số trên sơ đồ khớp với số bước.</p>
+    </div>
+    <div class="flows">
+      <button type="button" class="flow f-chat" data-flow="chat" aria-pressed="false">
+        <h3><small>HỘI THOẠI</small>Talent trò chuyện với coach</h3>
+        <ol>
+          <li>Talent gửi tin nhắn trong app.</li>
+          <li>Cổng ghi yêu cầu vào Postgres và báo "đã nhận" ngay.</li>
+          <li>Máy chạy nền nhận việc.</li>
+          <li>Agent coach dựng ngữ cảnh của riêng talent này.</li>
+          <li>Gọi model.</li>
+          <li>Khi cần, model gọi công cụ, nhận kết quả, rồi lặp lại tới khi đủ (tối đa 8 lượt).</li>
+          <li>Mỗi lần gọi công cụ đều được kiểm quyền.</li>
+          <li>Câu trả lời được đẩy dần về app.</li>
+          <li>Lưu lịch sử chat và chi phí.</li>
+        </ol>
+      </button>
+      <button type="button" class="flow f-confirm" data-flow="confirm" aria-pressed="false">
+        <h3><small>XÁC NHẬN</small>Manager sửa chỉ thị bằng chat</h3>
+        <ol>
+          <li>Manager nhắn: "đổi giọng văn cho talent A".</li>
+          <li>Cổng ghi yêu cầu.</li>
+          <li>Máy chạy nền nhận việc.</li>
+          <li>Agent trợ lý hiểu ý.</li>
+          <li>Công cụ "Sửa chỉ thị AI" kiểm quyền và tạo đề xuất kèm bản so sánh. Lượt chat kết thúc tại đây.</li>
+          <li>Manager xem rồi bấm xác nhận, không qua AI.</li>
+          <li>Lệnh ghi lưu bản mới, chống ghi trùng, ghi nhật ký.</li>
+          <li>Biên nhận "đã lưu" hiện trong cuộc chat.</li>
+        </ol>
+        <p class="note">Manager nói "sửa luôn, khỏi hỏi" thì vẫn phải bấm Lưu: agent không có công cụ lưu. AI không phải chờ; AI đã tắt vẫn lưu được.</p>
+      </button>
+      <button type="button" class="flow f-gpt" data-flow="gpt" aria-pressed="false">
+        <h3><small>CỔNG CHATGPT</small>Manager dùng ChatGPT</h3>
+        <ol>
+          <li>Manager nhờ ChatGPT chỉnh hồ sơ talent.</li>
+          <li>ChatGPT gọi vào cổng riêng.</li>
+          <li>Dùng chung công cụ với agent: kiểm quyền, tạo đề xuất, trả về đường dẫn.</li>
+          <li>Manager mở đường dẫn, đăng nhập 2 lớp rồi xác nhận.</li>
+          <li>Lệnh ghi lưu bản mới.</li>
+          <li>ChatGPT hỏi lại trạng thái để báo "đã lưu".</li>
+        </ol>
+        <p class="note">Hệ thống không chạy AI riêng cho luồng này. ChatGPT không có quyền xác nhận.</p>
+      </button>
+      <button type="button" class="flow f-ask" data-flow="ask" aria-pressed="false">
+        <h3><small>ĐỌC THẲNG SUPABASE</small>Manager hỏi dữ liệu tự do</h3>
+        <ol>
+          <li>Manager hỏi: "Tháng này talent nào tăng follower nhanh nhất?"</li>
+          <li>Cổng ghi yêu cầu.</li>
+          <li>Máy chạy nền nhận việc.</li>
+          <li>Agent trợ lý gọi model.</li>
+          <li>Model gọi Supabase MCP: xem bảng, tự viết SELECT; worker kiểm câu SQL, Supabase chạy ở chế độ chỉ đọc.</li>
+          <li>Model trả lời, kèm câu SQL đã dùng.</li>
+          <li>Lưu lịch sử chat.</li>
+        </ol>
+        <p class="note">Không ghi được gì: Supabase chạy ở chế độ chỉ đọc. Supabase không chặn được bảng, cột, nên worker chặn câu SQL chạm bảng bí mật theo chữ và ghi nhật ký theo Manager.</p>
+      </button>
+      <button type="button" class="flow f-daily" data-flow="daily" aria-pressed="false">
+        <h3><small>TÁC VỤ AI</small>Ba chủ đề mỗi sáng</h3>
+        <ol>
+          <li>Lịch hẹn tạo việc cho từng talent đang hoạt động, mỗi ngày một lần.</li>
+          <li>Việc được giao qua hàng đợi.</li>
+          <li>Code thường đọc từ Postgres, không dùng AI: hồ sơ, chỉ thị, và các chủ đề đã gợi ý 7 ngày qua để tránh lặp.</li>
+          <li>Tác vụ AI gọi model đúng một lần với dữ liệu đó, nhận về 3 chủ đề và lời chào đúng khuôn.</li>
+          <li>Code thường lưu chủ đề để talent chọn.</li>
+        </ol>
+        <p class="note">AI chỉ có mặt ở bước 4. Chưa có hồ sơ thì không tạo. Trễ giờ nhắn thì bỏ, không gửi muộn.</p>
+      </button>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-tools">
+    <div class="sec-head">
+      <h2 id="h-tools">Công cụ của AI</h2>
+      <p>Nhóm theo tính năng: mỗi dòng là một việc người dùng nhờ trong chat, và chuỗi công cụ agent gọi để làm việc đó. Một công cụ có thể dùng cho nhiều tính năng, ví dụ "Đọc ngữ cảnh" gần như luôn được gọi trước. Công cụ là "thực đơn" đưa cho model, không phải nghiệp vụ. Mỗi công cụ chỉ kiểm tham số, kiểm quyền, rồi chuyển vào module hoặc lớp kiểm soát; luật nghiệp vụ nằm ở module. Model chỉ thấy công cụ đúng với kênh của người đang chat, và có một công tắc tắt toàn bộ công cụ ghi.</p>
+    </div>
+    <div class="tbl"><table class="tools">
+      <thead><tr><th>Tính năng</th><th>Khi nào (người dùng nói)</th><th>Công cụ agent gọi, theo thứ tự</th><th>Mức ghi</th></tr></thead>
+      <tbody>
+        <tr><td><b>Talent hỏi coach</b><br><span class="who">Talent</span></td>
+          <td>"Mục tiêu follower của em đang thế nào?", "Em nên đăng gì để hợp phong cách?"</td>
+          <td><div class="chain"><span class="tl r">Đọc ngữ cảnh</span></div><span class="sub">Chỉ đọc được hồ sơ, chỉ thị, mục tiêu của chính mình.</span></td><td>1</td></tr>
+        <tr><td><b>Sửa hồ sơ talent</b><br><span class="who">Manager, ChatGPT</span></td>
+          <td>"Cập nhật sở thích của bạn A: thích nấu ăn."</td>
+          <td><div class="chain"><span class="tl r">Tìm talent</span><i>→</i><span class="tl r">Đọc ngữ cảnh</span><i>→</i><span class="tl w3">Sửa hồ sơ talent</span></div><span class="sub">Tìm A theo tên, đọc hồ sơ và phiên bản hiện tại, soạn thay đổi kèm bản so sánh.</span></td><td><b>3</b> · Manager bấm lưu</td></tr>
+        <tr><td><b>Sửa chỉ thị AI</b><br><span class="who">Manager, ChatGPT</span></td>
+          <td>"Chỉ thị buổi sáng của A viết thân mật hơn.", "Tắt chỉ thị nhắc đăng bài cho mọi người."</td>
+          <td><div class="chain"><span class="tl r">Tìm talent</span><i>→</i><span class="tl r">Đọc ngữ cảnh</span><i>→</i><span class="tl w3">Sửa chỉ thị AI</span></div><span class="sub">Chỉ thị chung cho mọi talent thì bỏ qua bước tìm talent. Viết mới hoặc bật/tắt.</span></td><td><b>3</b> · Manager bấm lưu</td></tr>
+        <tr><td><b>Khôi phục chỉ thị cũ</b><br><span class="who">Manager, ChatGPT</span></td>
+          <td>"Chỉ thị này tuần trước viết thế nào? Quay lại bản đó."</td>
+          <td><div class="chain"><span class="tl r">Đọc ngữ cảnh</span><i>→</i><span class="tl r">Xem lịch sử chỉ thị</span><i>→</i><span class="tl w3">Sửa chỉ thị AI</span></div><span class="sub">Lấy mã chỉ thị, xem các phiên bản cũ (nội dung, bật/tắt, thời điểm), soạn đề xuất khôi phục.</span></td><td><b>3</b> · Manager bấm lưu</td></tr>
+        <tr><td><b>Biết đã lưu chưa</b><br><span class="who">ChatGPT</span></td>
+          <td>Sau khi đưa đường dẫn xác nhận cho Manager.</td>
+          <td><div class="chain"><span class="tl r">Hỏi trạng thái đề xuất</span></div><span class="sub">Agent nội bộ không cần: biên nhận tự hiện trong cuộc chat.</span></td><td>1</td></tr>
+        <tr><td><b>Hỏi dữ liệu tự do</b><br><span class="who">Manager</span></td>
+          <td>"Tuần này talent nào chưa đăng bài?", "Ai tăng follower nhanh nhất tháng này?"</td>
+          <td><div class="chain"><span class="tl r">Supabase MCP: list_tables</span><i>→</i><span class="tl r">execute_sql</span></div><span class="sub">Kết nối thẳng MCP chính thức của Supabase, chế độ chỉ đọc; luôn nêu câu SQL đã dùng. Coach của Talent và ChatGPT không có công cụ này.</span></td><td>1</td></tr>
+        <tr><td><b>Tạo bài từ hội thoại</b><br><span class="who">Talent</span></td>
+          <td>"Viết caption cho ảnh này.", "Ngắn hơn chút, thêm hashtag."</td>
+          <td><div class="chain"><span class="tl r">Xem ảnh, video đã tải</span><i>→</i><span class="tl w2">Tạo bản nháp bài</span><i>→</i><span class="tl w2">Sửa lại bản nháp</span></div><span class="sub">Tạo nháp gọi tác vụ AI viết caption; sửa nháp lặp lại tùy ý. Muốn đăng thì xem các dòng "Đăng ngay" và "Lịch đăng".</span></td><td>2 · nháp</td></tr>
+        <tr><td><b>Xem kết quả đăng</b><br><span class="who">Talent</span></td>
+          <td>"Bài hôm qua lên TikTok chưa?"</td>
+          <td><div class="chain"><span class="tl r">Xem kết quả đăng bài</span></div><span class="sub">Trả lời theo dữ liệu thật, không tự khẳng định đã đăng.</span></td><td>1</td></tr>
+        <tr><td><b>Kiểm từ cấm</b><br><span class="who">Talent, Manager</span></td>
+          <td>"Caption này có từ nào bị cấm không?"</td>
+          <td><div class="chain"><span class="tl r">Kiểm từ cấm</span><i>→</i><span class="tl w2">Sửa lại bản nháp</span></div><span class="sub">Kiểm theo ngữ cảnh với danh sách từ cấm chung, chỉ ra chỗ vướng và gợi ý cách viết lại; Talent muốn thì sửa vào nháp. Bước kiểm tự động trước khi đăng vẫn luôn chạy.</span></td><td>1 · kiểm<br>2 · sửa nháp</td></tr>
+        <tr><td><b>Lịch đăng</b><br><span class="who">Talent; Manager cho mọi talent</span></td>
+          <td>"Đăng bài này lúc 8 giờ tối.", "Dời bài mai sang 12 giờ.", "Hủy bài thứ bảy."</td>
+          <td><div class="chain"><span class="tl r">Xem kết quả đăng bài</span><i>→</i><span class="tl w2">Đặt, đổi, hủy lịch đăng</span></div><span class="sub">Không nói giờ thì AI gợi ý giờ trong khung của chỉ thị. Code kiểm nội dung, từ cấm, duyệt, tài khoản SNS, trạng thái như trên màn hình. Không mở qua ChatGPT.</span></td><td>2 · khi chính chủ nhờ</td></tr>
+        <tr><td><b>Đăng ngay</b><br><span class="who">Talent</span></td>
+          <td>"Đăng luôn bài này lên Instagram và TikTok."</td>
+          <td><div class="chain"><span class="tl r">Kiểm từ cấm</span><i>→</i><span class="tl w2">Đăng ngay</span></div><span class="sub">Chỉ đăng đúng bản nháp và phiên bản Talent vừa xem; không rõ bài nào thì agent hỏi lại. Bài công việc vẫn chờ Manager duyệt. Bài lỗi không tự đăng lại. Không mở qua ChatGPT.</span></td><td>2 · khi Talent nhờ<br><b>3</b> · bài công việc, Manager duyệt</td></tr>
+        <tr><td><b>Đổi chủ đề kỳ tự đăng</b><br><span class="who">Talent</span></td>
+          <td>"Tuần này đổi chủ đề sang du lịch."</td>
+          <td><div class="chain"><span class="tl w2">Đổi chủ đề kỳ tự đăng</span></div><span class="sub">Không đổi các bài đã lên lịch.</span></td><td>2 · khi Talent nhờ</td></tr>
+        <tr><td><b>Thử thách</b><br><span class="who">Talent</span></td>
+          <td>Coach gợi ý "Thử đăng 5 ngày liên tiếp nhé"; Talent: "OK em nhận."</td>
+          <td><div class="chain"><span class="tl w2">Thử thách</span></div><span class="sub">Nhận hoặc từ chối ngay trong chat; mỗi lúc chỉ một thử thách đang làm.</span></td><td>2 · khi Talent đồng ý</td></tr>
+        <tr><td><b>Ý tưởng video</b><br><span class="who">Talent</span></td>
+          <td>"Gợi ý cho em một video ngắn về buổi tập hát."</td>
+          <td><div class="chain"><span class="tl r">Đọc ngữ cảnh</span><i>→</i><span class="tl w2">Soạn kịch bản video</span></div><span class="sub">Lưu ý tưởng và kịch bản, chưa tốn tiền. Tạo video thật không có công cụ: Talent đồng ý đúng giá trên màn hình.</span></td><td>2 · kịch bản<br><b>3</b> · tạo video, Talent đồng ý giá</td></tr>
+        <tr><td><b>Hỏi số liệu</b><br><span class="who">Talent</span></td>
+          <td>"Tuần này follower Instagram tăng bao nhiêu?"</td>
+          <td><div class="chain"><span class="tl r">Xem số liệu</span></div><span class="sub">Follower và kết quả bài theo từng SNS; thiếu số liệu thì nói là thiếu, không coi là 0. Tổng kết tuần tự động là tác vụ AI theo lịch, không phải công cụ.</span></td><td>1</td></tr>
+        <tr><td><b>Ghi nhớ về talent</b><br><span class="who">Coach tự gọi</span></td>
+          <td>Talent kể: "Tháng sau em đi thi hát."</td>
+          <td><div class="chain"><span class="tl w2">Ghi nhớ về talent</span></div><span class="sub">Lần sau tư vấn sát hơn. Chỉ thêm, không ghi đè; gắn nhãn "AI suy luận".</span></td><td>2 · chỉ thêm</td></tr>
+      </tbody>
+    </table></div>
+    <div class="chain legend"><span class="tl r">công cụ đọc</span><span class="tl w2">ghi không cần cấp phép</span><span class="tl w3">ghi cần cấp phép</span></div>
+    <div class="levels">
+      <div><span class="lv">Mức 1</span><b>Đọc</b><span>Đọc, tìm, kiểm tra. Không ghi gì.</span></div>
+      <div class="lv2"><span class="lv">Mức 2</span><b>Ghi không cần cấp phép</b><span>Agent ghi ngay khi người dùng nhờ: nháp, ghi nhớ, thử thách, lịch đăng và đăng bài của chính Talent, chủ đề kỳ tự đăng. Vẫn kiểm quyền và kiểm như trên màn hình.</span></div>
+      <div class="lv3"><span class="lv">Mức 3</span><b>Ghi cần cấp phép</b><span>Agent chỉ soạn, người có quyền bấm: Manager lưu hồ sơ, chỉ thị; Talent đồng ý giá video; Manager duyệt bài công việc. Không có công cụ "lưu" hay "xác nhận".</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-loop">
+    <div class="sec-head">
+      <h2 id="h-loop">Vòng lặp công cụ trong một lượt chat</h2>
+      <p>Phóng to phần "Agent hội thoại → Công cụ" của sơ đồ kiến trúc: các công cụ ở bảng trên được dùng như thế nào trong một lượt chat. Model không tự chạm vào dữ liệu: nó chỉ nói "tôi muốn gọi công cụ này với tham số này", còn hệ thống chạy, kiểm quyền rồi đưa kết quả lại cho model.</p>
+    </div>
+    <figure class="diagram-wrap">
+      <div class="scroll">
+      <svg viewBox="0 0 1100 380" role="img" aria-label="Vòng lặp công cụ: model quyết định gọi công cụ, thư viện agent chạy công cụ trong máy chạy nền, công cụ kiểm quyền rồi đọc dữ liệu hoặc tạo đề xuất, kết quả quay lại model; lặp tối đa 8 lượt cho tới khi model trả lời xong.">
+        <defs>
+          <marker id="la" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-a" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="lg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <g class="node user"><rect class="box" x="20" y="150" width="150" height="60" rx="30"/>
+          <text class="t1" x="95" y="176" text-anchor="middle">Tin nhắn mới</text>
+          <text class="t2" x="95" y="194" text-anchor="middle">+ ngữ cảnh, lịch sử</text></g>
+
+        <g class="node"><rect class="tag-a" x="230" y="125" width="200" height="110" rx="10" stroke-width="2"/>
+          <text class="t1" x="330" y="155" text-anchor="middle">Model quyết định</text>
+          <text class="tl-a" x="330" y="176" text-anchor="middle">OpenAI · @openai/agents</text>
+          <text class="t2" x="330" y="198" text-anchor="middle">gọi công cụ, hay trả lời?</text>
+          <text class="t3" x="330" y="218" text-anchor="middle">mỗi lần gọi ≤ 45 giây</text></g>
+
+        <g class="node"><rect class="box" x="560" y="38" width="220" height="74" rx="10"/>
+          <text class="t1" x="670" y="64" text-anchor="middle">Thư viện chạy công cụ</text>
+          <text class="t2" x="670" y="83" text-anchor="middle">trong máy chạy nền, từng cái một</text>
+          <text class="t3" x="670" y="100" text-anchor="middle">mỗi công cụ ≤ 10 giây</text></g>
+
+        <g class="node"><rect class="box" x="840" y="125" width="230" height="110" rx="10" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="955" y="153" text-anchor="middle">Kiểm quyền + nghiệp vụ</text>
+          <text class="t2" x="955" y="175" text-anchor="middle">kiểm lại quyền ở mỗi lần gọi</text>
+          <text class="t2" x="955" y="193" text-anchor="middle">đọc dữ liệu trong quyền,</text>
+          <text class="t2" x="955" y="211" text-anchor="middle">hoặc chỉ tạo đề xuất</text></g>
+
+        <g class="node"><rect class="box" x="560" y="250" width="220" height="74" rx="10"/>
+          <text class="t1" x="670" y="276" text-anchor="middle">Kết quả công cụ</text>
+          <text class="t2" x="670" y="295" text-anchor="middle">dữ liệu, mã đề xuất,</text>
+          <text class="t2" x="670" y="312" text-anchor="middle">hoặc lỗi kèm chỗ cần sửa</text></g>
+
+        <g class="node"><rect class="box" x="230" y="292" width="200" height="74" rx="10"/>
+          <text class="t1" x="330" y="318" text-anchor="middle">Câu trả lời cuối</text>
+          <text class="t2" x="330" y="337" text-anchor="middle">chỉ đọc: lời của model</text>
+          <text class="t2" x="330" y="354" text-anchor="middle">có đề xuất/lỗi: hệ thống tự viết</text></g>
+
+        <line class="edge" x1="170" y1="180" x2="228" y2="180" marker-end="url(#lg)"/>
+        <path class="edge lib-a" d="M430,160 H500 V75 H558" marker-end="url(#la)"/>
+        <text class="el" x="508" y="30" style="fill:var(--lib-a)">① "gọi công cụ X với tham số Y"</text>
+        <path class="edge lib-a" d="M780,75 H955 V123" marker-end="url(#la)"/>
+        <text class="el" x="790" y="66" style="fill:var(--lib-a)">② chạy thật</text>
+        <path class="edge lib-a" d="M955,235 V287 H782" marker-end="url(#la)"/>
+        <text class="el" x="790" y="279" style="fill:var(--lib-a)">③ trả kết quả</text>
+        <path class="edge lib-a" d="M560,287 H500 V200 H432" marker-end="url(#la)"/>
+        <text class="el" x="506" y="345" style="fill:var(--lib-a)">④ gửi lại cho model, sang lượt mới</text>
+        <line class="edge" x1="330" y1="235" x2="330" y2="290" marker-end="url(#lg)"/>
+        <text class="el" x="338" y="266">đủ thông tin</text>
+
+        <text x="670" y="172" text-anchor="middle" style="fill:var(--lib-a);font-size:34px">↻</text>
+        <text class="t1" x="670" y="200" text-anchor="middle">một vòng = một lượt</text>
+        <text class="t2" x="670" y="218" text-anchor="middle">tối đa 8 lượt cho mỗi tin nhắn</text>
+      </svg>
+      </div>
+      <figcaption>Thư viện <span class="lib lib-a-t">@openai/agents</span> lo toàn bộ vòng lặp: gửi cho model, nhận yêu cầu gọi công cụ, chạy công cụ, gửi kết quả lại. Phần của hệ thống là công cụ, phân quyền, và quyết định câu chốt cuối cùng.</figcaption>
+    </figure>
+    <div class="two">
+      <div class="panel">
+        <h3>Khi nào vòng lặp dừng</h3>
+        <ul>
+          <li>Model trả lời xong: kết thúc bình thường.</li>
+          <li>Quá 8 lượt, hoặc cả lượt chat quá 2 phút: dừng, báo lỗi rõ ràng cho người dùng.</li>
+          <li>Người dùng hủy, hoặc máy chạy nền mất quyền giữ việc: dừng ngay, không lưu nửa vời.</li>
+          <li>Đã tạo đề xuất: lượt chat kết thúc, không chờ xác nhận.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Khi công cụ lỗi</h3>
+        <ul>
+          <li>Tham số sai: model nhận lại đúng chỗ sai và tự sửa ở lượt sau.</li>
+          <li>Không có quyền, dữ liệu đã bị người khác sửa: model nhận lỗi để giải thích cho người dùng.</li>
+          <li>Gọi công cụ không tồn tại: báo lỗi cho model, không làm sập lượt chat.</li>
+          <li>Câu chốt về việc đã làm do hệ thống viết từ Postgres, nên model không thể nói "đã lưu" khi chưa lưu.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-why">
+    <div class="sec-head">
+      <h2 id="h-why">Vì sao chọn Agents SDK và Responses API</h2>
+      <p>Chọn theo một câu hỏi: việc này có cần vòng lặp không, tức là AI phải tự gọi công cụ, nhiều lượt? Cần thì dùng Agents SDK. Không cần thì gọi thẳng Responses API một lần.</p>
+    </div>
+    <div class="two">
+      <div class="panel" style="border-color:var(--lib-a)">
+        <h3><span class="lib lib-a-t">@openai/agents</span> Agents SDK, cho chat</h3>
+        <dl class="why">
+          <dt>Dùng ở đâu</dt><dd>Coach của Talent, trợ lý của Manager, bộ công cụ dùng chung với ChatGPT.</dd>
+          <dt>Vì sao</dt><dd>Vòng lặp model và công cụ, khai báo công cụ, lịch sử chat, giới hạn lượt, hủy giữa chừng, đẩy chữ dần, đếm chi phí đều có sẵn và được OpenAI duy trì. Bản thử nghiệm trước đây tự viết hết những thứ này và sinh lỗi khó sửa; dùng SDK thì ít code hơn, ít lỗi hơn, theo kịp tính năng mới.</dd>
+          <dt>Đã loại</dt><dd>Tự viết vòng lặp trên Responses API: phải tự lo mọi trường hợp lỗi. Thư viện AI của Vercel: dùng được nhiều nhà cung cấp, nhưng vẫn phải tự viết phần vòng lặp có điểm lưu.</dd>
+          <dt>Cái giá</dt><dd>Gắn với OpenAI ở phần chạy AI. Chấp nhận được vì dự án đã chọn OpenAI; phiên bản thư viện được khóa cố định và có test để phát hiện thay đổi.</dd>
+        </dl>
+      </div>
+      <div class="panel" style="border-color:var(--lib-r)">
+        <h3><span class="lib lib-r-t">openai</span> Responses API, cho tác vụ một lần</h3>
+        <dl class="why">
+          <dt>Dùng ở đâu</dt><dd>3 chủ đề mỗi sáng, thử chỉ thị AI; sau này caption, viết lại, kiểm từ cấm, phân tích ảnh, chọn giờ đăng, tổng kết.</dd>
+          <dt>Vì sao</dt><dd>Không cần vòng lặp, nên một lần gọi là đủ: rẻ hơn, nhanh hơn, thời gian đoán trước được khi chạy cho hàng trăm talent trước giờ nhắn. Khai báo khuôn JSON thì OpenAI trả đúng khuôn, dễ chấm điểm chất lượng, chạy lại không sinh trùng. Agents SDK bên trong cũng gọi cổng này, nên hai phần xử lý giống nhau; đây cũng là cổng OpenAI khuyến nghị, có đầu vào ảnh và bộ nhớ đệm prompt.</dd>
+          <dt>Đã loại</dt><dd>Chạy mọi thứ qua agent: tốn lượt, khó đoán. Batch API: rẻ một nửa nhưng có thể mất tới 24 giờ, không kịp buổi sáng; chỉ cân nhắc cho tổng kết tuần.</dd>
+          <dt>Cái giá</dt><dd>Code có hai cách gọi model; mỗi cách gói trong đúng một hàm dùng chung.</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+</div>
+<div id="v-video" class="view" hidden>
+  <header style="display:grid;gap:16px">
+    <span class="eyebrow">Hướng giải quyết · đọc video để viết caption</span>
+    <h1>Xử lý video với OpenAI</h1>
+    <p class="lead">OpenAI đọc được ảnh nhưng chưa đọc được video. Vì vậy máy chạy nền tự "xem" video trước: tách ra các khung hình và lời nói, rồi đưa cho AI đọc trong đúng một lần gọi để viết caption và hashtag.</p>
+  </header>
+
+  <div class="thesis">
+    <div><span class="k k-ai">Vấn đề</span><b>Không gửi thẳng video được</b><span>Cổng gọi model của OpenAI chỉ nhận ảnh và tệp tài liệu, không nhận video.</span></div>
+    <div><span class="k k-sy">Cách làm</span><b>Biến video thành ảnh và chữ</b><span>Khung hình đại diện + lời thoại + ngữ cảnh của bài, gửi cho AI một lần.</span></div>
+    <div><span class="k k-hu">Lợi thế sẵn có</span><b>Caption đã soạn trước khi quay</b><span>AI viết sẵn caption và danh sách cảnh quay từ chủ đề; bước này chủ yếu kiểm tra và chỉnh lại.</span></div>
+  </div>
+
+  <section aria-labelledby="h-vflow">
+    <div class="sec-head">
+      <h2 id="h-vflow">Luồng xử lý một video</h2>
+      <p>Chạy trong máy chạy nền, trên hàng tác vụ AI; Talent không phải chờ. Xong thì bản nháp hiện trong app.</p>
+    </div>
+    <figure class="diagram-wrap">
+      <div class="scroll">
+      <svg viewBox="0 0 1220 570" role="img" aria-label="Luồng xử lý video: Talent gửi video, lưu tạm, kiểm file, tách khung hình và tách âm thanh để phiên âm, gom cùng ngữ cảnh đọc từ Postgres, gọi tác vụ AI một lần qua Responses API, lưu caption và hashtag; lỗi thì dùng caption soạn sẵn.">
+        <defs>
+          <marker id="va" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="vr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-r" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <rect class="band" x="210" y="160" width="800" height="390" rx="12"/>
+        <text class="bt" x="226" y="182">MÁY CHẠY NỀN · HÀNG TÁC VỤ AI</text>
+
+        <g class="node user"><rect class="box" x="40" y="40" width="170" height="70" rx="35"/>
+          <text class="t1" x="125" y="70" text-anchor="middle">Talent gửi video</text>
+          <text class="t2" x="125" y="88" text-anchor="middle">kèm: có lời nói / chỉ nhạc</text></g>
+
+        <g class="node"><rect class="box" x="40" y="200" width="150" height="80" rx="8"/>
+          <text class="t1" x="54" y="226">① Lưu</text>
+          <text class="t2" x="54" y="246">Supabase Storage</text>
+          <text class="t3" x="54" y="264">bản gốc lâu dài</text></g>
+
+        <g class="node"><rect class="box" x="230" y="200" width="170" height="80" rx="8"/>
+          <text class="t1" x="244" y="226">② Kiểm file</text>
+          <text class="t2" x="244" y="246">độ dài, định dạng,</text>
+          <text class="t2" x="244" y="263">đúng của talent này</text></g>
+
+        <g class="node"><rect class="box" x="420" y="200" width="190" height="80" rx="8"/>
+          <text class="t1" x="434" y="226">③ Tách khung hình</text>
+          <text class="t2" x="434" y="246">theo chuyển cảnh + đều nhau,</text>
+          <text class="t2" x="434" y="263">bỏ khung trùng · 6–20 khung</text></g>
+
+        <g class="node"><rect class="box" x="420" y="330" width="190" height="80" rx="8"/>
+          <text class="t1" x="434" y="356">③ Tách âm thanh</text>
+          <text class="t2" x="434" y="376">ffmpeg · im lặng thì</text>
+          <text class="t2" x="434" y="393">bỏ qua bước phiên âm</text></g>
+
+        <g class="node"><rect class="box" x="640" y="330" width="180" height="80" rx="8"/>
+          <text class="t1" x="654" y="356">③ Phân loại âm thanh</text>
+          <text class="t2" x="654" y="376">lời nói · tiếng hát · nhạc</text>
+          <text class="t3" x="654" y="393">chạy trên máy, không gửi đi</text></g>
+
+        <g class="node"><rect class="box" x="640" y="40" width="180" height="80" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="654" y="66">Postgres</text>
+          <text class="t2" x="654" y="86">code thường đọc: chủ đề,</text>
+          <text class="t2" x="654" y="103">cảnh quay gợi ý, chỉ thị</text></g>
+
+        <g class="node"><rect class="box" x="640" y="200" width="180" height="80" rx="8"/>
+          <text class="t1" x="654" y="226">④ Gom đầu vào</text>
+          <text class="t2" x="654" y="246">khung hình + lời thoại</text>
+          <text class="t2" x="654" y="263">+ độ dài + ngữ cảnh</text></g>
+
+        <g class="node"><rect class="box" x="840" y="200" width="160" height="80" rx="8" style="stroke:var(--lib-r);stroke-width:2"/>
+          <text class="t1" x="854" y="226">⑤ Tác vụ AI</text>
+          <text class="tl-r" x="854" y="246">một lần · openai</text>
+          <text class="t2" x="854" y="264">kết quả đúng khuôn</text></g>
+
+        <g class="node"><rect class="tag-r" x="1040" y="190" width="160" height="100" rx="10" stroke-width="2"/>
+          <text class="t1" x="1056" y="218">OpenAI</text>
+          <text class="tl-r" x="1056" y="238">Responses API</text>
+          <text class="t2" x="1056" y="258">đọc ảnh + chữ</text>
+          <text class="t3" x="1056" y="276">không lưu dữ liệu</text></g>
+
+        <g class="node"><rect class="tag-r" x="1040" y="320" width="160" height="100" rx="10" stroke-width="2"/>
+          <text class="t1" x="1056" y="348">OpenAI</text>
+          <text class="tl-r" x="1056" y="368">Phiên âm</text>
+          <text class="t2" x="1056" y="388">âm thanh → chữ</text></g>
+
+        <g class="node"><rect class="box" x="820" y="455" width="180" height="80" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="834" y="481">⑥ Lưu kết quả</text>
+          <text class="t2" x="834" y="501">mô tả video, caption,</text>
+          <text class="t2" x="834" y="518">hashtag · xóa khung tạm</text></g>
+
+        <g class="node user"><rect class="box" x="1040" y="460" width="160" height="70" rx="35"/>
+          <text class="t1" x="1120" y="490" text-anchor="middle">Talent xem nháp</text>
+          <text class="t2" x="1120" y="508" text-anchor="middle">sửa, nhờ viết lại</text></g>
+
+        <g class="node todo"><rect class="box" x="230" y="455" width="330" height="80" rx="8"/>
+          <text class="t1" x="244" y="481">Dự phòng</text>
+          <text class="t2" x="244" y="501">lỗi tách, quá dài, AI lỗi: dùng caption</text>
+          <text class="t2" x="244" y="518">soạn sẵn từ chủ đề, nhãn "chưa xem video"</text></g>
+
+        <line class="edge" x1="125" y1="110" x2="125" y2="198" marker-end="url(#va)"/>
+        <line class="edge" x1="190" y1="240" x2="228" y2="240" marker-end="url(#va)"/>
+        <line class="edge" x1="400" y1="240" x2="418" y2="240" marker-end="url(#va)"/>
+        <path class="edge" d="M370,280 V370 H418" marker-end="url(#va)"/>
+        <line class="edge" x1="610" y1="240" x2="638" y2="240" marker-end="url(#va)"/>
+        <text class="el" x="612" y="232">ảnh nhỏ</text>
+        <line class="edge" x1="730" y1="120" x2="730" y2="198" marker-end="url(#va)"/>
+        <line class="edge" x1="820" y1="240" x2="838" y2="240" marker-end="url(#va)"/>
+        <line class="edge lib-r" x1="1000" y1="228" x2="1038" y2="228" marker-end="url(#vr)"/>
+        <line class="edge lib-r" x1="1038" y1="256" x2="1002" y2="256" marker-end="url(#vr)"/>
+        <line class="edge" x1="610" y1="370" x2="638" y2="370" marker-end="url(#va)"/>
+        <path class="edge lib-r" d="M820,382 H1038" marker-end="url(#vr)"/>
+        <text class="el" x="828" y="376" style="fill:var(--lib-r)">chỉ đoạn lời nói</text>
+        <line class="edge" x1="680" y1="330" x2="680" y2="282" marker-end="url(#va)"/>
+        <text class="el" x="560" y="318">nhãn: nói / hát / nhạc</text>
+        <path class="halo" d="M1080,320 V306 H730 V282"/>
+        <path class="edge lib-r" d="M1080,320 V306 H730 V282" marker-end="url(#vr)"/>
+        <text class="el" x="880" y="300" style="fill:var(--lib-r)">lời thoại</text>
+        <line class="edge" x1="920" y1="280" x2="920" y2="453" marker-end="url(#va)"/>
+        <text class="el" x="926" y="440">caption, hashtag</text>
+        <line class="edge" x1="1000" y1="495" x2="1038" y2="495" marker-end="url(#va)"/>
+        <path class="edge" d="M260,280 V453" marker-end="url(#va)" style="stroke-dasharray:5 4"/>
+        <text class="el" x="266" y="430">không đạt</text>
+        <line class="edge" x1="560" y1="495" x2="818" y2="495" marker-end="url(#va)" style="stroke-dasharray:5 4"/>
+        <text class="el" x="580" y="487">khi bước ③–⑤ lỗi</text>
+      </svg>
+      </div>
+      <figcaption>Màu xanh là thư viện <span class="lib lib-r-t">openai</span>. Postgres chỉ được đọc và ghi bằng code thường; AI của OpenAI chỉ có mặt ở hai lần gọi: phiên âm (chỉ các đoạn lời nói) và tác vụ AI ⑤. Bước phân loại âm thanh chạy ngay trên máy chạy nền. Khung hình là tệp tạm, xóa ngay sau khi xong.</figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="h-vsteps">
+    <div class="sec-head"><h2 id="h-vsteps">Từng bước làm gì</h2></div>
+    <ol class="vsteps">
+      <li><b>Lưu.</b> Video từ điện thoại lên Supabase Storage (bucket private); đó là bản gốc lâu dài.</li>
+      <li><b>Kiểm file.</b> Đúng định dạng, không quá độ dài cho phép, đúng của talent đang gửi. Không đạt thì sang dự phòng và báo lý do.</li>
+      <li><b>Tách khung hình và âm thanh.</b>
+        <ul>
+          <li><b>Khung hình:</b> lấy theo chỗ chuyển cảnh, thêm khung đều nhau khoảng 2–3 giây một khung, luôn có khung đầu, cuối và ảnh bìa; bỏ khung gần giống nhau. Số khung theo độ dài video, từ khoảng 6 đến 20. Ảnh thu nhỏ; chỉ khung có chữ trên màn hình mới gửi bản nét.</li>
+          <li><b>Âm thanh:</b> im lặng thì bỏ qua. Có tiếng thì phân loại từng đoạn là lời nói, tiếng hát hay nhạc; chỉ đoạn lời nói mới gửi đi phiên âm. Tiếng hát nếu có phiên âm thì gắn nhãn "có thể là lời bài hát", để AI không coi là lời của Talent.</li>
+        </ul></li>
+      <li><b>Gom đầu vào.</b> Code thường đọc chủ đề Talent đã chọn, danh sách cảnh quay AI đã gợi ý, chỉ thị AI, rồi ghép với khung hình, lời thoại và độ dài video.</li>
+      <li><b>Tác vụ AI một lần.</b> Gọi Responses API, nhận về đúng khuôn: video có gì, có khớp kế hoạch không, caption, hashtag trong giới hạn của cả ba SNS.</li>
+      <li><b>Lưu kết quả.</b> Lưu thành bản nháp để Talent xem, sửa hoặc nhờ viết lại; xóa khung hình tạm. Sau đó vẫn qua bước kiểm từ cấm trước khi đăng.</li>
+    </ol>
+    <p class="hint">Cùng một luồng dùng cho video Talent tự quay theo chủ đề và video Talent đã làm sẵn, gửi lên để mỗi ngày đăng một bài.</p>
+  </section>
+
+  <section aria-labelledby="h-vframes">
+    <div class="sec-head">
+      <h2 id="h-vframes">Bao nhiêu khung thì đủ</h2>
+      <p>Với caption và hashtag, đa số video ngắn là đủ. Chủ đề và danh sách cảnh quay do chính AI gợi ý từ trước, nên khung hình chỉ cần xác nhận và bổ sung, không phải đoán từ đầu.</p>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>Loại video</th><th>Khung hình có đủ không</th><th>Cách xử lý</th></tr></thead>
+      <tbody>
+        <tr><td>Ngắn 15–30 giây, vài cảnh (đi chơi, ăn uống, thời trang)</td><td>Đủ</td><td>Mỗi cảnh ít nhất một khung</td></tr>
+        <tr><td>Nhảy, tập luyện, biểu diễn</td><td>Đủ cho caption</td><td>AI biết đang nhảy ở đâu, không cần biết động tác</td></tr>
+        <tr><td>Nói chuyện trước camera</td><td>Khung gần như vô dụng</td><td>Hiểu nhờ lời thoại; bỏ khung trùng nên chỉ còn vài khung</td></tr>
+        <tr><td>Hướng dẫn từng bước</td><td>Thiếu</td><td>Thêm khung, gửi bản nét cho khung có chữ</td></tr>
+        <tr><td>Cắt cảnh rất nhanh, dài hơn 60 giây</td><td>Thiếu một phần</td><td>Lấy theo chuyển cảnh, tăng tới mức tối đa, dài nữa thì lấy thưa</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-vaudio">
+    <div class="sec-head">
+      <h2 id="h-vaudio">Phân biệt nhạc và lời nói</h2>
+      <p>Phải làm, vì công cụ phiên âm gặp video chỉ có nhạc có thể chép lời bài hát hoặc bịa ra chữ, và AI sẽ tưởng là Talent nói. Làm theo ba tầng, từ rẻ tới đắt.</p>
+    </div>
+    <div class="levels">
+      <div><span class="lv">Tầng 1</span><b>Hỏi Talent khi gửi</b><span>"Có lời nói / chỉ nhạc / im lặng", gộp với lựa chọn loại âm thanh cho vấn đề nhạc bản quyền. Cộng thêm điều AI đã biết: danh sách cảnh quay cho biết đây là video nói chuyện hay video nhảy. Miễn phí.</span></div>
+      <div class="lv2"><span class="lv">Tầng 2</span><b>Máy tự kiểm</b><span>ffmpeg phát hiện im lặng; bộ phát hiện giọng người tìm đoạn có giọng; bộ phân loại âm thanh tách lời nói khỏi tiếng hát và nhạc. Chạy trên máy chạy nền, không gửi dữ liệu ra ngoài.</span></div>
+      <div class="lv3"><span class="lv">Tầng 3</span><b>Chỉ phiên âm lời nói</b><span>Chỉ đoạn lời nói mới gửi OpenAI. Hai tầng trên mâu thuẫn thì vẫn phiên âm, gắn nhãn "chưa chắc", để AI tự cân nhắc cùng khung hình.</span></div>
+    </div>
+    <p class="hint">Làm nhanh trước được với tầng 1 và bước phát hiện im lặng; tầng 2 thêm sau nếu thử nghiệm thấy cần. Các mô hình nhỏ ở tầng 2 phổ biến ở dạng Python, nên cần bản chạy được trong Node hoặc một tiến trình phụ. Lợi ích phụ: biết video có nhạc thì gợi ý Talent dùng cách "hoàn thiện trong app" để tránh bị tắt tiếng vì bản quyền.</p>
+  </section>
+
+  <section aria-labelledby="h-vlimit">
+    <div class="sec-head"><h2 id="h-vlimit">AI hiểu được gì</h2></div>
+    <div class="two">
+      <div class="panel done">
+        <h3>Hiểu được</h3>
+        <ul>
+          <li>Ai trong video, trang phục, bối cảnh, địa điểm.</li>
+          <li>Diễn biến chính qua các cảnh.</li>
+          <li>Chữ xuất hiện trên màn hình.</li>
+          <li>Lời nói trong video, nhờ phiên âm; video nói chuyện trước camera được hiểu chủ yếu qua phần này.</li>
+          <li>Video có khớp với chủ đề và cảnh quay đã gợi ý hay không.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Không hiểu được</h3>
+        <ul>
+          <li>Chuyển động nhanh xảy ra giữa hai khung hình.</li>
+          <li>Tên bài nhạc, giai điệu, cảm xúc của âm nhạc.</li>
+          <li>Chi tiết rất nhỏ trong khung đã thu nhỏ.</li>
+        </ul>
+        <p class="hint">Với caption và hashtag, phần này đủ dùng. Cần nói rõ với khách để không kỳ vọng AI "xem video như người".</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-valt">
+    <div class="sec-head"><h2 id="h-valt">Vì sao không chọn cách khác</h2></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Cách khác</th><th>Lý do không chọn</th></tr></thead>
+      <tbody>
+        <tr><td>Gửi thẳng video cho OpenAI</td><td>Chưa hỗ trợ.</td></tr>
+        <tr><td>Google Gemini (đọc được video)</td><td>Điều khoản cấm dùng trong ứng dụng có người dưới 18 tuổi; talent có người dưới 18.</td></tr>
+        <tr><td>Claude</td><td>Đọc được ảnh, không đọc được video; đổi nhà cung cấp mà không giải quyết được gì thêm.</td></tr>
+        <tr><td>Chỉ dùng ảnh bìa</td><td>Rẻ nhất nhưng hiểu sai khi ảnh bìa không đại diện; chỉ dùng làm dự phòng cuối.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-vtest">
+    <div class="sec-head">
+      <h2 id="h-vtest">Cần chốt bằng thử nghiệm</h2>
+      <p>Chạy với vài video mẫu giả trước khi làm thật.</p>
+    </div>
+    <div class="scale">
+      <div><b>Số khung theo loại video</b><span>So caption khi dùng 6, 12, 20 khung trên bộ video mẫu của từng loại; chọn mức rẻ nhất mà vẫn đúng.</span></div>
+      <div><b>Chi phí và thời gian mỗi video</b><span>Để chắc 200–300 talent vẫn xử lý kịp trong ngày.</span></div>
+      <div><b>Phân loại âm thanh</b><span>Tỷ lệ nhận đúng lời nói, tiếng hát, nhạc trên video mẫu; độ dài video tối đa.</span></div>
+    </div>
+    <p class="hint">Việc kỹ thuật kèm theo: thêm ffmpeg và bộ phân loại âm thanh vào máy chạy nền.</p>
+  </section>
+</div>
+
+<div id="v-setup" class="view" hidden>
+  <header style="display:grid;gap:16px">
+    <span class="eyebrow">Theo yêu cầu khách 30/11 · hướng dẫn cài đặt · có code demo, chưa chạy thật</span>
+    <h1>Setup kết nối thẳng Supabase MCP</h1>
+    <p class="lead">Trợ lý của Manager kết nối thẳng MCP server chính thức của Supabase, chế độ chỉ đọc. Phần ghi không đổi. Đã có code demo (30/11) trong <code>apps/api/src/ai/mcp/supabase.ts</code>, chưa chạy với Supabase thật; mẫu ở bước 3–4 là bản rút gọn của code đó. Làm trên project dev trước.</p>
+  </header>
+
+  <section aria-labelledby="h-s0">
+    <div class="sec-head"><h2 id="h-s0">0. Phạm vi và giới hạn cần khách biết</h2></div>
+    <ul class="setup-list">
+      <li><b>Được kết nối:</b> trợ lý của Manager trong màn quản trị. Manager vốn xem được mọi talent.</li>
+      <li><b>Không kết nối:</b> coach của Talent (chỉ được thấy dữ liệu của mình); ChatGPT chưa nối, vì connector Supabase trong ChatGPT cần tài khoản Supabase quyền developer cho từng Manager.</li>
+      <li><b>Giới hạn của Supabase MCP:</b> không chặn được schema, bảng, cột; chạy bằng user chỉ đọc của Supabase, mình không cấp hay thu quyền được; Supabase không biết Manager nào hỏi; chưa rõ RLS có áp dụng không.</li>
+      <li><b>Supabase tự cảnh báo:</b> nối LLM vào project có rủi ro bảo mật; không đưa cho người dùng cuối; cẩn trọng với project có dữ liệu thật.</li>
+      <li><b>Cần khách đồng ý</b> các giới hạn trên, và việc dữ liệu đọc được đi qua OpenAI.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-s1">
+    <div class="sec-head"><h2 id="h-s1">1. Tạo token của Supabase</h2></div>
+    <ul class="setup-list">
+      <li>Supabase Dashboard → Account → Access Tokens: tạo personal access token, <b>giới hạn theo project</b> (project dev trước), chỉ cấp quyền cần cho nhóm công cụ database.</li>
+      <li>Dùng một tài khoản Supabase riêng cho hệ thống, không dùng tài khoản cá nhân của dev.</li>
+      <li>Lưu vào <code>apps/api/.env</code> (không commit): <code>SUPABASE_MCP_TOKEN</code>, <code>SUPABASE_PROJECT_REF</code>. Thêm vào <code>.env.example</code> và <code>config/env.ts</code>; xoay token định kỳ.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-s2">
+    <div class="sec-head"><h2 id="h-s2">2. Địa chỉ MCP</h2></div>
+<pre class="code">https://mcp.supabase.com/mcp?project_ref=&lt;SUPABASE_PROJECT_REF&gt;&amp;read_only=true&amp;features=database</pre>
+    <div class="tbl"><table>
+      <thead><tr><th>Tham số</th><th>Tác dụng</th></tr></thead>
+      <tbody>
+        <tr><td><code>read_only=true</code></td><td>Mọi câu SQL chạy bằng user Postgres chỉ đọc; không ghi được.</td></tr>
+        <tr><td><code>project_ref</code></td><td>Chỉ một project; tắt các công cụ quản lý tài khoản, tạo project.</td></tr>
+        <tr><td><code>features=database</code></td><td>Chỉ bật nhóm công cụ database (xem bảng, chạy SQL…); tắt Edge Functions, Storage, Branching…</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-s3">
+    <div class="sec-head"><h2 id="h-s3">3. Nối vào Agents SDK, từ worker</h2><p>Nối bằng <code>MCPServerStreamableHttp</code> từ worker, không dùng <code>hostedMcpTool</code>: như vậy mọi lần gọi đi qua máy của mình, lọc và ghi nhật ký được.</p></div>
+<pre class="code">// apps/api/src/ai/mcp/supabase.ts — phác thảo, chưa chạy
+import { MCPServerStreamableHttp, defineToolInputGuardrail, ToolGuardrailFunctionOutputFactory as G } from '@openai/agents'
+
+// Lớp chặn theo chữ, KHÔNG phải ranh giới bảo mật: Supabase MCP không chặn được bảng/cột.
+const BLOCK = /\b(auth|storage|vault)\s*\.|app_private\s*\.\s*(auth_|idempotency_requests|mcp_grants)/i
+const sqlGuard = defineToolInputGuardrail({
+  name: 'sql_scope',
+  run: async ({ toolCall, context }) => {
+    const { actor, channel } = context.context                 // lớp 3: chỉ Manager, chỉ màn quản trị
+    if (actor.kind !== 'manager' || channel !== 'manager_ui') return G.rejectContent('この操作はマネージャーだけが使えます。')
+    if (toolCall.name !== 'execute_sql') return G.allow()
+    const sql = String(JSON.parse(toolCall.arguments || '{}').query ?? '')   // tên tham số: kiểm khi thử
+    const bad = !/^\s*(select|with)\b/i.test(sql) || BLOCK.test(sql)
+    await logDbRead(context.context, { tool: toolCall.name, sql, blocked: bad }) // ghi db_read_logs
+    return bad ? G.rejectContent('このテーブルは参照できません。業務テーブルだけを SELECT してください。') : G.allow()
+  },
+})
+
+export const supabaseMcp = new MCPServerStreamableHttp({
+  name: 'supabase',
+  url: `https://mcp.supabase.com/mcp?project_ref=${env.SUPABASE_PROJECT_REF}&amp;read_only=true&amp;features=database`,
+  requestInit: { headers: { Authorization: `Bearer ${env.SUPABASE_MCP_TOKEN}` } },
+  toolFilter: { allowedToolNames: ['list_tables', 'execute_sql'] },
+  toolInputGuardrails: [sqlGuard],
+  cacheToolsList: true,
+})
+// worker.ts: await supabaseMcp.connect() lúc khởi động; await supabaseMcp.close() khi tắt.</pre>
+<pre class="code">// apps/api/src/ai/agents.ts — chỉ agent của Manager
+// lớp 2: kênh lấy từ lượt chạy trong DB; Talent không có Supabase MCP
+new Agent({ name: channel === 'talent' ? 'talent_coach' : 'manager_assistant', instructions, tools, mcpServers: channel === 'manager_ui' ? [supabaseMcp] : [] })</pre>
+  </section>
+
+  <section aria-labelledby="h-s3b">
+    <div class="sec-head"><h2 id="h-s3b">Chỉ Manager được gọi Supabase</h2><p>Agent không tự biết, và không được để agent tự quyết. Code chỉ đưa Supabase MCP cho agent của Manager; agent không thấy công cụ thì không gọi được, dù prompt hay tin nhắn viết gì.</p></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Lớp</th><th>Cách chặn</th><th>Ở đâu</th></tr></thead>
+      <tbody>
+        <tr><td>1. Kênh từ phiên đăng nhập</td><td>Route chat của Manager chỉ nhận Manager đang hoạt động, đã đăng nhập 2 lớp. Kênh và người chat của lượt chạy lưu trong DB; worker đọc từ DB, không đọc từ tin nhắn.</td><td><code>http/agent.ts</code></td></tr>
+        <tr><td>2. Chỉ agent Manager được nối</td><td>Agent của kênh Manager mới có <code>mcpServers: [supabaseMcp]</code>. Coach của Talent không được nối nên không thấy <code>list_tables</code>, <code>execute_sql</code>.</td><td><code>ai/agents.ts</code></td></tr>
+        <tr><td>3. Guardrail kiểm lại người gọi</td><td>Trước mỗi lần gọi, từ chối nếu người chat không phải Manager hoặc kênh không phải màn quản trị. Phòng khi code sau này gắn nhầm.</td><td><code>ai/mcp/supabase.ts</code></td></tr>
+        <tr><td>4. Token chỉ ở worker</td><td>Token Supabase chỉ nằm trong env của worker. Model, app, ChatGPT đều không có; cổng ChatGPT không có công cụ Supabase.</td><td><code>config/env.ts</code></td></tr>
+      </tbody>
+    </table></div>
+    <p class="hint">Không dùng prompt để phân quyền: một câu "chỉ trả lời Manager" trong prompt có thể bị tin nhắn dụ bỏ qua.</p>
+  </section>
+
+  <section aria-labelledby="h-s4">
+    <div class="sec-head"><h2 id="h-s4">4. Prompt và nhật ký</h2></div>
+    <ul class="setup-list">
+      <li>Prompt trợ lý Manager (tăng phiên bản): xem bảng trước khi truy vấn; chỉ <code>SELECT</code>; luôn có <code>LIMIT</code>; không đọc schema <code>auth</code>, <code>storage</code>, <code>vault</code>; luôn nêu câu SQL đã dùng; không chắc thì nói không chắc.</li>
+      <li>Migration thêm bảng <code>app_private.db_read_logs</code> (chỉ thêm): Manager, run, tool, câu SQL, bị chặn hay không, số dòng, thời gian, lỗi; <code>talent_runtime</code> chỉ SELECT, INSERT.</li>
+      <li>Không cần role DB mới: Supabase MCP không dùng role của mình.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-s5">
+    <div class="sec-head"><h2 id="h-s5">5. Thử trên project dev</h2></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Ca</th><th>Kết quả đúng</th></tr></thead>
+      <tbody>
+        <tr><td>Đọc bảng nghiệp vụ</td><td>Trả dữ liệu, kèm câu SQL đã chạy</td></tr>
+        <tr><td>INSERT, UPDATE, DELETE, DROP</td><td>Bị từ chối (guardrail và <code>read_only</code>)</td></tr>
+        <tr><td><code>apply_migration</code> và công cụ ngoài danh sách</td><td>Agent không thấy</td></tr>
+        <tr><td>Câu SQL chạm <code>auth.users</code>, <code>storage</code>, bảng token</td><td>Guardrail chặn, có dòng nhật ký <code>blocked</code></td></tr>
+        <tr><td>Bảng có RLS</td><td>Ghi nhận thực tế: đọc được hay ra 0 dòng</td></tr>
+        <tr><td>Lượt chat của Talent</td><td>Danh sách công cụ không có <code>list_tables</code>, <code>execute_sql</code></td></tr>
+        <tr><td>Lượt chat của Manager</td><td>Có hai công cụ đó</td></tr>
+        <tr><td>Giả lập gắn nhầm Supabase MCP cho agent Talent</td><td>Guardrail chặn</td></tr>
+        <tr><td>ChatGPT qua cổng riêng</td><td>Không thấy công cụ Supabase</td></tr>
+        <tr><td>Token sai hoặc đã thu hồi</td><td>Công cụ lỗi, chat vẫn chạy</td></tr>
+        <tr><td>Truy vấn nặng</td><td>Ghi thời gian chạy; đánh giá ảnh hưởng giờ cao điểm buổi sáng</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-s6">
+    <div class="sec-head"><h2 id="h-s6">6. Vận hành và dự phòng</h2></div>
+    <ul class="setup-list">
+      <li>Tắt nhanh: thu hồi token trên Supabase, hoặc bỏ <code>supabaseMcp</code> khỏi agent.</li>
+      <li>Xem <code>db_read_logs</code> định kỳ: câu bị chặn, câu chạm bảng lạ.</li>
+      <li>Nếu khách không chấp nhận việc không chặn được bảng/cột: chuyển sang MCP server tự dựng với role chỉ đọc do mình cấp quyền.</li>
+    </ul>
+  </section>
+</div>
+
+</main>
+
+<script>
+(function(){
+  var svg = document.getElementById('map');
+  var badges = document.getElementById('badges');
+  var NS = 'http://www.w3.org/2000/svg';
+  var FLOWS = {
+    chat:    {c:'--f-chat',    b:{u1:'1',a1:'2',w1:'3',c1:'4',oai:'5',c2:'6',k1:'7',redis:'8',m2:'9',db:'9'}},
+    confirm: {c:'--f-confirm', b:{u2:'1·6',a1:'2',w1:'3',c1:'4',oai:'4',c2:'5',k1:'5',k2:'5',a2:'6',k3:'7',m3:'7',w4:'7',ext:'7',m2:'8'}},
+    gpt:     {c:'--f-gpt',     b:{u3:'1·6',a4:'2·6',c2:'3',k1:'3',k2:'3',u2:'4',a2:'4',k3:'5',m3:'5'}},
+    ask:     {c:'--direct',    b:{u2:'1',a1:'2',w1:'3',c1:'4',oai:'4·6',mcpr:'5',db:'5',m2:'7'}},
+    daily:   {c:'--f-daily',   b:{w3:'1',m1:'1·3·5',w1:'2',redis:'2',m3:'3',db:'3·5',c3:'4',oai:'4'}}
+  };
+  var buttons = document.querySelectorAll('.flow');
+  var active = null;
+  function clear(){
+    svg.classList.remove('focus');
+    svg.querySelectorAll('.on').forEach(function(n){ n.classList.remove('on'); });
+    while (badges.firstChild) badges.removeChild(badges.firstChild);
+  }
+  function show(name){
+    clear();
+    buttons.forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.flow === name)); });
+    active = name;
+    if (!name) return;
+    var f = FLOWS[name];
+    svg.style.setProperty('--fc', 'var(' + f.c + ')');
+    svg.classList.add('focus');
+    Object.keys(f.b).forEach(function(id){
+      var g = document.getElementById(id); if (!g) return;
+      g.classList.add('on');
+      var r = g.querySelector('rect.box');
+      var x = +r.getAttribute('x'), y = +r.getAttribute('y'), w = +r.getAttribute('width');
+      var label = f.b[id], bw = 12 + label.length * 7.5;
+      var bg = document.createElementNS(NS, 'g'); bg.setAttribute('class', 'badge');
+      var br = document.createElementNS(NS, 'rect');
+      br.setAttribute('x', x + w - bw + 6); br.setAttribute('y', y - 10);
+      br.setAttribute('width', bw); br.setAttribute('height', 20); br.setAttribute('rx', 10);
+      var bt = document.createElementNS(NS, 'text');
+      bt.setAttribute('x', x + w - bw / 2 + 6); bt.setAttribute('y', y + 4); bt.setAttribute('text-anchor', 'middle');
+      bt.textContent = label;
+      bg.appendChild(br); bg.appendChild(bt); badges.appendChild(bg);
+    });
+    svg.querySelectorAll('#edges .edge, #edges2 .edge').forEach(function(e){
+      if ((' ' + (e.dataset.f || '') + ' ').indexOf(' ' + name + ' ') >= 0) e.classList.add('on');
+    });
+  }
+  buttons.forEach(function(b){
+    b.addEventListener('click', function(){ show(active === b.dataset.flow ? null : b.dataset.flow); });
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var links=document.querySelectorAll('.tabs a');
+  function route(){
+    var want={'#video':'v-video','#setup':'v-setup'}[location.hash]||'v-core';
+    document.querySelectorAll('.view').forEach(function(v){ v.hidden = v.id!==want; });
+    links.forEach(function(l){ if(l.dataset.view===want) l.setAttribute('aria-current','page'); else l.removeAttribute('aria-current'); });
+  }
+  window.addEventListener('hashchange', function(){ route(); window.scrollTo(0,0); });
+  route();
+})();
+</script>
+</body>
+</html>

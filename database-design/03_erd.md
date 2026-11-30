@@ -1,12 +1,6 @@
 # 03. ERD khái niệm và logic
 
-> **Cập nhật quyết định 25/11/2026:** Đã đồng bộ nhóm quyết định đã rõ vào nội dung tài liệu. Phân biệt yêu cầu nguồn, SQL hiện có và thiết kế đích chưa có migration. Cấu trúc repository: 13 migration/53 bảng ứng dụng; chưa kiểm DB live. Các ghi chú ngày 18/11 và 23/11 giữ vai trò lịch sử ở phần đã được thay. [Hồ sơ thay đổi](decisions-update-2026-11-25.json); [review và phần còn thiếu](08_full_review_2026-11-25.md).
-
-> **Rà soát 23/11/2026:** Đối chiếu QA/KS hiện hành và bộ `23112026`; xem [kết quả tác động DB](06_extensibility_review.md) và [danh mục nguồn](../TAI_LIEU_NGUON.md). Tách schema trong repository, quyết định nguồn và đề xuất thiết kế. Lần rà này chỉ cập nhật tài liệu, chưa áp migration hoặc kiểm tra database đang chạy; không cấp phê duyệt nghiệp vụ, thương mại hay release.
-
-> **Cập nhật 18/11/2026:** §1–§2 là ERD 25 bảng nghiệp vụ; §6 là phần danh tính, phiên, tác động ra ngoài và thông báo đẩy (schema `app_private`). Phần lõi phản ánh 6 migration tới technology_demo; migration thứ 7 chỉ thêm 2 bảng demo OneDrive không vẽ: khóa ngoại thật tới `auth.users`, khóa ngoại kép theo chủ (D-18), bảng chưa chốt bị chặn ghi (D-22, `07` §3).
-
-Bản 1.1 · 18/11/2026 · Bước 3. Tên bảng và cột theo `05_data_dictionary.md`; mã R, BR, U theo `01_confirmed_requirements.md`.
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 ## 1. ERD khái niệm
 
@@ -236,7 +230,7 @@ erDiagram
 
 - Một người dùng Auth đóng đúng một vai trò (D-19). `auth_principals` có thể tồn tại trước dòng `managers`/`talents` trong lúc tạo tài khoản.
 - Thu hồi phiên (trigger) tắt luôn các máy nhận push gắn với phiên đó; vô hiệu quản lý hoặc chuyển tài năng sang `ended` thì tăng `security_version` và thu hồi mọi phiên.
-- `auth_rate_buckets` không có quan hệ (khóa là chuỗi băm). Năm bảng demo (gồm hai bảng OneDrive migration `20261118000200`) không vẽ: không dùng cho tính năng thật.
+- `auth_rate_buckets` không có quan hệ (khóa là chuỗi băm). Bảng demo của DB dev không thuộc DB thật nên không vẽ.
 - Bảng có trong DB không có nghĩa luồng đã được mở: xem `07` §2–§3.
 
 Ký hiệu nguồn: [SUPA] = `agent_spec/supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md`; [PWA] = `agent_spec/pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md`.
@@ -250,30 +244,30 @@ ERD trên mô tả cấu trúc nghiệp vụ/danh tính đã có trong repositor
 - **D-09:** Người nhận duyệt theo Talent khác quyền Manager xem mọi Talent; không suy từ routing ra hàng rào phân quyền.
 - **D-16:** `text + CHECK` vẫn cần migration, kiểm dữ liệu/backfill, tương thích API/worker và thời gian khóa. Không mặc định nới CHECK là thay đổi rủi ro thấp.
 - **Trạng thái:** 一時停止 vẫn thu phí, khác `ended` và cờ dừng đăng. Không suy ra dừng login hoặc hủy job provider; `ended` không khôi phục theo KS 確認56, còn cơ chế DB thực hiện cần kiểm riêng P-18.
-- **Lưu trữ:** media hỗ trợ hướng Supabase/OneDrive (QA No.8), nhưng cột vật lý còn thiên OneDrive. Profile/history đã có SQL 25/11; readiness còn P-24. Mã màn YK3 M-08 khác UI-M20 M-21, không đồng nhất theo số.
+- **Lưu trữ:** media chốt lưu Supabase Storage (quyết định người dùng 30/11/2026, QA No.8 cho phép), `temp_object_path` là khóa object (P-24 chuẩn hóa tên cột). Profile/history đã có bảng; readiness còn P-24. Mã màn YK3 M-08 khác UI-M20 M-21, không đồng nhất theo số.
 
 Truy vết đầy đủ, đề xuất chưa duyệt và điều kiện triển khai: [06](06_extensibility_review.md), [04 P-21–P-26](04_database_schema.md#bổ-sung-thiết-kế-sau-đợt2311--chưa-có-ddl).
 
-## 8. Quan hệ agent đã có trong SQL 25/11
+## 8. Quan hệ AI Core đã có
 
 ```mermaid
 erDiagram
   AUTH_PRINCIPALS ||--o{ AGENT_CONVERSATIONS : actor
-  AGENT_CONVERSATIONS ||--o{ AGENT_ENTRIES : sequence
-  AGENT_CONVERSATIONS o|--o{ AI_EXECUTIONS : conversation
-  DOMAIN_OPERATIONS ||--o{ AI_EXECUTIONS : operation
-  AI_EXECUTIONS ||--o{ AI_EXECUTION_ATTEMPTS : execution
-  AI_EXECUTIONS ||--o{ AGENT_STEPS : execution
-  AI_EXECUTION_ATTEMPTS ||--o{ AGENT_STEPS : attempt
-  AI_EXECUTIONS o|--o{ AGENT_CHANGE_PROPOSALS : execution
-  AGENT_CHANGE_PROPOSALS ||--o| AGENT_COMMANDS : unique_proposal
-  TALENTS ||--o| AGENT_TALENT_PROFILES : talent
-  AGENT_TALENT_PROFILES ||--o{ AGENT_TALENT_PROFILE_VERSIONS : version
-  AGENT_TALENT_PROFILES ||--o| AGENT_PROFILE_EXPORTS : export
-  AGENT_INSTRUCTIONS ||--o{ AGENT_INSTRUCTION_VERSIONS : version
+  AGENT_CONVERSATIONS ||--o{ AGENT_SESSION_ITEMS : history
+  AGENT_CONVERSATIONS ||--o{ AGENT_RUNS : run
+  OUTBOX_EVENTS ||--o| AGENT_RUNS : event
+  OUTBOX_EVENTS ||--o| AI_TASK_RUNS : event
+  TALENTS ||--o{ AI_TASK_RUNS : talent
+  AGENT_RUNS o|--o{ BUSINESS_PROPOSALS : run
+  BUSINESS_PROPOSALS ||--o| BUSINESS_COMMANDS : confirm
+  TALENTS ||--o| TALENT_PROFILES : talent
+  TALENT_PROFILES ||--o{ TALENT_PROFILE_VERSIONS : version
+  AI_INSTRUCTIONS ||--o{ AI_INSTRUCTION_VERSIONS : version
+  MANAGERS ||--o{ MCP_GRANTS : grant
+  MANAGERS ||--o{ DB_READ_LOGS : read
 ```
 
-Hình tóm tắt FK/cardinality hiện có, không vẽ toàn bộ constraint vòng waiting_proposal/step. Scope category hiện bị chặn; Challenge/progress, category/membership/assignment và lịch từng SNS là thiết kế đích chưa có bảng/cột. Không thêm chúng vào ERD vật lý như đã migrate. Runtime profile/instruction ghi qua proposal→xác nhận→command, không cho model SQL tùy ý.
+Chi tiết cột và ràng buộc ở [05](05_data_dictionary.md).
 
 Thiết kế đích cần quan hệ Talent–category N:N; Talent–assignment history; Talent–Challenge/progress; period–media N:N và post–plan theo từng SNS. Đây là PROPOSAL nội bộ theo các quyết định đã rõ, giữ QA99/95/96/98 và nhánh còn mở ở 01; không phải khách chọn tên bảng hoặc khóa.
 

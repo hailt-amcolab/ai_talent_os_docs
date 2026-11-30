@@ -172,7 +172,7 @@ Mốc POC (thử nghiệm kỹ thuật) đề xuất: **xong trước 01/12/2026
 - Chưa chốt khu vực đặt dữ liệu và sao lưu (I7, I8).
 
 **Cách giảm.**
-1. Ước chi phí Storage theo số video mỗi tháng; xóa bản tạm theo hạn (S05-03).
+1. Ước chi phí Storage theo số video mỗi tháng: Supabase Storage là kho lâu dài của media từ 30/11/2026, nên dung lượng tăng dần; cần chính sách xóa media cũ (thay S05-03 xóa bản tạm).
 2. Worker chạy bằng Docker, có giám sát và tự khởi động lại; tác vụ ghi trong hàng đợi của Supabase nên VPS chết không mất việc.
 3. Viết phương án dựng lại VPS và diễn tập một lần trước UAT.
 4. Chọn khu vực Tokyo; chốt gói và sao lưu với khách (I1, I7, I8).

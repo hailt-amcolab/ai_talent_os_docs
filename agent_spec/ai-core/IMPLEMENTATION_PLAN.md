@@ -26,14 +26,13 @@ apps/api/
       session/        # prisma-session.ts, history.ts (cắt lịch sử)
       runtime/        # run-agent.ts (runAgentEvent)
     modules/
-      coach-config/        # model.ts, reader.ts (đọc), handlers.ts (handler lệnh), export.ts (OneDrive Profile.md)
+      coach-config/        # model.ts, reader.ts (đọc), handlers.ts (handler lệnh)
       coach-conversation/  # store.ts (hội thoại, run: submit/claim/lease/finish/cancel/reconcile), items.ts, events.ts (Redis pub/sub)
       coach-daily/         # service.ts (DailyTopicsService: schedule/lease/run/reconcile)
-      auth/, onedrive/, pwa/, system/, upload-post/
+      auth/, pwa/, system/, upload-post/
     mcp/              # server.ts (/mcp), auth.ts (TokenVerifier, grant)
     http/             # app.ts, agent.ts (REST + SSE), proposals.ts, ai-sandbox.ts
-  evals/<suite>/cases.jsonl                # dữ liệu giả; kết quả ở evals/results/ (không commit)
-  tools/                                   # eval.ts, agent-smoke.ts, load-morning.ts, test-local.sh, ai-talent.ts
+  tools/                                   # agent-smoke.ts, load-morning.ts, test-local.sh, ai-talent.ts
 apps/web/
   lib/api/agent.ts                         # client agent + proposals
   components/demo/AgentDemo.tsx, ProposalConfirm.tsx
@@ -61,7 +60,7 @@ flowchart LR
   ai_all["ai/*"] --> infra
 ```
 
-Quy tắc chi tiết: [Kiến trúc §8](AI_CORE_ARCHITECTURE.md#8-ranh-giới-module-và-quy-tắc-phụ-thuộc). Mục tiêu kiểm bằng ESLint `no-restricted-imports`; hiện chưa có lint cho `apps/api` (T6.7), giữ bằng review. Quy tắc cứng nhất: `control/` không import `modules/` hay `ai/` (module đăng ký handler qua `container.ts`).
+Quy tắc chi tiết: [Kiến trúc §8](AI_CORE_ARCHITECTURE.md#8-ranh-giới-module-và-quy-tắc-phụ-thuộc). Kiểm bằng `apps/api/src/architecture.test.ts` (chạy trong `npm test` và CI); phần "ghi của module khác" và "lối vào không truy vấn DB" vẫn giữ bằng review. Quy tắc cứng nhất: `control/` không import `modules/` hay `ai/` (module đăng ký handler qua `container.ts`).
 
 ## 3. Việc còn lại
 
@@ -71,10 +70,17 @@ Quy tắc chi tiết: [Kiến trúc §8](AI_CORE_ARCHITECTURE.md#8-ranh-giới-m
 |---|---|---|---|
 | T4.1 | VT-08: POC OAuth với ChatGPT (authorization server, PKCE, audience, refresh, revoke); cắm verifier thật vào `createApp(deps, verifier)`; cách cấp `mcp_grants` | Kết nối thật thành công; quyết định ghi vào ADR-14 | URL HTTPS công khai, tài khoản ChatGPT ([Runbook §3.1](TEST_RUNBOOK.md)) |
 | T6.2 | VT-09 đo thật: 300 Talent giả, model thật | Mọi task xong trước hạn khung, dư ≥ 30% | Staging + hạn mức OpenAI (script `npm run load:morning` đã có) |
-| T6.3b | BullMQ limiter theo RPM/TPM; giới hạn chi tiêu project OpenAI | Không vượt RPM khi tải đỉnh | — |
+| T6.3b | ~~BullMQ limiter~~ **Đã làm 27/11**: limiter số job/phút mỗi lane (`AGENT_JOBS_PER_MINUTE`, `AI_TASK_JOBS_PER_MINUTE`, mặc định tắt); TPM để backoff 429 của SDK; giới hạn chi tiêu đặt ở trang OpenAI | Không vượt RPM khi tải đỉnh (đo cùng VT-09) | Giá trị chọn khi đo VT-09 |
 | T6.4 | Review bảo mật theo [SECURITY_DESIGN](SECURITY_DESIGN.md); backup/restore staging (AIC-T16) | Biên bản review | Staging |
-| T6.6 | FE dùng SSE, mất kết nối quay về polling (ADR-15) | AIC-T37 ở FE | — |
-| T6.7 | Chặn import sai hướng bằng lint (AIC-T38); chạy eval trong CI khi đổi prompt/model (AIC-T39) | CI đỏ khi vi phạm | Chưa có CI và ESLint cho `apps/api` |
+| T6.6 | ~~FE dùng SSE~~ **Đã làm 27/11**: `agentApi.stream` + `parseSse` (có unit test), `/pwa/coach` hiện chữ đang viết, lỗi/đóng sớm → polling | AIC-T37 ở FE | Kiểm tay trên trình duyệt |
+| T6.7 | ~~Lint import + eval CI~~ **Đã làm 27/11**: `src/architecture.test.ts` (quét import theo §8, không dùng ESLint) trong `npm test`; `.github/workflows/ci.yml` (API `test:local`, web lint/test/build); eval **không** đưa vào CI (tốn token, quyết định 27/11) | CI đỏ khi import sai hướng | Lần chạy CI đầu |
+| T7.1 | Task `daily_trends` — **code + test xong 27/11** (lưu trong `ai_task_runs.output`, không thêm bảng). Chạy thật với OpenAI đạt và migration đã áp Supabase dev (27/11). Còn: eval `daily_topics` @2 (ca d21–d25, chưa chạy theo quyết định 27/11); lưu link nguồn vào chủ đề cho màn hiển thị; đo phí web search trên hóa đơn OpenAI | Eval ≥ ngưỡng khi chạy | Màn hiển thị chủ đề |
+| T7.2 | Bổ sung đầu vào `daily_topics`: ~~thứ trong tuần~~ (xong 27/11); tóm tắt hội thoại 24 giờ; thông tin Manager đăng ký có ngày (sinh nhật, lịch xuất hiện) | Chỉ thị "theo thứ" áp dụng đúng; sự kiện sắp tới xuất hiện trong chủ đề | Quyết định nơi lưu "thông tin bổ sung có ngày" |
+| T7.3 | Điều kiện bắt đầu chủ đề theo dấu 登録完了 (QA54/92) thay cho "trường profile không rỗng" | Talent chưa 登録完了 không có chủ đề; đã 登録完了 dù hồ sơ trống vẫn có | Cột/màn 登録完了 |
+| T8.1 | **Xong 30/11 (code + DB tạm):** migration P-27 `20261130000000_db_read_logs`; còn áp Supabase dev (ADR-18) | `db:diff` rỗng; `talent_runtime` chỉ SELECT/INSERT | Chốt Q-AI-04/05 |
+| T8.2 | **Code xong 30/11, chưa chạy thật:** kết nối Supabase MCP trong worker (`ai/mcp/supabase.ts`): `MCPServerStreamableHttp`, `toolFilter`, `toolInputGuardrails`, ghi `db_read_logs`; gắn vào `manager_assistant`; prompt `agent.manager@3` | Ca kiểm của ADR-18 đạt trên project dev | PAT Supabase giới hạn theo project dev; T8.1 |
+| T8.3 | Thử trên project dev: read_only chặn ghi, RLS có áp không, guardrail chặn đủ, tải | Biên bản thử; cập nhật ADR-18 | T8.2 |
+| T8.4 | Cập nhật hướng dẫn setup (tab "Setup MCP Supabase" trong `KIEN_TRUC_AI_CORE.html`) theo kết quả thử | Làm lại được từ đầu | T8.3 |
 | T6.8 | Job dọn `idempotency_requests` quá hạn | Dòng quá `expires_at` bị xóa bằng role riêng | Chính sách retention (CR08) |
 
 ### 3.2. Theo module nghiệp vụ (P5, 2–4 ngày mỗi module)
@@ -86,7 +92,7 @@ Quy tắc chi tiết: [Kiến trúc §8](AI_CORE_ARCHITECTURE.md#8-ranh-giới-m
 | T5.3 | Đặc tả autopost theo trả lời QA70/83 ngày26/11 | Bật `autopost_set_theme` |
 | T5.4 | Đặc tả Challenge theo ba điểm QA72 chấp thuận26/11; prompt Nonaka còn xác nhận27/11 | `challenge_suggest`, `challenge_respond` |
 | T5.5 | 確認61/62 | `video_script` |
-| T5.6 | Metrics canonical mở ghi | `context_read` section `metrics`; `daily_review`, `weekly_review` |
+| T5.6 | Metrics canonical mở ghi | `context_read` section `metrics`; `daily_review`, `weekly_review`; đưa bài phản hồi tốt + kết quả hôm qua, số ngày liên tiếp, follower tăng vào `daily_topics` và lời chào |
 
 
 ## 4. Ánh xạ ca kiểm hồi quy
@@ -113,12 +119,12 @@ Cột "So với test demo" là lịch sử (test demo đã xóa); cột "Trạng
 | AIC-T16 | Backup/restore | Giữ (P6) | Chưa (T6.4) |
 | AIC-T17 | Model gửi sai tham số rồi sửa | **Viết lại:** lỗi strict schema của SDK trả cho model; bị chặn bởi `maxTurns` | Đạt (test + eval) |
 | AIC-T18 | Replay confirm/cancel cùng key | **Viết lại:** dùng `idempotency_requests` | Đạt |
-| AIC-T20 | OneDrive mất kết nối khi lưu profile | Giữ | Chờ OneDrive thật ([Runbook §3.4](TEST_RUNBOOK.md)) |
+| AIC-T20 | OneDrive mất kết nối khi lưu profile | Bỏ (30/11/2026) | Không còn OneDrive |
 | AIC-T21 | Ngôn ngữ UI, AAL1/AAL2, demo ở production | Giữ | Chờ kiểm tay giao diện |
 | AIC-T36 | Run lỗi giữa chừng → lượt sau không gặp `function_call` mồ côi | Mới | Đạt |
-| AIC-T37 | SSE ngắt giữa chừng; mở stream của run đã xong | Mới | Đạt ở BE; FE chưa (T6.6) |
-| AIC-T38 | Import sai hướng bị CI chặn | Mới | Chưa (T6.7) |
-| AIC-T39 | Eval dưới ngưỡng chặn PR đổi prompt/model | Mới | Chưa (T6.7); eval chạy tay đạt |
+| AIC-T37 | SSE ngắt giữa chừng; mở stream của run đã xong | Mới | Đạt ở BE; FE đã làm (T6.6), chưa kiểm tay |
+| AIC-T38 | Import sai hướng bị CI chặn | Mới | Đạt: `src/architecture.test.ts` bắt cả 3 dạng import (thử gài vi phạm) |
+| AIC-T39 | Eval dưới ngưỡng chặn PR đổi prompt/model | Mới | Bỏ (30/11/2026): đã xóa bộ eval |
 | AIC-T40 | MCP không xác nhận được nếu không qua phiên Manager AAL2 | Mới | Đạt |
 | AIC-T41 | `daily_topics` chạy lại cùng Talent/ngày/khung → không tạo trùng; quá hạn khung → `MISSED_WINDOW` | Mới | Đạt |
 

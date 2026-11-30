@@ -1,26 +1,18 @@
-> **Căn cứ nghiệp vụ cập nhật26/11:** [Q&A đã trả lời và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). Chỉ cập nhật tài liệu; trạng thái triển khai/DDL và các trigger chặn ghi giữ theo bằng chứng kỹ thuật hiện có. Không coi trả lời nghiệp vụ là phê duyệt schema hoặc mở ghi.
-
 # 02. Danh mục thực thể
 
-> **Cập nhật quyết định 25/11/2026:** Đã đồng bộ nhóm quyết định đã rõ vào nội dung tài liệu. Phân biệt yêu cầu nguồn, SQL hiện có và thiết kế đích chưa có migration. Cấu trúc repository: 13 migration/53 bảng ứng dụng; chưa kiểm DB live. Các ghi chú ngày 18/11 và 23/11 giữ vai trò lịch sử ở phần đã được thay. [Hồ sơ thay đổi](decisions-update-2026-11-25.json); [review và phần còn thiếu](08_full_review_2026-11-25.md).
-
-> **Rà soát 23/11/2026:** Đối chiếu QA/KS hiện hành và bộ `23112026`; xem [kết quả tác động DB](06_extensibility_review.md) và [danh mục nguồn](../TAI_LIEU_NGUON.md). Tách schema trong repository, quyết định nguồn và đề xuất thiết kế. Lần rà này chỉ cập nhật tài liệu, chưa áp migration hoặc kiểm tra database đang chạy; không cấp phê duyệt nghiệp vụ, thương mại hay release.
-
-> **Cập nhật 18/11/2026:** Snapshot 18/11 có 7 migration/40 bảng; repository hiện có 13 migration/53 bảng (25 public +28 app_private); chưa kiểm trạng thái áp thực tế. Cột "Đợt 1" ở §2 và §6 theo `07_implementation_scope_and_rules.md`; bảng "Chặn ghi" vẫn tồn tại nhưng trigger từ chối ghi. Không tự tạo ba dòng `follower_goals` khi tạo tài khoản ở đợt 1.
-
-Bản 1.0 · 17/11/2026 · Bước 2. Mã yêu cầu (R…, BR…) và mã điểm chưa rõ (U…) theo `01_confirmed_requirements.md`.
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 ## 1. Ranh giới dữ liệu
 
-Hiện hành theo QA `Q&A!G101:H101`: DB lưu dữ liệu nghiệp vụ cho agent đọc/ghi qua service có kiểm quyền. YK3 P730/P885 còn ghi OneDrive; quyết định mới chỉ thay đúng chủ đề dữ liệu agent. Kiến trúc nội bộ chọn DB là nguồn nghiệp vụ và OneDrive là bản xuất; không suy byte media được lưu trong Postgres.
+Theo QA `Q&A!G101:H101`: DB lưu mọi dữ liệu nghiệp vụ cho agent đọc/ghi qua service có kiểm quyền. Ảnh, video lưu ở Supabase Storage, không lưu byte trong Postgres. Hệ thống không dùng OneDrive.
 
 | Dữ liệu | Nơi lưu | Trong DB có gì |
 |---|---|---|
-| Hồ sơ, định hướng, sở thích, sở trường, mục tiêu tương lai, know-how, chỉ thị cho AI, điều AI học được, thử thách | DB nghiệp vụ; OneDrive export theo contract từng loại (QA101, AI Core §6) | Profile/instruction và history đã có 10 bảng agent mới; Challenge/memory/progress còn thiết kế đích, không chờ duyệt lại chức năng. |
-| Bản gốc ảnh và video | Supabase hoặc OneDrive ([QA] No.8 G9/H 9,19/11) | `media_assets` hiện thiên OneDrive; cần thiết kế tham chiếu provider/vòng đời URL, chưa sửa schema |
-| Hội thoại với AI coach | Hệ thống; QA101/YK3 P612 | `agent_conversations`/`agent_entries` cho agent; `coach_messages` legacy. Không ghi trùng cùng transcript. |
-| Mục tiêu người theo dõi | Nhập ở màn quản trị ([YK2] §6-4 2-4); [YK2] §7-2 ghi cả OneDrive | Bản chính trong DB (để hiện ngay, kiểm đạt mục tiêu); bản xuất ra OneDrive cho AI đọc là việc của tích hợp |
-| Số liệu bài đăng, số người theo dõi | Lấy về hệ thống rồi ghi ra OneDrive ([YK2] §6-11 8-7, 8-8) | Ảnh chụp số liệu theo ngày (`follower_snapshots`, `post_metric_snapshots`) |
+| Hồ sơ, định hướng, sở thích, sở trường, mục tiêu tương lai, know-how, chỉ thị cho AI, điều AI học được, thử thách | DB (QA101) | Hồ sơ, chỉ thị và lịch sử phiên bản đã có bảng (`talent_profiles`, `ai_instructions` + `_versions`); điều AI học được, thử thách: thiết kế đích ở 10 |
+| Bản gốc ảnh và video | Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi [QA] No.8 G9/H 9,19/11) | `media_assets` hiện thiên OneDrive; cần thiết kế tham chiếu provider/vòng đời URL, chưa sửa schema |
+| Hội thoại với AI coach | Hệ thống; QA101/YK3 P612 | `agent_conversations`/`agent_session_items` cho agent; `coach_messages` legacy. Không ghi trùng cùng transcript. |
+| Mục tiêu người theo dõi | Nhập ở màn quản trị ([YK2] §6-4 2-4) | Bản chính trong DB (`follower_goals`), dùng để hiện và kiểm đạt mục tiêu |
+| Số liệu bài đăng, số người theo dõi | Lấy về hệ thống mỗi ngày ([YK2] §6-11 8-7) | Ảnh chụp số liệu theo ngày (`follower_snapshots`, `post_metric_snapshots`); quản lý xem ở màn quản trị và tải CSV |
 | Mật khẩu, factor xác thực hai bước, phiên đăng nhập | Supabase Auth (`auth.users`, `auth.mfa_factors`, `auth.sessions`) | Không lưu mật khẩu, secret TOTP, token. Ứng dụng giữ danh tính (`auth_principals`), sổ phiên do BE cấp (`auth_session_registry`) và bằng chứng MFA theo phiên; khóa ngoại thật tới `auth.users.id` |
 | Thông tin thẻ, lịch sử thanh toán | Công ty thanh toán ([YK2] §6-3 1-1, §7-2; BR-16) | Chỉ mã thành viên tại công ty thanh toán (`billing_accounts`) |
 | Đăng ký tài năng ở Upload-Post và quyền kết nối mạng xã hội | Upload-Post ([YK2] §6-10 8-2) | Mã hồ sơ Upload-Post, trạng thái kết nối từng mạng |
@@ -75,7 +67,7 @@ Kiểu dữ liệu, giá trị mặc định và ràng buộc chi tiết ở `04
 | Bài đăng | trạng thái, chú thích, hashtag, hướng dẫn chụp, kịch bản video, giờ đăng, có gửi duyệt, phát hiện từ cấm, lý do hủy | 1 tài năng – N; 0..1 chủ đề; 0..1 bài gốc (bản sửa qua AI); N tư liệu qua `post_media`; N quyết định duyệt; tối đa 1 việc đăng cho mỗi mạng |
 | Quyết định duyệt | duyệt hay trả lại, lý do, quản lý, lúc quyết | 1 bài – N; 1 quản lý – N |
 | Việc đăng lên một mạng | mạng, tài khoản mạng xã hội, trạng thái ở Upload-Post (gửi lịch, hủy lịch, kết quả đăng), lý do lỗi, mã bài trên mạng, lúc đăng | 1 bài – 1 cho mỗi mạng; 1 việc đăng – N ảnh chụp số liệu |
-| Tư liệu | loại (ảnh, video), nguồn (tải lên, AI tạo), người tải (tài năng hay quản lý), mã tệp OneDrive, đường dẫn tạm, định dạng, dung lượng | 1 tài năng – N; N bài qua `post_media`; N lần tạo video qua `video_generation_inputs` |
+| Tư liệu | loại (ảnh, video), nguồn (tải lên, AI tạo), người tải (tài năng hay quản lý), khóa object Supabase Storage (schema hiện còn mã tệp OneDrive và đường dẫn tạm, sửa theo P-24), định dạng, dung lượng | 1 tài năng – N; N bài qua `post_media`; N lần tạo video qua `video_generation_inputs` |
 | Lần tạo video | loại video, trạng thái, có được đếm không, ai yêu cầu, video kết quả | 1 tài năng – N; N ảnh nguồn; 0..1 tư liệu kết quả |
 | Ảnh chụp người theo dõi | ngày, số người theo dõi | 1 tài khoản mạng xã hội – 1 mỗi ngày |
 | Ảnh chụp số liệu bài | ngày, số liệu (JSONB) | 1 việc đăng – 1 mỗi ngày |
@@ -130,7 +122,6 @@ Kiểu dữ liệu, giá trị mặc định và ràng buộc chi tiết ở `04
 | domain_operations | Command/provisioning có idempotency và trạng thái unknown | Actor, application hoặc talent; một provisioning/application |
 | outbox_events | Ý định gọi dịch vụ ngoài, lease và generation | N:1 operation; unique operation/generation/type |
 
-Bảng chỉ cho demo công nghệ (không dùng cho tính năng thật): `tech_demo_sessions`, `tech_demo_push_subscriptions`, `demo_auth_deliveries`, `tech_demo_onedrive_connections`, `tech_demo_onedrive_oauth_states`. Hai bảng cuối thuộc migration `20261118000200_onedrive_delegated_demo`; chưa chứng minh tích hợp OneDrive nghiệp vụ đã hoàn tất.
 
 Tổng repository hiện hành:53 bảng (25 ở `public`,28 ở `app_private`), trong 13 migration, cộng bảng Auth của Supabase khai báo bên ngoài cho Prisma. Không tạo bảng tổ chức nhiều bên hay SMS ngoài phạm vi. Hóa đơn và lần thử đăng là nhu cầu thiết kế đã nhận diện; chỉ giữ mở các chính sách còn thiếu, không đợi khách chọn cấu trúc bảng. Operation/outbox là dữ liệu kỹ thuật bắt buộc để không mất tác động ra ngoài khi tiến trình chết giữa chừng. Các bảng chưa chốt giữ nguyên nhưng bị chặn ghi (`07` §3).
 
@@ -147,25 +138,21 @@ Các mục dưới là PROPOSED, không phải bảng đã có hoặc phạm vi 
 | Thu phí | Giá và hợp đồng chụp tại thời điểm phát sinh, kỳ thu, công nợ, miễn phí tài khoản công ty | U-01/U-02; KS K104/K112 |
 | Chưa duyệt | Ranking/voice ngoài phase; không lưu đồng ý phụ huynh theo quyết định mới; so sánh liên Talent/KPI giữ đề nghị riêng | YK3 P62–65; KS `20261122!G18:H18`; P-25 |
 
-## 8. Thực thể AI hiện có trong SQL 25/11
+## 8. Thực thể AI Core đã có
 
-Đây là cấu trúc repository, chưa xác minh catalog live hoặc quyền production. `app_private` hiện chứa cả dữ liệu nghiệp vụ agent có bảo vệ, không chỉ bảng kỹ thuật. Các contract đích rộng hơn lát cắt demo nằm ở 04 §5 và AI Core §4/6/7.
-
-| Bảng app_private | Vai trò và giới hạn |
+| Bảng app_private | Vai trò |
 |---|---|
-| `ai_executions` | Run: task/revision, actor/channel/scope, conversation và lease; mở rộng từ legacy. |
-| `ai_execution_attempts` | Lượt worker sở hữu lease; agent dùng step_ledger, không đồng nhất một attempt với một model call. |
-| `ai_daily_trends` | Cache tin/chủ đề theo ngày; không thay provenance từng bài. |
-| `agent_conversations` | Hội thoại thuộc actor; Talent có subject cố định, Manager chọn đối tượng qua tool. |
-| `agent_entries` | Tin user/assistant theo sequence; attachment/action typed còn cần bổ sung. |
-| `agent_talent_profiles` | Hồ sơ 5 trường allowlist trong DB, có version và người cập nhật. |
-| `agent_talent_profile_versions` | Snapshot lịch sử profile theo Talent/version, append-only ở quyền runtime. |
-| `agent_instructions` | Chỉ thị scope+situation, enable/version; category hiện bị CHECK chặn. |
-| `agent_instruction_versions` | Lịch sử nội dung/enable theo instruction/version; restore phải tạo revision mới. |
-| `agent_profile_exports` | Version profile đã xuất sang OneDrive; không là nguồn đọc ngược vào DB. |
-| `agent_steps` | Checkpoint model/tool, input/output, usage và kết quả; liên kết execution/attempt. |
-| `agent_change_proposals` | Đề xuất thay profile/instruction với hash/base version/expiry và xác nhận actor. |
-| `agent_commands` | Receipt lệnh đã commit, unique proposal; lát cắt hiện chỉ profile.update/instruction.write. |
+| `agent_conversations` | Hội thoại của Talent với coach, hoặc của Manager với trợ lý (M-17). |
+| `agent_runs` | Một lượt chạy agent, có lease để không chạy trùng; gắn sự kiện outbox. |
+| `agent_session_items` | Lịch sử hội thoại theo định dạng Agents SDK; chỉ thêm. |
+| `ai_task_runs` | Lượt tác vụ AI một lần gọi (chủ đề buổi sáng, xu hướng), khóa theo `task_key`. |
+| `business_proposals` | Đề xuất thay hồ sơ/chỉ thị do AI soạn, có hash, phiên bản gốc, hạn; Manager xác nhận mới ghi. |
+| `business_commands` | Biên nhận lệnh ghi đã commit (chống ghi trùng theo khóa); chỉ thêm. |
+| `idempotency_requests` | Khóa chống trùng của request HTTP ghi. |
+| `talent_profiles` / `talent_profile_versions` | Hồ sơ 5 trường cho AI, có `version`; lịch sử chỉ thêm. |
+| `ai_instructions` / `ai_instruction_versions` | Chỉ thị theo phạm vi (`global`/`category`/`talent`) và tình huống, bật/tắt, có `version`; lịch sử chỉ thêm. Khôi phục bản cũ tạo phiên bản mới. |
+| `mcp_grants` | Quyền MCP cấp cho Manager (ChatGPT). |
+| `db_read_logs` | Nhật ký trợ lý Manager đọc DB qua Supabase MCP; chỉ thêm. |
 
 ## 9. Danh mục thực thể đích
 

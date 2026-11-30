@@ -60,5 +60,8 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
   return await res.json().catch(() => null) as T
 }
 
+// Streaming response (SSE read with fetch: EventSource cannot send the Authorization header). Same headers and error shape.
+export async function apiStream(path: string, options: ApiOptions = {}): Promise<Response> { return send(path, options) }
+
 // Binary response (file download). Same headers and error shape as apiFetch.
 export async function apiBlob(path: string, options: ApiOptions = {}): Promise<Blob> { return (await send(path, options)).blob() }

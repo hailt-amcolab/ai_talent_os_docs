@@ -19,7 +19,7 @@
 | AI Task Mode | `ai_task_runs` | Một lần gọi Responses API có biên rõ |
 | Control Plane | `business_proposals`, `business_commands`, `idempotency_requests` | Đề xuất, lệnh đã ghi, chống gửi trùng HTTP |
 | MCP | `mcp_grants` | Quyền một client OAuth được làm cho một Manager |
-| Coach Configuration | `talent_profiles`, `talent_profile_versions`, `ai_instructions`, `ai_instruction_versions`, `talent_profile_exports` | Profile cho AI, chỉ thị Manager, bản đã xuất OneDrive |
+| Coach Configuration | `talent_profiles`, `talent_profile_versions`, `ai_instructions`, `ai_instruction_versions` | Profile cho AI, chỉ thị Manager (nguồn duy nhất; không xuất OneDrive) |
 | Dùng chung (có từ trước) | `domain_operations`, `outbox_events` | Giao việc nền (operation + event) |
 | Dùng chung (có từ trước) | `public.ai_usage_events` (mở rộng), `public.theme_suggestions`, `public.manager_view_logs`, `public.activity_logs`, `app_private.auth_rate_buckets` | Usage, chủ đề buổi sáng, nhật ký xem, audit, giới hạn tần suất |
 | Không dùng nữa | `public.coach_messages` | Giữ dữ liệu cũ, không ghi mới |
@@ -176,7 +176,6 @@ Không có trạng thái `confirmed` trung gian: xác nhận và ghi nằm trong
 | `talent_profile_versions` | PK(`talent_id`, `version`), `profile`, `actor_user_id` | Chỉ thêm |
 | `ai_instructions` | `scope_kind` (`global`/`talent`/`category`), `scope_id`, `talent_id`, `situation` (8 giá trị), `text` (1–1.000), `enabled`, `version` | Unique: `(situation) WHERE global`; `(scope_kind, scope_id, situation)` còn lại. `category` bị chặn bằng CHECK `chk_ai_instructions_category_not_ready` cho tới khi có bảng category canonical |
 | `ai_instruction_versions` | PK(`instruction_id`, `version`), `text`, `enabled`, `actor_user_id` | Chỉ thêm; khôi phục tạo version mới |
-| `talent_profile_exports` | `talent_id` PK, `version`, `item_ref`, `exported_at` | Version đã xuất lên OneDrive `Profile.md` (một chiều) |
 
 8 giá trị `situation`: `daily_greeting`, `theme_suggestions`, `post_writing`, `post_results`, `challenge_suggestions`, `media_reminder`, `posting_window_frequency`, `conversation_limits`.
 
@@ -210,7 +209,6 @@ erDiagram
   business_commands }o--o| domain_operations : "effect"
   talents ||--o| talent_profiles : "profile AI"
   talent_profiles ||--o{ talent_profile_versions : "lịch sử"
-  talent_profiles ||--o| talent_profile_exports : "xuất OneDrive"
   ai_instructions ||--o{ ai_instruction_versions : "lịch sử"
   talents ||--o{ ai_instructions : "scope talent"
 ```
@@ -230,6 +228,15 @@ erDiagram
 | `public.ai_usage_events`, `public.theme_suggestions`, `public.manager_view_logs` | ✓ | ✓ | — | — |
 
 Test tích hợp chạy bằng login runtime nên quyền thiếu hay thừa đều lộ ra ([Runbook §2](TEST_RUNBOOK.md#2-kiểm-tự-động-chạy-được-ngay)). Xóa theo retention chạy bằng job có role riêng (đích, chờ CR08).
+
+## 5a. Kết nối Supabase MCP và `db_read_logs` (đề xuất 30/11, ADR-18, chưa có migration)
+
+Trợ lý Manager kết nối thẳng MCP chính thức của Supabase ở chế độ `read_only`. Đề xuất tương ứng trong `database-design/04` là **P-27**.
+
+- **Không có role mới:** Supabase chạy `execute_sql` bằng user Postgres chỉ đọc của chính Supabase; mình không cấp/thu quyền cho user đó được, nên **không chặn được bảng/cột ở tầng DB**. RLS có áp cho user này hay không: chưa rõ, phải thử trên project dev.
+- **Bảng `app_private.db_read_logs`** (migration `20261130000000_db_read_logs`, chưa áp Supabase dev; chỉ thêm, guardrail ở worker ghi qua `talent_runtime` **trước khi** gửi lời gọi sang Supabase): `id uuid PK`, `manager_id uuid FK managers`, `run_id uuid NULL`, `tool` (`list_tables` | `execute_sql`), `sql_text text NULL` (≤ 4.000), `blocked bool`, `created_at`. `talent_runtime`: `SELECT, INSERT`. Chưa ghi số dòng/thời gian chạy (guardrail chạy trước lời gọi; thêm guardrail đầu ra khi cần). Thời hạn lưu theo Q-AI-06.
+- **Hệ quả cho bảng hiện có:** mọi bảng trong project (kể cả `auth.users`, `app_private.*`) về nguyên tắc đọc được qua `execute_sql`; guardrail ở worker chặn theo chữ các schema/bảng bí mật. Dữ liệu bí mật không nên nằm ở dạng rõ trong DB.
+- **Dự phòng:** nếu khách không chấp nhận giới hạn trên (Q-AI-05), chuyển sang MCP server tự dựng với role `agent_reader` chỉ đọc (phương án khác (1) của ADR-18).
 
 ## 6. Retention
 

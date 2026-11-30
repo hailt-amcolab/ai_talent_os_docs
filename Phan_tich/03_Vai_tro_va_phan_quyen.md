@@ -153,7 +153,7 @@ Mục 7-2 của [YK2] quy định ai được xem từng loại dữ liệu. Cá
 | File bộ nhớ do AI ghi | OneDrive | ⚠ không được nêu | – | Đ, G ⚠ | Đ, G | OpenAI | 6-5 (3-2), 7-5 |
 | Kinh nghiệm đăng bài, chỉ dẫn thuật toán, chỉ dẫn cho AI | OneDrive (và cơ sở dữ liệu nếu làm màn hình chỉ dẫn ⚠) | – | – | Đ, G | Đ | OpenAI | 7-1, 7-2, 確認6 |
 | Số liệu bài đăng, số người theo dõi | OneDrive (ghi lại từ Upload-Post) | Đ | – (không xếp hạng ⚠) | Đ | Đ | Upload-Post (nguồn số liệu) | 6-7, 7-2, 8-7, 8-8, 確認40 |
-| Ảnh và video | OneDrive | Đ, G | – | Đ, G (gửi thay tài năng ⚠) | ⚠ không được nêu | Upload-Post (khi đăng), fal.ai (khi tạo video) | 6-3, 6-4, 7-2 |
+| Ảnh và video | Supabase Storage private (quyết định người dùng 30/11/2026) | Đ, G | – | Đ, G (gửi thay tài năng ⚠) | ⚠ không được nêu | Upload-Post (khi đăng), fal.ai (khi tạo video) | 6-3, 6-4, 7-2 |
 | Bản nháp bài đăng | Hệ thống | Đ, G (tự sửa chữ, [KS] 確認28). Sửa qua AI tối đa 2 lần | – | Đ, G (khi dính từ cấm), duyệt | Đ, G | OpenAI, Upload-Post | 3-2, 4-1 đến 4-4, 7-7, 確認28 |
 | Hội thoại với huấn luyện viên AI | Hệ thống | Đ, G | – | Đ (toàn bộ ⚠) | Đ, G | OpenAI | 3-2, 7-2, 確認42 |
 | Thông tin thẻ, thanh toán, lịch sử hóa đơn | Cổng thanh toán (hệ thống không lưu thẻ) | Đ, G (qua trang của cổng thanh toán) | – | ⚠ trạng thái thanh toán | – | GMO | 1-1, 7-2, 10-2 |

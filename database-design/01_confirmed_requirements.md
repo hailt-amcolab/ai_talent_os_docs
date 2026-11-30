@@ -1,14 +1,6 @@
-> **Căn cứ nghiệp vụ cập nhật26/11:** [Q&A đã trả lời và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). Chỉ cập nhật tài liệu; trạng thái triển khai/DDL và các trigger chặn ghi giữ theo bằng chứng kỹ thuật hiện có. Không coi trả lời nghiệp vụ là phê duyệt schema hoặc mở ghi.
-
 # 01. Phân loại yêu cầu và ma trận truy vết
 
-> **Cập nhật quyết định 25/11/2026:** Đã đồng bộ nhóm quyết định đã rõ vào nội dung tài liệu. Phân biệt yêu cầu nguồn, SQL hiện có và thiết kế đích chưa có migration. Cấu trúc repository: 13 migration/53 bảng ứng dụng; chưa kiểm DB live. Các ghi chú ngày 18/11 và 23/11 giữ vai trò lịch sử ở phần đã được thay. [Hồ sơ thay đổi](decisions-update-2026-11-25.json); [review và phần còn thiếu](08_full_review_2026-11-25.md).
-
-> **Rà soát 23/11/2026:** Đối chiếu QA/KS hiện hành và bộ `23112026`; xem [kết quả tác động DB](06_extensibility_review.md) và [danh mục nguồn](../TAI_LIEU_NGUON.md). Tách schema trong repository, quyết định nguồn và đề xuất thiết kế. Lần rà này chỉ cập nhật tài liệu, chưa áp migration hoặc kiểm tra database đang chạy; không cấp phê duyệt nghiệp vụ, thương mại hay release.
-
-> **Cập nhật 18/11/2026:** Phạm vi triển khai đợt 1 do [07_implementation_scope_and_rules.md](07_implementation_scope_and_rules.md) quyết định; bảng dưới là nguồn truy vết. Trạng thái CONFIRMED không có nghĩa là được làm ngay: bảng đánh dấu "(chặn ghi)" đang bị trigger chặn vì luồng chưa chốt (`07` §3). Không coi nội dung chỉ có ở DOCX 0.1 là khách đã xác nhận.
-
-Bản 1.3 · 25/11/2026. Giữ mã R/BR/U để truy vết; các ràng buộc vật lý cũ không tự trở thành yêu cầu hiện hành. Repository có 13 migration/53 bảng ứng dụng; trạng thái áp thực tế chưa kiểm tra lại.
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 ## 1. Nguồn đã đọc
 
@@ -72,31 +64,31 @@ Cột "Thực thể liên quan" dùng tên bảng ở `04_database_schema.md`. M
 
 | Mã | Nguồn | Trạng thái | Thực thể liên quan | Ghi chú |
 |---|---|---|---|---|
-| R02-01 | [YK2] §6-4 2-2 | SOURCE_BASELINE | `talents.onedrive_folder_id` | Tạo thư mục OneDrive khi tài năng đăng ký thanh toán; tài khoản công ty: khi tạo |
-| R02-02 | [QA] `Q&A!G101:H101` (24/11); [YK3] P728–735/P885; AI Core §6 | CONFIRMED (DB nghiệp vụ) / INTERNAL_DESIGN (export) | `agent_talent_profiles`, `agent_talent_profile_versions`, `agent_profile_exports` | Hồ sơ nghiệp vụ lưu DB, agent truy cập qua service/tool kiểm quyền; OneDrive là bản xuất theo kiến trúc hiện hành. YK3 còn mô tả OneDrive cần đồng bộ đúng chủ đề. Không suy byte media nằm trong Postgres. |
+| R02-01 | [YK2] §6-4 2-2 | DROPPED (30/11/2026, quyết định người dùng; cần báo khách) | — | Thư mục OneDrive cho từng tài năng: bỏ; dữ liệu ở DB |
+| R02-02 | [QA] `Q&A!G101:H101` (24/11) | CONFIRMED | `talent_profiles`, `talent_profile_versions` | Hồ sơ nghiệp vụ lưu DB, agent truy cập qua service/tool kiểm quyền. |
 | R02-03 | [YK2] §6-4 2-4, §7-1; [QA] No.14 (Close) | CONFIRMED | `follower_goals` (chặn ghi) | Mục tiêu người theo dõi **theo từng mạng**, mặc định 10.000, có hạn đạt; quản lý nhập ở màn quản trị; hiển thị ngay |
 | R02-04 | [QA] No.14 `Q&A!H15` | RESOLVED (ý tổng/theo mạng) | `follower_goals` (chặn ghi) | Phản hồi hiện hành xác định mục tiêu theo từng SNS; không giữ mâu thuẫn tổng 3 mạng làm điều kiện chặn. Ngưỡng thông báo phần trăm vẫn chưa chốt |
 | R02-05 | [YK2] §6-4 7-1 | SOURCE_BASELINE | `talents`, `follower_goals` (chặn ghi), `social_accounts` (chặn ghi), `coach_messages` | Màn chi tiết: thông tin, mục tiêu, trạng thái kết nối mạng xã hội, hội thoại. Danh sách tìm theo tên, lọc theo trạng thái và số ngày không đăng |
 | R02-06 | [QA] `Q&A!G101:H101`; [YK3] P296/P565/P709–722 | CONFIRMED (Challenge và tiến độ trong phạm vi) | Challenge/progress thiết kế đích (P-17) | AI đề xuất theo Talent, Talent nhận/từ chối, không cần Manager duyệt; ghi tiến độ vào DB. Còn việc đội thiết kế data contract/vòng đời và cách đo; không coi thiếu bảng là chưa duyệt chức năng. |
-| R02-07 | [QA] No.22 (Close) | CONFIRMED | `activity_logs` | Lỗi đọc tệp OneDrive xử lý như lỗi kỹ thuật; hiện tình trạng đọc ở màn chi tiết |
+| R02-07 | [QA] No.22 (Close) | DROPPED (30/11/2026: không còn OneDrive) | — | — |
 | R02-08 | [QA] No.54 | PENDING | — | Cách biết quản lý đã nhập xong thông tin tài năng |
-| R02-09 | [YK3] P728–735; [QA] No.54/92 | SOURCE_REQUIREMENT (5 trường) / PENDING (readiness) | `agent_talent_profiles`, history; P-24 | Profile, direction, hobbies/skills, future goal, tone đã được mô tả; SQL agent profile allowlist có 5 trường. Ảnh/URL từ UI-M20 là đề nghị riêng; readiness vẫn cần tiêu chí, không giữ toàn bộ trường nhập ở trạng thái chưa rõ. |
+| R02-09 | [YK3] P728–735; [QA] No.54/92 | SOURCE_REQUIREMENT (5 trường) / PENDING (readiness) | `talent_profiles`, history; P-24 | Profile, direction, hobbies/skills, future goal, tone đã được mô tả; SQL agent profile allowlist có 5 trường. Ảnh/URL từ UI-M20 là đề nghị riêng; readiness vẫn cần tiêu chí, không giữ toàn bộ trường nhập ở trạng thái chưa rõ. |
 | R02-10 | [YK3] P679/P704–705/P783–797; [QA] No.99 | SOURCE_REQUIREMENT (N:N category) / PENDING (xung đột đa category) | Category/membership/assignment thiết kế đích P-15 | Một Talent có nhiều category; category có tên/màu/order. Talent > category > global; chỉ còn ưu tiên giữa các category xung đột chưa chốt. Routing theo người phụ trách không giới hạn quyền mọi Manager xem. |
-| R02-11 | [QA] `Q&A!G101:H101`; [YK3] P705–707/P741–764 | CONFIRMED (phạm vi) / SOURCE_REQUIREMENT (chi tiết) | `agent_instructions`, `agent_instruction_versions`, P-15/P-17 | Ba scope global/category/Talent, tám situation, thử trước lưu, enable/history/restore. SQL đã có global/Talent và history; category bị chặn vì chưa có catalog. M-17 thuộc phạm vi; không ghi chưa có bảng toàn bộ. |
+| R02-11 | [QA] `Q&A!G101:H101`; [YK3] P705–707/P741–764 | CONFIRMED (phạm vi) / SOURCE_REQUIREMENT (chi tiết) | `ai_instructions`, `ai_instruction_versions`, P-15/P-17 | Ba scope global/category/Talent, tám situation, thử trước lưu, enable/history/restore. SQL đã có global/Talent và history; category bị chặn vì chưa có catalog. M-17 thuộc phạm vi; không ghi chưa có bảng toàn bộ. |
 
 ### EP03. AI coach
 
 | Mã | Nguồn | Trạng thái | Thực thể liên quan | Ghi chú |
 |---|---|---|---|---|
-| R03-01 | [YK3] P284–289/P612; [QA] No.7/101 | SOURCE_REQUIREMENT / CONFIRMED (agent) | `agent_conversations`, `agent_entries`; `coach_messages` legacy | Agent dùng conversation/entry; Manager xem hội thoại Talent theo quyền và audit, Talent chỉ đọc của mình. Không ghi trùng transcript vào cả entry và coach_messages. |
+| R03-01 | [YK3] P284–289/P612; [QA] No.7/101 | SOURCE_REQUIREMENT / CONFIRMED (agent) | `agent_conversations`, `agent_session_items`; `coach_messages` legacy | Agent dùng conversation/entry; Manager xem hội thoại Talent theo quyền và audit, Talent chỉ đọc của mình. Không ghi trùng transcript vào cả entry và coach_messages. |
 | R03-02 | [YK2] §6-5 3-4 (1.000 ký tự mỗi lần nhập) | PENDING (con số §6) | `coach_messages` | Chỉ đề xuất CHECK độ dài |
 | R03-03 | [KS] `20261122!G17:I17`; [YK3] P578 | CONFIRMED (không cảnh báo Manager) | Hội thoại; không tạo notification tư vấn nghiêm trọng | Không gửi cảnh báo Manager; hội thoại vẫn lưu và Manager xem được. Chỉ dẫn hỗ trợ qua instruction; không tự thêm kho nhạy cảm hoặc bảo đảm AI phát hiện đúng. QA93 chỉ giữ phần thực sự chưa được trả lời. |
-| R03-04 | [QA] No.17; `Q&A!G101:H101`; AI Core §4.1 | CONFIRMED (bên chịu phí) / INTERNAL_DESIGN (ledger) | `ai_usage_events` legacy, `agent_steps` model calls | Adesso chịu phí token agent, tách ChatGPT và phí thu Talent. Hợp nhất legacy + step usage theo call, không cộng tổng attempt lần nữa; giá chưa biết là NULL, không 0. |
+| R03-04 | [QA] No.17; `Q&A!G101:H101`; AI Core §4.1 | CONFIRMED (bên chịu phí) / INTERNAL_DESIGN (ledger) | `ai_usage_events` legacy, `agent_session_items` model calls | Adesso chịu phí token agent, tách ChatGPT và phí thu Talent. Hợp nhất legacy + step usage theo call, không cộng tổng attempt lần nữa; giá chưa biết là NULL, không 0. |
 | R03-05 | [YK2] §6-5 3-9; §5-2 | SOURCE_BASELINE | `system_settings`, `talent_notifications`, `manager_notifications` (chặn ghi) | 3 ngày không đăng thì AI nhắn tài năng, 7 ngày thì báo quản lý (số ngày đổi được) |
 | R03-06 | [YK2] §6-5 3-8 | SOURCE_BASELINE | `system_settings.weekly_review_weekday` | Tổng kết tuần vào thứ cấu hình được (mặc định thứ Hai) |
 | R03-07 | [YK2] §6-5 3-7; [QA] No.14, No.42 (Close), CR-08 | CONFIRMED | `follower_goals.achieved_at` (chặn ghi), `talent_notifications`, `manager_notifications` (chặn ghi) | Đạt mục tiêu: báo tài năng và quản lý |
 | R03-08 | [QA] No.14 (đề xuất mốc 25/50/75%) | PENDING | — | Khách xác nhận trên màn thật |
-| R03-09 | [QA] `Q&A!G101:H101`; [YK3] P397–398; AI Core §6 | CONFIRMED (lưu DB) / INTERNAL_DESIGN (memory) | Memory/insight thiết kế đích P-17; OneDrive export | Điều học được cần provenance và dữ liệu DB của từng Talent. Không còn quy tắc cấm lưu DB; tách suy luận AI khỏi profile Manager, chưa có bảng memory canonical. |
+| R03-09 | [QA] `Q&A!G101:H101`; [YK3] P397–398 | CONFIRMED (lưu DB) / INTERNAL_DESIGN (memory) | `talent_memories` (thiết kế đích, 10) | Điều AI học được có nguồn gốc (hội thoại, kết quả bài), theo từng Talent, tách khỏi hồ sơ Manager nhập. |
 | R03-10 | [YK2] §5-5 (nói số ngày đăng liên tục); 確認22 | PENDING | (tính từ `post_deliveries` (chặn ghi)) | Cách đếm "ngày đăng liên tục" |
 
 ### EP04. Nội dung bài đăng
@@ -121,7 +113,7 @@ Cột "Thực thể liên quan" dùng tên bảng ở `04_database_schema.md`. M
 | Mã | Nguồn | Trạng thái | Thực thể liên quan | Ghi chú |
 |---|---|---|---|---|
 | R05-01 | [YK2] §6-7 6-3; CR-09 | SOURCE_BASELINE | `media_assets` | Tài năng gửi ảnh, video; quản lý gửi thay được |
-| R05-02 | [QA] No.8 `Q&A!G9/H9` (19/11) | CONFIRMED (hướng lưu) / PENDING (tích hợp) | `media_assets` (P-24) | Ảnh/video có thể lưu Supabase hoặc OneDrive; schema hiện thiên OneDrive cần review tham chiếu lưu trữ, quyền truy cập và vòng đời URL |
+| R05-02 | [QA] No.8 `Q&A!G9/H9` (19/11) | CONFIRMED (hướng lưu) / INTERNAL_DESIGN (chọn Supabase 30/11/2026) / PENDING (tích hợp) | `media_assets` (P-24) | Ảnh/video có thể lưu Supabase hoặc OneDrive; người dùng chọn Supabase Storage private 30/11/2026, không chép OneDrive; schema hiện thiên OneDrive cần review tham chiếu lưu trữ, quyền truy cập và vòng đời URL |
 | R05-03 | [QA] No.8 `Q&A!G9/H9` | PENDING (URL/quyền) | `media_assets.temp_object_path` | Không còn quy tắc tuyệt đối Supabase chỉ là nơi tạm. URL cho provider, thời hạn, dọn tệp và quyền Microsoft cần kiểm kỹ thuật |
 | R05-04 | [YK2] §6-7 6-3, §9-2 | UNKNOWN | — | Định dạng, dung lượng tối đa, tổng dung lượng: "設計の中で決め" |
 | R05-05 | [KS] `確認事項!K73`; `20261120!F18:F19` | CONFIRMED (chọn theo chủ đề) | Media của khoảng đăng (P-12) | Chọn tư liệu phù hợp chủ đề, không FIFO/1 video mỗi ngày; không tự sinh ảnh/video AI trong autopost; dùng tư liệu có sẵn |
@@ -160,7 +152,7 @@ Cột "Thực thể liên quan" dùng tên bảng ở `04_database_schema.md`. M
 |---|---|---|---|---|
 | R07-01 | [YK2] §6-11 8-7 | SOURCE_BASELINE | `follower_snapshots` (chặn ghi), `post_metric_snapshots` (chặn ghi) | Mỗi ngày 1 lần lấy số liệu từng bài và số người theo dõi từng mạng; lỗi thì lấy ở lần sau |
 | R07-02 | [YK2] §6-11 8-7 | UNKNOWN | `post_metric_snapshots.metrics` (chặn ghi) | Lấy những chỉ số nào: thử với tài khoản thật rồi ghi ở bản cuối |
-| R07-03 | [QA] `Q&A!G101:H101`; [YK3] P529/P885; AI Core §6 | CONFIRMED (DB) / INTERNAL_DESIGN (export) | `follower_snapshots`, `post_metric_snapshots`; export | OS lưu số liệu chuẩn hóa DB để UI/agent dùng; export OneDrive là tích hợp, không dùng file làm nguồn ghi đè DB. |
+| R07-03 | [QA] `Q&A!G101:H101` | CONFIRMED | `follower_snapshots`, `post_metric_snapshots` | Số liệu chuẩn hóa trong DB cho UI/agent dùng; quản lý tải CSV. |
 | R07-04 | [YK2] §6-11 3-10, 6-7; [QA] No.31 (Close) | CONFIRMED | `follower_snapshots` (chặn ghi), `follower_goals` (chặn ghi), `post_metric_snapshots` (chặn ghi) | Hiện số liệu từng bài, ngày đăng liên tục, diễn biến người theo dõi, phần còn thiếu tới mục tiêu |
 | R07-05 | [YK2] §6-11 8-1 | SOURCE_BASELINE | (tính từ số liệu) | Đủ số liệu thì AI chọn giờ đăng theo từng tài năng |
 | R07-06 | [YK2] §6-11 8-9 (ưu tiên 低 – thấp) | SOURCE_BASELINE (chức năng) / NOT STARTED (thiết kế) | — | Khung giờ tương tác; ưu tiên thấp, chưa thiết kế |
@@ -184,7 +176,7 @@ Cột "Thực thể liên quan" dùng tên bảng ở `04_database_schema.md`. M
 |---|---|---|---|---|
 | R09-01 | [YK2] §6-12 6-1 | SOURCE_BASELINE | `talent_notifications`, `push_subscriptions` | Thông báo hiện trong ứng dụng; máy đã cho phép thì đẩy; mở thì tới đúng màn |
 | R09-02 | [YK3] P1277–1347; [KS] `20261122!G17:I17`; QA87/88/97 | SOURCE_REQUIREMENT (catalog/routing) / PENDING (ngoại lệ) | `manager_notifications`; recipient/email thiết kế đích P-16 | Thông báo Manager tới phụ trách Talent; bỏ alert tư vấn nghiêm trọng. Approval ở queue riêng, không generic inbox. Ngoại lệ đơn mới/Managerdisabled và read/handled còn thiết kế/quyết định. |
-| R09-03 | [YK3] phụ lục B P1277–1347 | SOURCE_REQUIREMENT (16 trigger) | `*_notifications`, approval queue, `agent_entries` | Dùng 16 trigger hiện hành; không 17 loại baseline cũ. Kết thúc kỳ autopost vào chat, approval request vào queue. Mapping tại 04 §5; không suy 16 trigger=16 bảng. |
+| R09-03 | [YK3] phụ lục B P1277–1347 | SOURCE_REQUIREMENT (16 trigger) | `*_notifications`, approval queue, `agent_session_items` | Dùng 16 trigger hiện hành; không 17 loại baseline cũ. Kết thúc kỳ autopost vào chat, approval request vào queue. Mapping tại 04 §5; không suy 16 trigger=16 bảng. |
 | R09-04 | [YK3] P1308–1327; phụ lục B | RESOLVED (catalog video/quá hạn duyệt) | `*_notifications.kind` | Bản 0.3 đã liệt kê video xong/lỗi và quá hạn duyệt; rút conflict do phụ lụcA cũ thiếu. QA97 đã đối chiếu25/11: mở dòng thông báo là 対応済み, không hỏi lại bước đọc/xử lý. |
 | R09-05 | [QA] `Q&A!G97:H97;G76:H76`25/11 | SOURCE_ALIGNMENT (nghiệp vụ); chưa G7 PASS | `manager_notifications`, P-16 | Mở dòng sang màn liên quan tự thành 対応済み, bỏ tick 未対応 xem cả đã mở. Không yêu cầu hai bước đọc/xử lý độc lập; cách chiếu trạng thái giữa nhiều Manager là thiết kế cần truy vết, không mặc định mọi người đã xử lý. |
 | R09-06 | [YK2] §11 | SOURCE_BASELINE | — | Thông báo đẩy không đảm bảo luôn tới; luôn có danh sách trong ứng dụng |
@@ -261,3 +253,26 @@ FACT nguồn được ghi theo locator ở từng dòng; CONFIRMED không thay c
 ## 7. Thiết kế kỹ thuật cho phần đội xử lý
 
 Nhóm thuần kỹ thuật đã có phương án cụ thể tại [09](09_technical_design.md) và [10](10_target_data_dictionary.md). Đây là PROPOSAL nội bộ, không đổi nhãn nguồn hoặc đóng QA còn mở. QA101 không cấp model SQL tùy ý; quyết định còn thiếu không được bật bằng cấu hình.
+
+## Đối chiếu BR & AC của báo giá (30/11/2026)
+
+Nguồn: sheet "BR & AC" và "BR & AC Dexxa" của `source_requiments/AC&BR/【AMCOLAB】見積用機能一覧_AI育成OS_PWAバージョン-2.xlsx` (107 quy tắc, 16 nhóm). Cột "Bảng" ghi bảng đã có (05) hoặc thiết kế đích (10, đề xuất P-xx ở 04).
+
+| Nhóm | Quy tắc chính | Bảng | Còn thiếu / chờ khách |
+|---|---|---|---|
+| 1. Đăng ký, duyệt | BR-01-01…06: đơn qua URL/QR, email là Login ID, báo Manager (UI + email), duyệt gửi mật khẩu tạm, từ chối dùng mẫu cố định | `talent_applications`, `auth_principals`, `talents`; đích: `application_consents`, `email_deliveries` | P-33 chặn email trùng trong 6 tháng giữ dữ liệu |
+| 2. Onboarding | BR-02-01…09: đổi mật khẩu, đăng ký thanh toán, thêm PWA; 利用前 → 利用中; AI chưa đưa 投稿案 tới khi M-08 「登録完了」 | `talents.status`, `billing_accounts`; đích: `billing_agreements` | P-31 cờ 「登録完了」 |
+| 3. Kết nối SNS | BR-03-01…06: tự kết nối, tối đa 1 tài khoản mỗi SNS, IG Business/Creator, mất kết nối báo lại, không ngắt khi còn lịch | `social_accounts` (UNIQUE talent+platform) | Upload-Post UP-D2 (`reauth_required`, tài khoản thật) |
+| 4. Đề xuất, viết bài | BR-04-01…11: nhắn sáng/trưa/tối, 3 chủ đề, AI chọn ảnh đã lưu, xác nhận áp cho cả daily và auto, sửa không giới hạn, không đăng bài chỉ có chữ, ẩn 投稿案 chưa 採用 sau 7 ngày | `theme_suggestions`, `posts`, `post_media`, `media_assets`; đích: `post_content_revisions`, `talent_posting_preferences` | P-32 khóa cài đặt khung giờ; BR-04-11 còn ghi media trên OneDrive (mâu thuẫn, báo khách) |
+| 5. Duyệt bài | BR-05-01…05: Talent tự đánh dấu bài công việc, gửi Manager phụ trách, trả lại có lý do, chưa duyệt tới giờ thì 投稿しない; auto và tài khoản công ty không qua duyệt | `post_approval_decisions`; đích: `post_reviews`, `talent_manager_assignments` | P-28 trạng thái `returned`, `not_posted` |
+| 6. Đăng, kết quả | BR-06-01…09: 8 trạng thái bài, lỗi theo từng SNS, đăng lại chỉ SNS lỗi (giờ AI chọn), hủy về 投稿案, kết quả mỗi sáng, tổng kết tuần | `posts`, `post_deliveries`, `post_metric_snapshots`, `follower_snapshots` | P-28; UP-D3 `generation`; P-32 ngày tổng kết tuần |
+| 7. Auto Posting | BR-07-01…10: dùng song song với daily, chủ đề đổi qua chat, kỳ có ngày đầu/cuối, không dùng 1 ảnh 2 lần trong kỳ, nút dừng hủy lịch, 停止中のため保留 | đích: `auto_post_periods`, `auto_post_period_media` (UNIQUE kỳ + media) | P-28 trạng thái `on_hold` |
+| 8. Video AI | BR-08-01…08: giá theo thời điểm 依頼, xác nhận giá, tạo bất đồng bộ, dùng/tạo lại/bỏ, tính phí từ lần đầu, lỗi được trừ, nhãn AI | `video_generations`, `video_generation_inputs`; đích: `video_proposals`, `price_revisions`, `video_cost_consents`, `video_usage_entries` | Đơn giá chưa chốt (QA No.3/5/50); độ dài, chất lượng cần POC provider |
+| 9. Kết quả, mục tiêu | BR-09-01…04: chỉ xem của mình, mục tiêu mặc định 10.000/SNS, báo khi đạt; không ranking | `follower_goals`; đích: `follower_goal_revisions`, `goal_achievements` | — |
+| 10. Thông báo | BR-10-01…05: trong app + push cho Talent, dashboard + email cho Manager phụ trách, đánh dấu đã xử lý, 3 ngày nhắc / 7 ngày báo Manager | `talent_notifications`, `manager_notifications`, `push_subscriptions`, `push_deliveries`; đích: `notification_events`, `manager_notification_recipients`, `email_deliveries` | Người nhận khi Manager nghỉ (QA No.87/88) |
+| 11. Thu phí | BR-11-01…05: phí tháng + phí video theo kỳ, tài khoản công ty không trả, thu lỗi → 支払い待ち | `billing_accounts`; đích: `billing_agreements`, `billing_cycles`, `billing_charge_lines`, `billing_invoices`, `payment_attempts`, `payment_settlements` | P-29 `payment_waiting`; Paid/Free (BR-11-03) chưa chốt; lưu lịch sử thu (QA No.98) còn hỏi |
+| 12. Dừng sử dụng | BR-12-01…04: 利用終了 dừng AI, hủy lịch, chặn đăng nhập, không quay lại, xóa sau 6 tháng | `talents.status`; đích: `talent_status_events`, `lifecycle_actions`, `retention_cases`, `retention_receipts` | — |
+| 13. Từ cấm | BR-13-01…03: AI kiểm theo ngữ cảnh trước khi đặt lịch, tự viết lại, đổi danh sách chỉ áp lần kiểm sau | `ng_words`; đích: `ng_rule_revisions`, `post_ng_checks` | — |
+| 14. Chỉ thị, category | BR-14-01…09: category gán Talent, chỉ thị Global/Category/Talent (Talent > Category > Global), thử trước khi lưu, sửa qua UI hoặc ChatGPT, Manager phụ trách, cài đặt, thử thách 6 trạng thái | `ai_instructions` (+versions), `talent_profiles` (+versions), `business_proposals`, `business_commands`; đích: `categories`, `talent_category_memberships`, `talent_manager_assignments`, `challenges`, `challenge_events` | Nhiều category và thứ tự (QA No.99); BR-14-05/QA No.92 ghi MD trên OneDrive (mâu thuẫn, báo khách); P-30 `talent_memories` |
+| 15. Tài khoản công ty | BR-15-01…08: Manager tạo, nhãn 事務所 (unit = office), không trả phí, Manager kết nối SNS hộ | `talents.account_type='office'` | Điều kiện 利用前 → 利用中 (BR-15-08) chưa trả lời |
+| 16. Manager | BR-16-01…05: thêm/vô hiệu Manager (không tự vô hiệu, không vô hiệu người cuối, chuyển Talent trước), TOTP lần đầu bằng QR, một loại quyền, nhật ký xem bất biến | `managers`, `auth_*`, `manager_view_logs` | Đặt lại TOTP khi mất máy (BR-16-02) cần thiết kế luồng |

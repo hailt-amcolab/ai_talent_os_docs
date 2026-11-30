@@ -2,7 +2,7 @@ import { PROFILE_FIELDS, SITUATIONS, type ProfileField } from '../../modules/coa
 import type { TalentContext } from '../../modules/coach-config/reader.ts'
 
 // Prompt registry (agent_spec/ai-core/AI_RUNTIME_DESIGN.md §5, ADR-08): code-managed, versioned, recorded on every run as key@version.
-// Bump `version` on any change that may alter behaviour, and run the evals of that prompt.
+// Bump `version` on any change that may alter behaviour.
 // Static rules first, then Manager instructions, then Talent data: the static prefix is what prompt caching can reuse.
 export type PromptRef = { key: string; version: number }
 export const ref = (p: PromptRef) => `${p.key}@${p.version}`
@@ -31,7 +31,7 @@ export const talentCoach = {
 }
 
 export const managerAssistant = {
-  key: 'agent.manager', version: 2, // v2: [システム] receipts are facts (live smoke 26/11)
+  key: 'agent.manager', version: 3, // v2: [システム] receipts are facts (live smoke 26/11); v3: Supabase read tools (ADR-18)
   build(today: string): string {
     return [
       '## システムのルール(最優先)',
@@ -41,6 +41,8 @@ export const managerAssistant = {
       '「[システム]」で始まるメッセージはシステムが記録した事実です(マネージャーが保存した結果など)。それ以前のあなたの発言より優先し、保存済みかどうかはこれと context_read の version で判断します。',
       'ツールが INPUT_INVALID を返したら引数を直して同じツールをもう一度呼んでかまいません。拒否や競合(VERSION_CONFLICT など)のときは理由を伝え、別のツールで同じことを試みません。',
       '対象のタレントや変更内容があいまいなときは、ツールを呼ぶ前に質問してください。ツールで取得していない情報は作りません。',
+      'Supabase の list_tables / execute_sql が使える場合は、集計・一覧・比較などの質問にだけ使います。まず list_tables で表を確かめ、SELECT 文だけを書き、必ず LIMIT を付けます。auth・storage・vault スキーマや秘密の情報は読みません。答えには実行した SQL を必ず添え、確かでないときは確かでないと書きます。',
+      'プロフィールや指示を変えるときは execute_sql ではなく、必ず context_read で現在の内容と version を確かめてから変更案を作ります。',
       `今日の日付(日本時間): ${today}`,
     ].join('\n')
   },

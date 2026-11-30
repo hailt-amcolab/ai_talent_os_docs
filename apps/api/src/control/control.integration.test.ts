@@ -51,9 +51,8 @@ test('control plane: proposals, synchronous confirm, idempotency, CAS, ACL', { s
   const profile = (actor: ManagerActor, base: string, patch: Record<string, string>, key = randomUUID()) =>
     proposals.prepare(actor, 'manager_ui', 'talent_profile.update', { talentId: tal.id, expectedVersion: base, patch }, { idempotencyKey: sha256(key) })
   const confirm = (token: string, id: string, proposalHash: string, requestKey = randomUUID()) => call(token, 'POST', `${P}/${id}/confirm`, { requestKey, proposalHash })
-  const count = async (what: 'commands' | 'outbox', id: string) => what === 'commands'
-    ? Number((await db.$queryRaw<Array<{ n: bigint }>>`SELECT count(*) n FROM app_private.business_commands WHERE proposal_id=${id}::uuid`)[0].n)
-    : Number((await db.$queryRaw<Array<{ n: bigint }>>`SELECT count(*) n FROM app_private.outbox_events e JOIN app_private.domain_operations o ON o.id=e.operation_id WHERE o.talent_id=${tal.id}::uuid AND e.event_type='talent_profile.export'`)[0].n)
+  const count = async (_what: 'commands', id: string) =>
+    Number((await db.$queryRaw<Array<{ n: bigint }>>`SELECT count(*) n FROM app_private.business_commands WHERE proposal_id=${id}::uuid`)[0].n)
   const profileVersion = async () => (await db.$queryRaw<Array<{ version: bigint }>>`SELECT version FROM app_private.talent_profiles WHERE talent_id=${tal.id}::uuid`)[0]?.version
   const rejects = async (p: Promise<unknown>, code: string) => { await assert.rejects(p, (e: unknown) => e instanceof AppError && e.code === code) }
 
@@ -87,10 +86,10 @@ test('control plane: proposals, synchronous confirm, idempotency, CAS, ACL', { s
   })
 
   const key = randomUUID()
-  await t.test('confirm = the command, in one transaction (receipt + version + audit + outbox)', async () => {
+  await t.test('confirm = the command, in one transaction (receipt + version + audit)', async () => {
     const r = await confirm('mgr', p.proposalId, p.proposalHash, key)
     assert.equal(r.status, 200); assert.equal(r.body.proposal.state, 'consumed'); assert.equal(r.body.receipt.resultVersion, '1'); assert.equal(r.body.receipt.changed, true)
-    assert.equal(await profileVersion(), 1n); assert.equal(await count('commands', p.proposalId), 1); assert.equal(await count('outbox', p.proposalId), 1)
+    assert.equal(await profileVersion(), 1n); assert.equal(await count('commands', p.proposalId), 1)
     const [log] = await db.$queryRaw<Array<{ action: string; actor_manager_id: string }>>`SELECT action,actor_manager_id::text FROM public.activity_logs WHERE details->>'proposalId'=${p.proposalId}`
     assert.equal(log.action, 'control.talent_profile.update'); assert.equal(log.actor_manager_id, m.id)
   })

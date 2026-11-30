@@ -1,5 +1,7 @@
 # 7-6 Nhật ký xem thông tin
 
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+
 ## Đối chiếu nguồn hiện hành — 20/11/2026
 
 Ghi tự động Manager/thời điểm/màn/Talent khi xem thông tin, hội thoại, kết quả. Lọc khoảng thời gian và Talent, nhật ký xem không được sửa.

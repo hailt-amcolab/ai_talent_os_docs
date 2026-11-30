@@ -5,13 +5,12 @@ import { Redis } from 'ioredis'
 import { loadEnv } from './config/env.ts'
 import { connectDatabase } from './infra/database/client.ts'
 import { agentServices, controlServices, runEventsFor } from './container.ts'
-import { createOneDrive } from './modules/onedrive/connections.ts'
-import { reclaimExports, runProfileExports, type ProfileExporter } from './modules/coach-config/export.ts'
 import { DailyTopicsService } from './modules/coach-daily/service.ts'
 import { runAgentEvent, type RuntimeDeps } from './ai/runtime/run-agent.ts'
+import { supabaseMcp } from './ai/mcp/supabase.ts'
 
 // Worker process (agent_spec/ai-core/AI_CORE_ARCHITECTURE.md §10): outbox dispatchers + BullMQ consumers 'agent-interactive'
-// (Agents SDK runs) and 'ai-tasks' (AI Task Mode) + scheduler + reconciler + OneDrive profile export. No HTTP server.
+// (Agents SDK runs) and 'ai-tasks' (AI Task Mode) + scheduler + reconciler. No HTTP server.
 const env = loadEnv()
 const missing: string[] = (['REDIS_URL', 'OPENAI_API_KEY', 'AI_COACH_MODEL'] as const).filter(k => !env[k])
 if (!env.ENABLE_AGENT_CORE) missing.push('ENABLE_AGENT_CORE=true')
@@ -19,20 +18,21 @@ if (missing.length) { console.error(JSON.stringify({ level: 'error', code: 'WORK
 const log = (level: 'info' | 'warn' | 'error', code: string, extra: Record<string, unknown> = {}) => console.log(JSON.stringify({ level, code, ...extra }))
 const prefix = env.AI_QUEUE_PREFIX ?? `talentos-${env.NODE_ENV}`
 
-// ponytail: one pool (talent_runtime) for dispatchers + workers + effects.
+// ponytail: one pool (talent_runtime) for dispatchers + workers.
 const db = await connectDatabase(env.DATABASE_URL)
 const events = runEventsFor(env), { proposals } = controlServices(env, db), { conversations } = agentServices(db, env, events)
 const price = env.AI_PRICE_INPUT_PER_MTOK !== undefined && env.AI_PRICE_OUTPUT_PER_MTOK !== undefined
   ? { inputPerMTok: env.AI_PRICE_INPUT_PER_MTOK, outputPerMTok: env.AI_PRICE_OUTPUT_PER_MTOK, currency: env.AI_PRICE_CURRENCY } : null
+// Supabase MCP for the Manager assistant (ADR-18): connect once; a failed connect only disables the Supabase tools, chat keeps working.
+let supabase = supabaseMcp(env)
+if (supabase) { try { await supabase.connect() } catch (e) { log('warn', 'SUPABASE_MCP_UNAVAILABLE', { error: (e as Error).name }); supabase = null } }
 // Trace settings (no sensitive data, ADR-10): traceConfig in ai/runtime/run-agent.ts.
 const runtime: RuntimeDeps = { db, store: conversations, proposals, cfg: {
   model: env.AI_COACH_MODEL!, modelName: env.AI_COACH_MODEL!, maxTurns: env.AGENT_MODEL_MAX_STEPS, computeMs: env.AGENT_COMPUTE_TIMEOUT_MS, heartbeatMs: 5_000,
-  maxOutputTokens: 1200, reasoningEffort: 'low', writesEnabled: env.ENABLE_AGENT_WRITES, history: { items: 30, chars: 16_000 }, price },
+  maxOutputTokens: 1200, reasoningEffort: 'low', writesEnabled: env.ENABLE_AGENT_WRITES, history: { items: 30, chars: 16_000 }, price, managerMcp: supabase ? [supabase] : [] },
   onDelta: (runId, text) => events?.publish(runId, text) }
 const daily = new DailyTopicsService(db, new OpenAI({ apiKey: env.OPENAI_API_KEY, baseURL: env.OPENAI_BASE_URL }) as never,
   { prepHourJst: 6, deadlineHourJst: 8, model: env.AI_COACH_MODEL!, timeoutMs: env.AGENT_MODEL_TIMEOUT_MS, price })
-const onedrive = createOneDrive(env, db)
-const exporter: ProfileExporter | null = onedrive ? async (folderId, name, md) => (await onedrive.demo()).writeText(folderId, name, md) : null
 
 // Two Redis clients: dispatchers fail fast, BullMQ workers reconnect forever (maxRetriesPerRequest: null).
 const dispatchRedis = new Redis(env.REDIS_URL!, { maxRetriesPerRequest: 1, enableOfflineQueue: false })
@@ -79,12 +79,11 @@ const timers = [
   every(1_000, 'DISPATCH', dispatch),
   every(60_000, 'SCHEDULE', async () => { const t = await daily.scheduleTrends(), n = await daily.schedule(); if (n || t) log('info', 'SCHEDULED', { dailyTrends: t, dailyTopics: n }) }),
   every(10_000, 'RECONCILE', async () => {
-    const runs = await conversations.reconcile(), tasks = await daily.reconcile(), expired = await proposals.expireDue(), exports = await reclaimExports(db)
-    if (runs.requeued || runs.lost || runs.dispatch || tasks || expired || exports) log('info', 'RECONCILED', { runs, tasks, expiredProposals: expired, exports })
+    const runs = await conversations.reconcile(), tasks = await daily.reconcile(), expired = await proposals.expireDue()
+    if (runs.requeued || runs.lost || runs.dispatch || tasks || expired) log('info', 'RECONCILED', { runs, tasks, expiredProposals: expired })
   }),
-  every(3_000, 'EFFECTS', async () => { const r = await runProfileExports(db, exporter); if (Object.keys(r).length) log('info', 'EFFECTS', r) }),
 ]
-log('info', 'WORKER_STARTED', { queues: lanes.map(l => ({ name: l.name, concurrency: l.concurrency, perMinute: l.perMinute ?? null })), prefix, model: env.AI_COACH_MODEL, writes: env.ENABLE_AGENT_WRITES, onedrive: !!exporter, usagePriced: !!price })
+log('info', 'WORKER_STARTED', { queues: lanes.map(l => ({ name: l.name, concurrency: l.concurrency, perMinute: l.perMinute ?? null })), prefix, model: env.AI_COACH_MODEL, writes: env.ENABLE_AGENT_WRITES, supabaseMcp: !!supabase, usagePriced: !!price })
 
 // Stop taking work, let running jobs finish (heartbeats keep going), then close Redis and DB. Hard deadline > model timeout.
 let stopping = false
@@ -95,6 +94,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
   setTimeout(() => process.exit(1), env.AGENT_MODEL_TIMEOUT_MS + 40_000).unref()
   void (async () => {
     for (const l of lanes) { await l.worker.close(); await l.queue.close() }
+    await supabase?.close().catch(() => {})
     workerRedis.disconnect(); dispatchRedis.disconnect()
     await db.$disconnect()
     process.exit(0)

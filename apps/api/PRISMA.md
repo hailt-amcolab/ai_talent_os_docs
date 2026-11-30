@@ -1,6 +1,6 @@
 # Prisma và Supabase PostgreSQL
 
-Prisma 7.10.1 + adapter-pg; mỗi tiến trình một pool. Baseline hiện hành: [phạm vi và quy tắc DB](../../database-design/07_implementation_scope_and_rules.md), [từ điển dữ liệu](../../database-design/05_data_dictionary.md), SQL migration là nguồn thẩm quyền cho CHECK/trigger/ACL. `schema.prisma` có 31 bảng ứng dụng và projection id của `auth.users` do Supabase quản lý. Không sửa migration đã áp.
+Prisma 7.10.1 + adapter-pg; mỗi tiến trình một pool. Quy tắc thiết kế: [QUY_TAC_THIET_KE_DB.md](../../database-design/QUY_TAC_THIET_KE_DB.md); SQL migration là nguồn thẩm quyền cho CHECK/trigger/ACL. `schema.prisma` có 31 bảng ứng dụng và projection id của `auth.users` do Supabase quản lý. Không sửa migration đã áp.
 
 ## Kết nối và quyền
 

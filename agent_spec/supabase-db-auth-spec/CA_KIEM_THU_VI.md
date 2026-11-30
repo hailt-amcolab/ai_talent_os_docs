@@ -1,11 +1,11 @@
 # Ca kiểm thử Supabase Database và Auth
 
-Bản 2.0 · 18/11/2026 · Đi kèm [HUONG_DAN_TICH_HOP_VI.md](HUONG_DAN_TICH_HOP_VI.md) (viết tắt HD). Mỗi nhóm ca ghi mục HD tương ứng.
+Đi kèm [HUONG_DAN_TICH_HOP_VI.md](HUONG_DAN_TICH_HOP_VI.md) (viết tắt HD). Mỗi nhóm ca ghi mục HD tương ứng.
 
 Loại kiểm thử:
-- **TH** (tích hợp): `node:test` + PostgreSQL cục bộ thật đã chạy đủ migration + Auth **giả** (cài `AuthProvider` trong bộ nhớ). Chạy bằng `TEST_DATABASE_URL`, không bao giờ trỏ tới Supabase.
+- **TH** (tích hợp): `node:test` + PostgreSQL cục bộ thật đã chạy đủ migration + Auth **giả** (cài `AuthProvider` trong bộ nhớ). Không bao giờ trỏ tới Supabase.
 - **SB** (Supabase thật): chạy tay hoặc bằng script với project **dev**; tài khoản thử tạo riêng rồi xóa.
-- **E2E**: trình duyệt thật (Playwright) với FE + BE + Supabase dev.
+- **E2E**: kiểm tay trên trình duyệt thật với FE + BE + Supabase dev.
 
 Ca nào chưa chạy được thì ghi `CHƯA CHẠY` kèm lý do, không ghi đạt.
 
@@ -16,19 +16,16 @@ Ca nào chưa chạy được thì ghi `CHƯA CHẠY` kèm lý do, không ghi đ
 ### 1.1. Postgres cục bộ cho TH
 
 ```bash
-docker run -d --rm --name talentos-test -e POSTGRES_PASSWORD=t -p 55432:5432 postgres:17-alpine
-# Tạo role anon/authenticated và bảng auth.users giả (CHỈ cục bộ, không bao giờ chạy trên Supabase)
-docker exec -i talentos-test psql -U postgres < apps/api/prisma/local/bootstrap.sql
-cd apps/api && DIRECT_URL=postgresql://postgres:t@localhost:55432/postgres npx prisma migrate deploy
-export TEST_DATABASE_URL=postgresql://postgres:t@localhost:55432/postgres
-npm test
+npm run test:local   # trong repo BE
 ```
 
-TH dùng tài khoản chủ sở hữu vì phải tạo dữ liệu mẫu và thử dữ liệu sai. Các ca kiểm quyền của `talent_runtime` (DB-04…DB-07) tạo thêm một LOGIN thử trong DB cục bộ theo HD §5.1.
+Script dựng một Postgres tạm dưới `/tmp`, chạy đủ migration, tạo `auth.users` giả và LOGIN `talent_api` (thuộc `talent_runtime`), chạy các bộ test rồi xóa DB. Test nhận hai chuỗi kết nối:
+- `TEST_DATABASE_URL`: LOGIN runtime `talent_api`, dùng để kiểm quyền thật của runtime (DB-04…DB-07 và mọi ca qua API).
+- `TEST_OWNER_DATABASE_URL`: chủ sở hữu, chỉ để tạo dữ liệu mẫu và thử dữ liệu sai.
+
+Script `tools/test-local.sh` do dự án viết. File test auth (`src/modules/auth/auth.integration.test.ts`) phải nằm trong danh sách bộ tích hợp của script này. Bộ gửi thư và reCAPTCHA dùng bản giả (ghi lại thư đã gửi, trả điểm cấu hình được), không gọi SMTP hay Google thật.
 
 ### 1.2. Khung test
-
-Theo `apps/api/src/modules/auth/technology.integration.test.ts` (đã chạy với bản demo).
 
 ```ts
 import { test } from 'node:test'
@@ -38,51 +35,57 @@ import type { AuthProvider, AuthFactor, VerifiedToken } from '../../core/auth.ts
 import { AppError } from '../../core/errors.ts'
 import { createDatabase } from '../../infra/database/client.ts'
 
-const url = process.env.TEST_DATABASE_URL
-const local = !!url && ['localhost', '127.0.0.1'].includes(new URL(url).hostname)
+const url = process.env.TEST_DATABASE_URL, ownerUrl = process.env.TEST_OWNER_DATABASE_URL
+const local = !!url && !!ownerUrl && [url, ownerUrl].every(u => ['localhost', '127.0.0.1'].includes(new URL(u).hostname))
 
 // Auth giả: token là chuỗi ngẫu nhiên ánh xạ sang claims. Mã TOTP đúng là '012345'.
-function fakeAuth(db: ReturnType<typeof createDatabase>) {
+function fakeAuth(owner: ReturnType<typeof createDatabase>) {   // auth.users chỉ owner ghi được
   const users = new Map<string, { id: string; password: string; factors: AuthFactor[] }>()
   const tokens = new Map<string, VerifiedToken>()
+  const recovery = new Map<string, string>()   // token trong link đặt lại → userId, dùng một lần
   const issue = (userId: string, sessionId = randomUUID(), aal: 'aal1' | 'aal2' = 'aal1') => {
     const access_token = randomUUID(); tokens.set(access_token, { userId, sessionId, aal })
     return { access_token, refresh_token: randomUUID(), expires_at: Math.floor(Date.now() / 1000) + 3600 }
   }
   const claim = (t: string) => { const c = tokens.get(t); if (!c) throw new AppError('AUTH_REQUIRED', 401); return c }
-  const owner = (t: string) => [...users.values()].find(u => u.id === claim(t).userId)!
+  const userOf = (t: string) => [...users.values()].find(u => u.id === claim(t).userId)!
   const provider: AuthProvider = {
     async createUser(email, password) {
-      const id = randomUUID(); await db.$executeRaw`INSERT INTO auth.users(id) VALUES (${id}::uuid)`
+      const id = randomUUID(); await owner.$executeRaw`INSERT INTO auth.users(id) VALUES (${id}::uuid)`
       users.set(email, { id, password, factors: [] }); return { userId: id }
     },
     async login(email, password) { const u = users.get(email); if (!u || u.password !== password) throw new AppError('AUTH_INVALID', 401); return issue(u.id) },
     async verifyToken(t) { return claim(t) },
-    async factors(t) { return owner(t).factors },
-    async enrollTotp(t) { const id = randomUUID(); owner(t).factors.push({ id, factor_type: 'totp', status: 'unverified' }); return { factorId: id, qr: 'data:image/svg+xml;base64,PHN2Zy8+', secret: 'TEST' } },
-    async removeFactor(t, id) { owner(t).factors = owner(t).factors.filter(f => f.id !== id) },
+    async factors(t) { return userOf(t).factors },
+    async enrollTotp(t) { const id = randomUUID(); userOf(t).factors.push({ id, factor_type: 'totp', status: 'unverified' }); return { factorId: id, qr: 'data:image/svg+xml;base64,PHN2Zy8+', secret: 'TEST' } },
+    async removeFactor(t, id) { userOf(t).factors = userOf(t).factors.filter(f => f.id !== id) },
     async challenge() { return { id: randomUUID(), expiresAt: new Date(Date.now() + 300_000) } },
     async verify(t, factorId, _challengeId, code) {
       if (code !== '012345') throw new AppError('AUTH_INVALID', 401)
-      owner(t).factors.find(f => f.id === factorId)!.status = 'verified'
-      const c = claim(t); return issue(c.userId, c.sessionId, 'aal2')       // cùng session_id, aal2 (HD S1)
+      userOf(t).factors.find(f => f.id === factorId)!.status = 'verified'
+      const c = claim(t); return issue(c.userId, c.sessionId, 'aal2')       // cùng session_id, aal2 (HD §6.2)
     },
-    async updatePassword(t, p) { owner(t).password = p },
+    async updatePassword(t, p) { userOf(t).password = p },
     async signOut() {},
+    async setPassword(id, p) { const u = [...users.values()].find(x => x.id === id)!; u.password = p },
+    async recoveryToken(email) { const u = users.get(email); if (!u) return null; const h = randomUUID(); recovery.set(h, u.id); return h },
+    async findUserByEmail(email) { const u = users.get(email.trim().toLowerCase()); return u ? { userId: u.id } : null },
+    async deleteTotpFactors(id) { const u = [...users.values()].find(x => x.id === id); if (u) u.factors = u.factors.filter(f => f.factor_type !== 'totp') },
+    async verifyRecovery(h) { const id = recovery.get(h); if (!id) throw new AppError('RECOVERY_LINK_INVALID', 400); recovery.delete(h); return issue(id) },
   }
   return { provider, users, tokens, issue }
 }
 
 test('auth', { skip: !local }, async t => {
-  const db = createDatabase(url!)
+  const db = createDatabase(url!), owner = createDatabase(ownerUrl!)   // owner: chỉ dữ liệu mẫu
   try {
     // Dữ liệu mẫu: createUser → auth_principals → managers/talents → auth_login_identifiers (HD §7.5)
     await t.test('AU-L01 tài năng đăng nhập đúng', async () => { /* … */ })
-  } finally { await db.$disconnect() }   // mỗi ca dùng email ngẫu nhiên; không xóa dữ liệu ngoài ca
+  } finally { await db.$disconnect(); await owner.$disconnect() }   // mỗi ca dùng email ngẫu nhiên; không xóa dữ liệu ngoài ca
 })
 ```
 
-Thử "đã qua 30 phút" mà không phải chờ: sửa thẳng dòng trong DB cục bộ (`UPDATE app_private.auth_session_registry SET admin_last_activity_at = now() - interval '31 minutes'`). Cột `absolute_expires_at` không sửa được (trigger), nên muốn thử hết hạn thì INSERT dữ liệu mẫu với `auth_time` và `absolute_expires_at` đã qua.
+Thử "đã qua 30 phút" mà không phải chờ: sửa thẳng dòng trong DB cục bộ bằng kết nối owner (`UPDATE app_private.auth_session_registry SET admin_last_activity_at = now() - interval '31 minutes'`). Cột `absolute_expires_at` không sửa được (trigger), nên muốn thử hết hạn thì INSERT dữ liệu mẫu với `auth_time` và `absolute_expires_at` đã qua.
 
 ---
 
@@ -153,6 +156,8 @@ Thử "đã qua 30 phút" mà không phải chờ: sửa thẳng dòng trong DB 
 | AU-M09 | Auth giả trả token `aal2` của **phiên khác** | 401 `MFA_PROOF_INVALID`; sổ phiên không đổi |
 | AU-M10 | Challenge tạo ở phiên A, verify ở phiên B cùng người | 409 `CHALLENGE_CONSUMED` (không tìm thấy theo phiên B) |
 | AU-M11 | Đăng nhập lại sau khi đã có TOTP | Bắt buộc qua TOTP; không có đường bỏ qua |
+| AU-M12 | Quản lý A đặt lại TOTP cho quản lý B | 204; B không còn factor TOTP; mọi phiên của B bị thu hồi; có dòng nhật ký thao tác; B đăng nhập lại → `next='mfa-setup'` |
+| AU-M13 | Quản lý đặt lại TOTP cho chính mình | 409 `CANNOT_RESET_SELF`; factor không đổi |
 
 ### 2.5. Đổi mật khẩu, đăng xuất (HD §7.6)
 
@@ -163,7 +168,24 @@ Thử "đã qua 30 phút" mà không phải chờ: sửa thẳng dòng trong DB 
 | AU-P03 | Đăng xuất | Phiên bị thu hồi; đăng ký thông báo đẩy của phiên đó có `is_active=false` (trigger) |
 | AU-P04 | Đăng xuất khi Auth lỗi | 204; token cũ vẫn bị app từ chối |
 | AU-P05 | Hai máy cùng tài khoản, đăng xuất máy 1 | Máy 2 vẫn dùng được |
-| AU-P06 | Quên mật khẩu với email có và không có | Cả hai trả 202, nội dung giống nhau |
+| AU-P06 | Quên mật khẩu với email có và không có | Cả hai trả 202 ngay (thư gửi ở worker), nội dung giống nhau; chỉ email có tài khoản nhận thư, thư chứa link `APP_PUBLIC_URL/reset-password#token_hash=…` (token sau `#`) |
+| AU-P07 | `password-reset/verify` với token đúng | Trả phiên `purpose='recovery'`, `next='change-password'`; gọi route nghiệp vụ → 403 `PASSWORD_CHANGE_REQUIRED` |
+| AU-P08 | Dùng lại token ở AU-P07, hoặc token sai | 400 `RECOVERY_LINK_INVALID` |
+
+### 2.6. Nộp đơn, cấp tài khoản, vô hiệu hóa quản lý (HD §7.5)
+
+| Mã | Bước | Kết quả mong đợi |
+|---|---|---|
+| AU-R01 | Nộp đơn hợp lệ, reCAPTCHA đạt | 202; đơn `pending`, `email_normalized` là email đã trim, chữ thường |
+| AU-R02 | Nộp đơn với điểm reCAPTCHA dưới ngưỡng | 422 `CAPTCHA_FAILED`; không có đơn |
+| AU-R03 | Nộp lại cùng email (khác hoa thường, có khoảng trắng) khi đơn trước đang `pending`, đã `rejected`; email của tài năng đang dùng, của tài năng `ended`, của tài khoản văn phòng, của quản lý | Cả 6 trường hợp 409 `EMAIL_ALREADY_REGISTERED`; không có đơn mới |
+| AU-R04 | Hai request nộp cùng email gửi song song | Đúng một đơn được tạo; request kia 409 |
+| AU-R05 | Duyệt đơn | Đơn `approved`; có `auth_principals` (`must_change_password=true`), `talents` (`before_use`), một dòng `talent_manager_assignments` là người duyệt, `auth_login_identifiers`; đúng 1 thư mật khẩu tạm; mật khẩu không có trong DB, nhật ký, outbox |
+| AU-R06 | Duyệt đơn khi SMTP giả lỗi 3 lần liên tiếp | Mỗi lần thử sinh mật khẩu mới; sau 3 lần ghi trạng thái lỗi; không có API gửi lại |
+| AU-R07 | Tạo tài khoản văn phòng | `talents` `account_type='office'`, `status='in_use'`; không có thư; đúng một dòng `talent_manager_assignments` là người tạo; quên mật khẩu với email đó gửi được link |
+| AU-R08 | Vô hiệu hóa quản lý: chính mình; quản lý hiệu lực cuối cùng; quản lý khác kèm `transferToManagerId` | 409 `CANNOT_DISABLE_SELF`; 409 `LAST_ACTIVE_MANAGER`; trường hợp 3: mọi tài năng người đó phụ trách chuyển sang quản lý mới (dòng cũ có `ended_at`), mọi phiên của người đó bị thu hồi |
+| AU-R09 | Duyệt đơn khi email của đơn đã thành tài khoản văn phòng (tạo sau khi đơn nộp) | 409 `EMAIL_ALREADY_REGISTERED`; đơn vẫn `pending`, không tạo người dùng Auth |
+| AU-R10 | Tài năng `ended` đã bị xóa dữ liệu nghiệp vụ (còn `auth_principals`, `auth_login_identifiers`) nộp đơn lại bằng email cũ; rồi đăng nhập | Nộp đơn: 409 `EMAIL_ALREADY_REGISTERED`. Đăng nhập: 403 `ACCOUNT_DISABLED`, không có dòng sổ phiên |
 
 ---
 
@@ -178,7 +200,9 @@ Thử "đã qua 30 phút" mà không phải chờ: sửa thẳng dòng trong DB 
 | SB-05 | Làm mới token sau SB-04 | `session_id` giữ nguyên, `aal` vẫn `aal2` |
 | SB-06 | Gọi `POST /auth/v1/signup` bằng publishable key ở staging | Bị từ chối (đã tắt tự đăng ký) |
 | SB-07 | `createUser` với email đã có | 409 `EMAIL_ALREADY_REGISTERED` |
-| SB-08 | Gọi `verifyToken` 100 lần | Không có lời gọi mạng tới Auth mỗi lần (khóa ký bất đối xứng, HD S4) |
+| SB-10 | `recoveryToken` cho email có tài khoản → `verifyRecovery` | Không có thư nào từ Supabase; nhận phiên khôi phục. Gọi `verifyRecovery` lần hai với cùng token → từ chối |
+| SB-11 | `recoveryToken` cho email không có tài khoản | Trả `null`, không lỗi |
+| SB-08 | Gọi `verifyToken` 100 lần | Không có lời gọi mạng tới Auth mỗi lần (khóa ký bất đối xứng, HD §3) |
 | SB-09 | Dọn dữ liệu thử | Chỉ xóa đúng người dùng thử tạo trong lượt chạy |
 
 ---
@@ -194,5 +218,7 @@ Thử "đã qua 30 phút" mà không phải chờ: sửa thẳng dòng trong DB 
 | E2E-A05 | Sai mật khẩu 5 lần trên màn đăng nhập | Hiện thông báo khóa; sau 15 phút đăng nhập được |
 | E2E-A06 | Đăng xuất | Về màn đăng nhập; bấm quay lại trên trình duyệt không hiện dữ liệu cũ |
 | E2E-A07 | Mở DevTools → Application → Storage | Không có mật khẩu, secret TOTP; chỉ có phiên của SDK |
+| E2E-A08 | Quên mật khẩu: nhập email → mở link trong thư (SMTP của khách) → đặt mật khẩu mới | Thư đến từ `MAIL_FROM`, câu chữ tiếng Nhật; đặt xong phải đăng nhập lại; mở lại link → báo link không dùng được |
+| E2E-A09 | Đăng ký với email đã có | Hiện 「既に登録されています」 |
 
-Khung E2E đã chạy cho demo: `apps/web/e2e/auth-pwa-demo.mts` (đăng ký, TOTP bằng mã tự sinh, đăng xuất). Dùng làm khung; đổi bước đăng ký sang đăng nhập bằng tài khoản tạo qua `createUser`.
+Các ca E2E chạy tay trên trình duyệt thật.

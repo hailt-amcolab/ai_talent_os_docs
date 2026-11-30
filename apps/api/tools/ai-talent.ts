@@ -11,18 +11,12 @@
 //   npm run ai:talent -- --make-manager <loginUserId>
 // Or create N NEW confirmed Talent logins (needs SUPABASE_URL + SUPABASE_SECRET_KEY), passwords printed once:
 //   npm run ai:talent -- --seed 3
-// Bring OneDrive to the current layout for every in-use Talent: create + link a folder when missing, add a missing
-// Profile.md / AI_Memo.md and the Common/ files (only the AI documents, storage doc §3). Never overwrites; reports items still under
-// their old Japanese names instead of duplicating them. Re-runnable. Needs OneDrive configured (main account connected):
-//   npm run ai:talent -- --link-onedrive
 import { parseArgs } from 'node:util'
 import { randomBytes } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { createDatabase, type Database } from '../src/infra/database/client.ts'
-import { loadEnv } from '../src/config/env.ts'
-import { createOneDrive } from '../src/modules/onedrive/connections.ts'
 
-const { values: a } = parseArgs({ options: { talent: { type: 'string' }, manager: { type: 'string' }, email: { type: 'string' }, name: { type: 'string', default: 'デモタレント' }, birth: { type: 'string', default: '2000-01-01' }, seed: { type: 'string' }, 'link-onedrive': { type: 'boolean' }, 'all-logins': { type: 'boolean' }, 'make-manager': { type: 'string' } } })
+const { values: a } = parseArgs({ options: { talent: { type: 'string' }, manager: { type: 'string' }, email: { type: 'string' }, name: { type: 'string', default: 'デモタレント' }, birth: { type: 'string', default: '2000-01-01' }, seed: { type: 'string' }, 'all-logins': { type: 'boolean' }, 'make-manager': { type: 'string' } } })
 if (process.env.NODE_ENV === 'production') throw new Error('Refusing to create Talent fixtures in production')
 
 const supabaseAdmin = () => {
@@ -66,41 +60,7 @@ async function link(db: Database, t: { talent: string; manager?: string; email?:
 
 const db = createDatabase(process.env.DATABASE_URL!)
 try {
-  if (a['link-onedrive']) {
-    const runtime = createOneDrive(loadEnv(), db)
-    if (!runtime) throw new Error('OneDrive is not configured (ONEDRIVE_AUTH_MODE)')
-    const od = await runtime.demo()
-    // Old Japanese layout still in the drive: stop before anything creates an empty Talents/ next to it.
-    const legacy = await od.legacyLayout()
-    if (legacy.length) {
-      console.log('Rename these in OneDrive first, then run again:\n' + legacy.map(x => '  ' + x).join('\n'))
-      process.exitCode = 1
-    } else {
-      const common = await od.ensureCommon()
-      const rows = await db.$queryRaw<Array<{ id: string; display_name: string; onedrive_folder_id: string | null }>>`
-        SELECT id::text,display_name,onedrive_folder_id FROM public.talents WHERE status='in_use' ORDER BY created_at`
-      const report: Array<Record<string, string>> = [], rename = [...common.rename]
-      if (common.created.length) report.push({ talent: '(Common)', folder: 'Common', action: 'created ' + common.created.join(', ') })
-      for (const t of rows) {
-        let folderId = t.onedrive_folder_id, action = 'checked'
-        if (!folderId) {
-          const folder = await od.createTalent(t.display_name)
-          await db.$executeRaw`UPDATE public.talents SET onedrive_folder_id=${folder.id},onedrive_folder_created_at=now(),version=version+1,updated_at=now() WHERE id=${t.id}::uuid AND onedrive_folder_id IS NULL`
-          folderId = folder.id; action = 'folder created and linked'
-        }
-        let r: { created: string[]; rename: string[] }
-        try { r = await od.ensureStructure(folderId) } catch (e) {
-          // Linked folder deleted, or moved outside <root>/Talents/: report, never create a second folder silently.
-          report.push({ talent: t.display_name, folder: folderId, action: `NOT FOUND under ${'Talents'}/ (${e instanceof Error ? e.message : 'error'}); restore it, or clear talents.onedrive_folder_id to get a new one` })
-          continue
-        }
-        rename.push(...r.rename)
-        report.push({ talent: t.display_name, folder: folderId, action: r.created.length ? `${action}; added ${r.created.join(', ')}` : action })
-      }
-      console.table(report.length ? report : [{ result: 'no in-use Talent' }])
-      if (rename.length) { console.log('Still under the old name (rename in OneDrive, then run again):\n' + rename.map(x => '  ' + x).join('\n')); process.exitCode = 1 }
-    }
-  } else if (a.seed) {
+  if (a.seed) {
     const n = Number(a.seed)
     if (!Number.isInteger(n) || n < 1 || n > 300) throw new Error('--seed must be 1..300')
     const admin = supabaseAdmin()
@@ -134,7 +94,7 @@ try {
   } else if (a['make-manager']) {
     console.log(JSON.stringify({ managerId: await approver(db, a['make-manager']) }))
   } else {
-    if (!a.talent) throw new Error('Need --talent <loginUserId>, --all-logins, --seed N, --link-onedrive, or --make-manager')
+    if (!a.talent) throw new Error('Need --talent <loginUserId>, --all-logins, --seed N, or --make-manager')
     console.log(JSON.stringify({ talentId: await link(db, { talent: a.talent, manager: a.manager, email: a.email, name: a.name === 'デモタレント' ? undefined : a.name, birth: a.birth! }) }))
   }
 } finally {

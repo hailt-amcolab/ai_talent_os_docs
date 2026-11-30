@@ -1,160 +1,241 @@
-> Demo 18/11/2026 đã bổ sung Auth/TOTP/PWA theo kiến trúc này. Hướng dẫn tích hợp cho agent: [Supabase DB + Auth](supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md), [PWA + Web Push](pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md) (mỗi thư mục kèm `CA_KIEM_THU_VI.md`). `@supabase/supabase-js` 2.119.0 đã dùng cho session và adapter Auth; demo công nghệ không dùng worker; self-registration và Web Push đồng bộ, không triển khai workflow nghiệp vụ.
-
-> **Review nguồn hiện hành 20/11/2026:** đã đối chiếu QA mới (No.78–92), KS, biên bản và màn 19/11. Các điều chỉnh và quyết định còn mở tại mục 0. Đây là review của tác giả, chưa Independent Verification hoặc G8; code/demo và tài liệu tích hợp không xác nhận nghiệp vụ khách hàng.
-
-> Đặc tả mới 19/11/2026: [ChatGPT → MCP](chatgpt-mcp-spec/README.md) (OAuth, tools, approval, concurrency, AC). Đây là tài liệu đề xuất; MCP chưa được triển khai hoặc kiểm chứng.
-
 # Tech stack và cấu trúc dự án
 
-> Cập nhật scope DB: `database-design/07_implementation_scope_and_rules.md`, `database-design/05_data_dictionary.md` và `apps/api/PRISMA.md` ưu tiên hơn các mô tả DB cũ dưới đây. Migration mới thêm 6 bảng app_private, khôi phục FK Auth thật qua Prisma externalTables, tách runtime role, chặn phần chưa chốt; đã áp và kiểm chứng trên Supabase dev ngày 17/11/2026.
-
-Bản 1.1 · review tài liệu 20/11/2026; khung ban đầu 17/11/2026 · Dành cho lập trình viên và AI coding agent. **Đọc trước khi thêm mã vào `apps/`.**
-
-Tài liệu này mô tả codebase **base** và các module demo hiện có: công nghệ, cấu trúc, mẫu thiết kế và quy ước. Phiên bản thư viện là snapshot của package/lockfile trong repository, không phải khuyến nghị nâng cấp hoặc xác nhận tương thích của nhà cung cấp. Tính năng nghiệp vụ làm theo `SCD/`; đặc tả từng dịch vụ ở các bộ khác trong `agent_spec/`.
-
-Căn cứ quyết định:
-- Tách FE và BE: khối "Quyết định ngày 17/11/2026" ở đầu `Phan_tich/18_Ha_tang_he_thong.md`.
-- DB và xác thực: `agent_spec/supabase-db-auth-spec/` (bản 2.0: hướng dẫn tích hợp + ca kiểm thử).
-- PWA và thông báo đẩy: `agent_spec/pwa-platform-spec/` (bản 2.0: hướng dẫn tích hợp + ca kiểm thử).
-
-Ký hiệu trạng thái: **[Đang dùng]** đã có trong mã; **[Dự kiến]** đã chọn nhưng chưa đưa vào mã; **[Chưa chốt]** còn chờ quyết định.
-
-## 0. Kết quả đối chiếu với tài liệu khách hàng
-
-**Kết luận:** chưa có căn cứ từ nguồn hiện hành để thay Next.js, Hono, TypeScript, Prisma hoặc tách FE/BE khác đi. Đây là lựa chọn kỹ thuật nội bộ. Cần sửa phạm vi tích hợp, hành vi và trạng thái triển khai dưới đây để agent không lấy giả định cũ làm yêu cầu đã chốt.
-
-| Chủ đề | Căn cứ nguồn đúng phiên bản/vị trí | Cách áp dụng trong kiến trúc |
-|---|---|---|
-| Nơi lưu ảnh/video | QA hiện hành, sheet `Q&A`, No.8, G9/H9; GJ19 §14 | QA ghi có thể lưu ở Supabase và OneDrive. Thiết kế adapter hỗ trợ nơi lưu được chọn; chưa suy phải lưu kép mọi tệp hoặc Supabase chỉ được chứa tệp tạm. Hồ sơ/chỉ thị OneDrive là chủ đề riêng. |
-| Sửa hồ sơ/chỉ thị AI | BF19 trang PDF18; SD-M19 M-15 trang20 và M-21 trang26 | Phải hỗ trợ màn quản trị và ChatGPT; không hướng dẫn Manager sửa trực tiếp file OneDrive. Thứ tự ưu tiên: từng Talent → category → toàn bộ. Màn nhập chỉ thị nghiệp vụ khác màn cấu hình kỹ thuật Agent/Model. |
-| Quyền Manager và người nhận | QA No.88, G88/H88; No.87, G87/H87; SD-M19 trang1/8 | No.88 ghi Manager nào cũng cập nhật mọi Talent; không dùng assign làm điều kiện giới hạn toàn bộ quyền. No.87 nói gửi mọi Manager, No.88 nói assign để nhận thông báo; bản màn nói người phụ trách. Giữ xung đột về người nhận, không tự chọn cách gửi. |
-| Đăng ký và kích hoạt | QA No.65/78/79/80; BF19 trang4 | Self-registration demo không phải đăng ký Talent nghiệp vụ. Đăng ký phương thức thanh toán xong tự chuyển đang dùng; hồ sơ chưa có thì AI chưa đưa đề xuất. Không suy đăng ký phương thức là đã thu tiền. |
-| Mật khẩu và MFA | QA No.65 G65/H65, No.79 G79/H79; SD-M19 M-01 trang5 | Mật khẩu tạm không có hạn, thư gửi một lần; mất thư đi qua quên mật khẩu, mở link rồi nhập mật khẩu mới. Manager dùng TOTP; không giữ SMS như một nhánh đã được nguồn mới yêu cầu. Demo TOTP tự nguyện chưa đạt quy tắc Manager bắt buộc TOTP. |
-| PWA và điều hướng | SD-T19 T-06 trang8–9, T-08 trang11, T-09 trang12–13; GJ19 phần PWA | Có hướng dẫn thêm vào màn hình chính thủ công; sau khởi tạo vào Mypage. Việc tải ứng dụng như native và trải nghiệm thực tế còn cần đối chiếu với khách. Không lấy khả năng chạy demo thay nghiệm thu iPhone/Android. |
-| Lịch và đăng lại | GJ19 §17; SD-M19 M-08 trang12; QA No.59/83/84/91 | Worker cần tách lịch nội bộ với lịch đã gửi dịch vụ đăng bài. Không cố định đợt 08:00 hoặc tự đăng lại khi lỗi SNS; đăng lại ngay theo mô tả hiện hành nhưng đích SNS vẫn No.59. Retry tác vụ kỹ thuật không được tạo thêm lần đăng nghiệp vụ. |
-| Sửa bài và từ cấm | QA No.85 G85/H85, No.90 G90/H90; GJ19 §12–13 | Bài đã xin duyệt/duyệt/đặt lịch không cho Talent sửa theo No.85. Manager sửa từ cấm rồi kiểm lại, không trả Talent xác nhận lại. Hiệu lực danh sách mới với bài đã kiểm và đổi SNS khi còn lịch là hai ứng viên chưa chốt trong Q&A nội bộ. |
-| AI viết lại và video | DEC-0001 trong [bản ghi quyết định](../docs/requirement-review/corrections-2026-11-19/REPORT.md); QA No.36/CR-04; SD-T19 trang20 | Không giới hạn lượt AI viết lại theo quyết định người dùng về H65; không gắn cap hai lần vào worker/UI. Nguồn mới chỉ mô tả short chưa chứng minh hủy slideshow; giữ phần này chờ đối chiếu phạm vi, không tự bỏ hoặc coi ffmpeg đã được chọn. |
-| Thanh toán và email | QA No.4 G5/H5, No.75; GJ19 §7; BF19 trang15 | Dùng adapter cổng thanh toán chưa chọn, không hard-code GMO/Square. Cần đường gửi email giao dịch và bộ mẫu chung; nhà cung cấp email là lựa chọn kỹ thuật chưa chốt. Các câu về giá được rút khỏi bộ Q&A theo yêu cầu, không có nghĩa quyết định thanh toán đã hoàn tất. |
-
-Nguồn: [QA/KS và danh mục phiên bản](../TAI_LIEU_NGUON.md), [BF19](../source_requiments/19112926/業務フロー_AI育成OS.pdf), [SD-T19](../source_requiments/19112926/画面定義書_タレントのアプリ_AI育成OS.pdf), [SD-M19](../source_requiments/19112926/画面定義書_管理画面_AI育成OS.pdf), [GJ19](../source_requiments/19112926/20261119_AMCOLAB様打ち合わせ_画面定義書の確認_議事録.md). Trang ở bảng là trang PDF thực tế, không lấy số màn AG để thay cho SD.
-
-**Quyết định kỹ thuật của người dùng:** dùng **BullMQ với Redis** cho hàng đợi và lịch worker; bằng chứng trong trao đổi: “chốt sử dụng bullmq đi”. Quyết định này thay phương án pg-boss trước đây, chỉ chốt lựa chọn công nghệ, chưa phải đã cài đặt/triển khai hoặc khách phê duyệt nghiệp vụ. Chưa có BullMQ/Redis trong dependencies hoặc worker trong Compose hiện hành. Phiên bản, cấu hình Redis, kết nối, lưu dữ liệu bền vững và vận hành cần được xác định khi triển khai.
-
-**Phần còn cần quyết định riêng:** nơi chạy API/worker (xem [Phan_tich/18 §12](../Phan_tich/18_Ha_tang_he_thong.md)). Kiến trúc đích của AI Core (Agents SDK, Business Control Plane, context, xác nhận) và ranh giới các module nghiệp vụ nằm ở [bộ AI Core](ai-core/README.md), chưa triển khai.
+Tài liệu này mô tả codebase: công nghệ, cấu trúc, mẫu thiết kế, quy ước và cách triển khai. Dự án có **hai repo riêng**: `ai-talent-os-be` (BE, triển khai lên VPS) và `ai-talent-os-fe` (FE, triển khai lên Vercel); mọi đường dẫn mã trong tài liệu tính từ gốc repo tương ứng. Phiên bản thư viện lấy theo lockfile của từng repo. Tính năng nghiệp vụ làm theo `SCD/`; đặc tả từng dịch vụ ở các bộ khác trong `agent_spec/`.
 
 ## 1. Kiến trúc tổng thể
 
 ```mermaid
 flowchart LR
-  B["Trình duyệt / PWA<br/>(apps/web)"] -- "HTTPS, JSON<br/>Bearer token" --> A["BE trên VPS<br/>(apps/api: Hono, PM2)"]
+  subgraph V["Vercel"]
+    W["FE (ai-talent-os-fe)<br/>Next.js PWA (chỉ giao diện)"]
+  end
+  subgraph S["VPS"]
+    P["nginx<br/>reverse proxy HTTPS"]
+    A["api<br/>Hono, PM2 cluster"]
+    K["worker<br/>dist/worker.js"]
+    R[("redis<br/>BullMQ")]
+    P --> A
+    A <--> R
+    K <--> R
+  end
+  B["Trình duyệt / PWA<br/>của Talent, Manager"] -- "Tải trang, JS, sw.js" --> W
+  B -- "HTTPS, JSON, SSE<br/>Authorization: Bearer" --> P
   B -- "Giữ / làm mới phiên" --> SA["Supabase Auth"]
-  A --> MS["Lưu media: Supabase Storage / OneDrive<br/>theo chính sách được chọn"]
+  CG["ChatGPT (MCP)"] -- "/mcp" --> P
   A --> DB[("Supabase Postgres<br/>(Prisma)")]
-  A --> X["Dịch vụ ngoài<br/>OpenAI, fal.ai, Upload-Post,<br/>Microsoft Graph, cổng thanh toán chưa chọn,<br/>email giao dịch, Web Push"]
-  X -- "Webhook" --> A
+  K --> DB
+  A --> ST[("Supabase Storage<br/>ảnh, video")]
+  K --> ST
+  K --> X["Dịch vụ ngoài<br/>OpenAI, Upload-Post,<br/>fal.ai, SMTP của khách, Web Push"]
+  A --> X
+  X -- "Webhook" --> P
 ```
 
-- **FE chỉ có giao diện.** Không có route API, server action hay middleware. Mọi dữ liệu lấy qua BE.
-- **BE là nơi duy nhất** đọc/ghi dữ liệu ứng dụng trong DB, cấp quyền nghiệp vụ, giữ khóa bí mật và nhận webhook. FE có ngoại lệ gọi Supabase Auth để giữ/làm mới phiên; đăng nhập mật khẩu đi qua BE. Upload trực tiếp tới kho chỉ được thêm nếu có thiết kế cấp quyền upload riêng, không phải mặc định hiện đã có.
-- **Supabase** được chọn nội bộ cho Auth/Postgres; Storage là một nơi lưu media được nguồn QA No.8 cho phép. Chính sách bảng ứng dụng theo `apps/api/PRISMA.md`; không áp câu “thu hồi mọi quyền” lên schema `auth`/`storage` do Supabase quản lý. FE không đọc trực tiếp bảng nghiệp vụ.
-- **Một VPS** chạy cả API và worker (sau này), cùng mã nguồn, hai tiến trình PM2. VPS không giữ dữ liệu, hỏng thì dựng lại được (rủi ro RT07 ở `Phan_tich/20_Rui_ro_ky_thuat.md`).
+- **Hai nơi triển khai, hai tên miền.** FE trên Vercel, BE (nginx + API + worker + Redis) trên VPS. Ví dụ `app.<tên miền>` và `api.<tên miền>`. Trình duyệt gọi thẳng BE theo `NEXT_PUBLIC_API_URL`, không đi qua Vercel.
+- **nginx** là cửa vào duy nhất của VPS: giữ chứng chỉ HTTPS, chuyển request tới `api` ở `127.0.0.1:8080`. Cấu hình bắt buộc ở mục 7.3.
+- **Xác thực bằng Bearer token, không dùng cookie** (`lib/api/client.ts` của FE), nên khác tên miền vẫn chạy. SSE đọc bằng `fetch` (`apiStream`) vì `EventSource` không gửi được header Authorization.
+- **BE chỉ nhận request từ FE đã khai báo:** CORS theo `CORS_ORIGINS`, và `requireOrigin` chặn request ghi có `Origin` lạ (`src/http/app.ts`, `src/http/auth.ts`).
+- **FE chỉ có giao diện.** Không có route API, server action, middleware hay rewrite `/api`. Không đặt khóa bí mật hay logic nghiệp vụ trên Vercel.
+- **BE là nơi duy nhất** đọc/ghi dữ liệu ứng dụng, cấp quyền nghiệp vụ, giữ khóa bí mật, nhận webhook và mở `/mcp`. FE chỉ gọi Supabase Auth để giữ/làm mới phiên; đăng nhập mật khẩu đi qua BE.
+- **Supabase:** Postgres (dữ liệu nghiệp vụ), Auth, Storage (ảnh, video, bucket private, bản gốc lâu dài). Hồ sơ, chỉ thị AI, kiến thức, mục tiêu, số liệu chỉ nằm trong Postgres; hệ thống không dùng OneDrive.
+- **Một VPS** chạy `nginx` cài trên máy, và bằng Docker Compose: `api` (PM2 cluster), `worker` (một tiến trình) và `redis`; `api` và `worker` cùng image build từ repo BE. VPS chỉ giữ dữ liệu Redis (hàng đợi); hỏng VPS thì dựng lại được, reconciler của worker đọc lại trạng thái từ Postgres.
 
 ## 2. Tech stack
 
-### 2.1. FE (`apps/web`)
+### 2.1. FE (repo `ai-talent-os-fe`)
 
-| Thành phần | Phiên bản | Vai trò | Trạng thái |
-|---|---|---|---|
-| Node.js | 22.20 (tối thiểu 22.18) | Chạy build, dev, kiểm thử | [Đang dùng] |
-| Next.js (App Router, Turbopack) | 16.4.6 | Khung giao diện; bật `cacheComponents`, `partialPrefetching`; build `output: 'standalone'` cho Docker | [Đang dùng] |
-| React / React DOM | 19.3.0 | Giao diện | [Đang dùng] |
-| TypeScript | 5.9.3 | Kiểu tĩnh, `strict` | [Đang dùng] |
-| ESLint + eslint-config-next | 9.39 / 16.4.6 | Lint (có luật React Compiler như `set-state-in-effect`) | [Đang dùng] |
-| Kiểm thử | `node:test` có sẵn trong Node | Kiểm thử đơn vị cho `lib/` | [Đang dùng] |
-| Web API của trình duyệt | — | Service worker, Push API, Notification, Badging API, Web App Manifest | [Đang dùng] |
-| CSS | CSS thuần (`app/globals.css`) | Kiểu dáng tối thiểu; chọn bộ UI khi làm màn theo SD hiện hành; AG chỉ là tham chiếu lịch sử | [Chưa chốt] |
-| `@supabase/supabase-js` | 2.119.0 | Đã giữ/làm mới phiên trong demo; upload Storage/TUS chưa phải luồng đã triển khai | [Đang dùng] trong demo |
+| Thành phần | Phiên bản | Vai trò |
+|---|---|---|
+| Node.js | 22.20 (tối thiểu 22.18) | Chạy build, dev, kiểm thử |
+| Next.js (App Router, Turbopack) | 16.4.6 | Khung giao diện; bật `cacheComponents`, `partialPrefetching`. `output: 'standalone'` chỉ dùng cho image Docker local, Vercel bỏ qua |
+| React / React DOM | 19.3.0 | Giao diện |
+| TypeScript | 5.9.3 | Kiểu tĩnh, `strict` |
+| ESLint + eslint-config-next | 9.39.5 / 16.4.6 | Lint (có luật React Compiler như `set-state-in-effect`) |
+| Vitest + Testing Library (`@testing-library/react`, `jsdom`, `@vitejs/plugin-react`) | 5.1.2 / 16.3.3 / 31.0.1 / 6.3.0 | Kiểm thử FE, một bộ chạy cho cả `lib/` và component (`node:test` không chạy được `.tsx`). BE vẫn dùng `node:test` |
+| TanStack Query (`@tanstack/react-query`) | 5.108.4 | Quản lý dữ liệu lấy từ BE ở component: đang tải, lỗi, thử lại, cache, làm mới. Hàm gọi vẫn là `lib/api/<tính năng>.ts` |
+| MSW (Mock Service Worker) | 3.0.8 | Chỉ khi dev: giả lập API ở tầng mạng để làm FE trước BE. Bật bằng `NEXT_PUBLIC_API_MOCKING=enabled`; không bao giờ bật ở bản build production |
+| Web API của trình duyệt | — | Service worker, Push API, Notification, Badging API, Web App Manifest |
+| Tailwind CSS (+ `@tailwindcss/postcss`) | 4.3.5 | Kiểu dáng. Design token là biến CSS đặt tên giống hệt Figma (`--text-primary`, `--brand-default`…) khai trong `app/globals.css` rồi đưa vào `@theme`; đổi màu theo khách chỉ sửa một tệp |
+| Radix UI (`radix-ui`) | 1.8.1 | Phần hành vi khó của component (Dialog, Popover, Select, Tabs, Switch, Toast): bàn phím, focus, ARIA. Giao diện tự dựng theo Figma, không dùng theme của thư viện |
+| `@supabase/supabase-js` | 2.119.0 | Giữ/làm mới phiên; tải ảnh, video lên Supabase Storage (TUS cho video) |
+| `openapi-typescript` | 7.13.0 | Sinh `lib/api/schema.d.ts` từ `lib/api/openapi.json` (`npm run api:types`) |
 
-Next.js 16 khác nhiều so với bản cũ. Trước khi viết mã FE, đọc tài liệu đi kèm ở `apps/web/node_modules/next/dist/docs/` (xem `apps/web/AGENTS.md`).
+**Next.js 16 khác bản cũ ở những điểm ảnh hưởng tới mã FE:**
 
-### 2.2. BE (`apps/api`)
+| Điểm | Áp dụng trong dự án |
+|---|---|
+| Turbopack mặc định cho `next dev` và `next build` | Không thêm cờ `--turbopack`; không dùng cấu hình webpack riêng |
+| `params`, `searchParams`, `cookies()`, `headers()` chỉ dùng bất đồng bộ | Luôn `await props.params`, `await props.searchParams`; kiểu là `Promise<…>` |
+| `cacheComponents: true` (thay cờ PPR cũ) | Trang là Server Component tĩnh; dữ liệu của người dùng lấy phía trình duyệt qua `lib/api/`. Server Component nào đọc dữ liệu thay đổi theo request phải bọc trong `<Suspense>` |
+| `middleware.ts` đổi tên thành `proxy.ts` | Dự án không dùng (FE không có middleware/proxy) |
+| `next lint` đã bỏ; `next build` không còn chạy lint | Lint bằng `npm run lint` (`eslint`, cấu hình flat `eslint.config.mjs`); chạy `npm run lint` và `npm run build` ở máy trước khi mở PR |
+| `serverRuntimeConfig`, `publicRuntimeConfig` đã bỏ | Chỉ dùng biến môi trường (`NEXT_PUBLIC_*`, mục 6.1) |
+| Parallel route bắt buộc có `default.tsx` | Dùng slot `@…` thì thêm `default.tsx`, không thì build lỗi |
+| `instrumentation-client.ts` chạy trước khi React gắn | Nơi đăng ký service worker và bắt `beforeinstallprompt` |
+| Yêu cầu tối thiểu | Node 20.9+, TypeScript 5.1+; trình duyệt Chrome/Edge/Firefox 111+, Safari 16.4+ (khớp yêu cầu iOS 16.4 của PWA) |
 
-| Thành phần | Phiên bản | Vai trò | Trạng thái |
-|---|---|---|---|
-| Node.js | 22.20 (tối thiểu 22.18) | Chạy thẳng tệp `.ts` khi dev (bỏ kiểu), chạy `dist/` khi production | [Đang dùng] |
-| TypeScript | 5.9.3 | `module: nodenext`, `rewriteRelativeImportExtensions`, `erasableSyntaxOnly` (không dùng enum, namespace, tham số thuộc tính) | [Đang dùng] |
-| Hono | 4.13.19 | Khung HTTP; middleware có sẵn: CORS, header bảo mật, giới hạn thân request, request id | [Đang dùng] |
-| @hono/node-server | 2.1.8 | Chạy Hono trên Node | [Đang dùng] |
-| @hono/zod-openapi | 1.6.3 | Khai báo API bằng `createRoute` + zod: tự kiểm đầu vào, suy kiểu, sinh `/openapi.json` | [Đang dùng] |
-| zod | 4.6.7 | Kiểm dữ liệu (biến môi trường, đầu vào API) | [Đang dùng] |
-| Prisma ORM + @prisma/adapter-pg + pg | 7.10.1 / 8.23.1 | Truy cập Postgres, migration; client sinh vào `src/generated/prisma` | [Đang dùng] |
-| web-push | 3.6.7 | Gửi Web Push bằng VAPID; module demo PWA gọi adapter | [Đang dùng] trong demo |
-| PM2 | 7.1.2 | Quản lý tiến trình: cluster cho API, tự khởi động lại, chờ request xong mới tắt | [Đang dùng] |
-| dotenv | 18.0.10 | Chỉ cho Prisma CLI đọc `.env` (`prisma.config.ts`) | [Đang dùng] |
-| BullMQ + Redis | Chốt phiên bản khi triển khai | Hàng đợi, lịch chạy và phân phối việc cho worker; thay phương án pg-boss | [Dự kiến] — người dùng đã chốt công nghệ, chưa triển khai |
-| Kiểm JWT Supabase | `@supabase/supabase-js` 2.119.0 | Adapter demo gọi `getClaims()`, tra user và sổ phiên demo; guard danh tính/quyền nghiệp vụ còn phải triển khai | [Đang dùng] trong demo |
-| SDK mô hình, tạo video và media | — | OpenAI/fal.ai và cách ghép slideshow là phương án tích hợp; chưa có các SDK này trong dependencies. Đối chiếu đề xuất AI Core trước chọn thư viện | [Dự kiến], chưa xác nhận nhà cung cấp/thư viện cuối |
-| Microsoft Graph, Upload-Post | gọi bằng `fetch` | Đã có adapter/module demo OneDrive và kết nối SNS; chưa phải luồng nghiệp vụ hoàn chỉnh | [Đang dùng] trong demo |
-| Cổng thanh toán; email giao dịch | Chưa chọn | Adapter thanh toán và gửi thư đăng ký/đặt lại mật khẩu/thông báo; không mặc định GMO hoặc Square | [Chưa chốt] |
+### 2.2. BE (repo `ai-talent-os-be`)
+
+| Thành phần | Phiên bản | Vai trò |
+|---|---|---|
+| Node.js | 22.20 (tối thiểu 22.18) | Chạy thẳng tệp `.ts` khi dev (bỏ kiểu), chạy `dist/` khi production |
+| TypeScript | 5.9.3 | `module: nodenext`, `rewriteRelativeImportExtensions`, `erasableSyntaxOnly` (không dùng enum, namespace, tham số thuộc tính) |
+| Hono | 4.13.19 | Khung HTTP; middleware: CORS, header bảo mật, giới hạn thân request, request id |
+| @hono/node-server | 2.1.8 | Chạy Hono trên Node |
+| @hono/zod-openapi | 1.6.3 | Khai báo API bằng `createRoute` + zod: tự kiểm đầu vào, suy kiểu, sinh `/openapi.json` |
+| zod | 4.6.7 | Kiểm dữ liệu (biến môi trường, đầu vào API) |
+| Prisma ORM + @prisma/adapter-pg + pg | 7.10.1 / 8.23.1 | Truy cập Postgres, migration; client sinh vào `src/generated/prisma` |
+| web-push | 3.6.7 | Gửi Web Push bằng VAPID |
+| PM2 | 7.1.2 | Quản lý tiến trình: cluster cho API, tự khởi động lại, chờ request xong mới tắt |
+| dotenv | 18.0.10 | Chỉ cho Prisma CLI đọc `.env` (`prisma.config.ts`) |
+| BullMQ + ioredis; Redis | 6.7.8 + 5.11.1; image `redis:7.4-alpine` | Hàng đợi `agent-interactive`, `ai-tasks` và lịch chạy của worker |
+| OpenAI Agents SDK (`@openai/agents`) + `openai` | 0.22.0 + 7.64.0 | Agent Mode và AI Task Mode của AI Core (`src/ai/`), bật bằng cờ `ENABLE_AGENT_CORE` |
+| `@modelcontextprotocol/sdk` | 1.32.2 | Máy chủ Manager MCP tại `/mcp` (`src/mcp/`) và kết nối Supabase MCP của trợ lý Manager (`src/ai/mcp/`) |
+| `@supabase/supabase-js` | 2.119.0 | Kiểm JWT (`getClaims()`), tra user và phiên; Supabase Storage (signed URL cho ảnh, video) |
+| Upload-Post | gọi bằng `fetch` | Đăng bài SNS, số liệu |
+| `@fal-ai/client` | 1.11.0 | Client chính thức của fal.ai để tạo video AI (Kling): gửi job vào hàng đợi của fal (`fal.queue.submit`), nhận kết quả qua webhook hoặc hỏi trạng thái; chỉ gọi từ worker, khóa `FAL_KEY` chỉ ở BE |
+| Nodemailer | 10.6.2 | Gửi mọi thư (kết quả đơn, mật khẩu tạm, đặt lại mật khẩu, thông báo cho Manager) qua SMTP của nhà cung cấp khách đã có; chỉ gọi từ worker hoặc BE. Supabase Auth không gửi thư nào |
 
 ### 2.3. Hạ tầng và vận hành
 
-| Thành phần | Vai trò | Trạng thái |
-|---|---|---|
-| Docker Compose (tệp ở thư mục gốc) | `migrate` (Prisma Migrate một lần) → `api` (PM2) → `web`; `db` PostgreSQL 17 local là tùy chọn (profile `local-db`) | [Đang dùng] |
-| Image `node:22.20-alpine` | Build nhiều tầng, chạy bằng user `node`, có healthcheck | [Đang dùng] |
-| Supabase (Postgres, Auth, Storage) | Postgres/Auth có trong code/demo; Storage là lựa chọn lưu media, chưa coi luồng upload đã hoàn tất. Vùng dev theo hồ sơ triển khai riêng | [Đang dùng] Postgres/Auth; Storage chờ thiết kế |
-| HTTPS | Hiện chạy local bằng HTTP; thử trên điện thoại qua đường hầm. Khi lên VPS cần một reverse proxy có HTTPS (ví dụ Caddy) cho webhook và PWA | [Chưa chốt] |
-| VPS Xserver | Chạy `docker compose` hoặc PM2 trực tiếp | [Dự kiến] |
-| Nơi chứa FE | Vercel, CDN, hoặc container `web` trên VPS | [Chưa chốt] |
+| Thành phần | Vai trò |
+|---|---|
+| Vercel | Chứa FE (repo `ai-talent-os-fe`), build và phục vụ PWA qua HTTPS. Cấu hình ở mục 7.2 |
+| VPS Xserver | Chứa BE: `nginx` (cài trên máy) → `api` (PM2) + `worker` + `redis` (Docker Compose); `migrate` chạy một lần trước `api` |
+| nginx | Reverse proxy HTTPS trước `api`; chứng chỉ cho tên miền BE. Webhook, Web Push và `/mcp` đều cần HTTPS |
+| Docker Compose (`docker-compose.yml` ở gốc repo BE) | `migrate`, `api`, `worker`, `redis`; `db` PostgreSQL 17 local là tùy chọn (profile `local-db`) |
+| Image `node:22.20-alpine` | Build nhiều tầng, chạy bằng user `node`, có healthcheck |
+| Supabase (Postgres, Auth, Storage) | Dữ liệu nghiệp vụ, đăng nhập, ảnh và video |
 
 ## 3. Cấu trúc thư mục
 
+BE và FE là hai repo độc lập: mỗi repo có `package.json`, lockfile, cấu hình build và nơi triển khai riêng, không import mã của nhau. FE chỉ biết BE qua hợp đồng `openapi.json`. Cây thư mục dưới đây là gốc của từng repo.
+
+### 3.1. BE (repo `ai-talent-os-be` → VPS)
+
 ```
-TalentOS/
-├─ apps/
-│  ├─ api/                          BE (xem 4)
-│  │  ├─ src/
-│  │  │  ├─ server.ts               Điểm vào HTTP: đọc env → createContainer → createApp → serve; tắt êm khi nhận SIGTERM
-│  │  │  ├─ container.ts            Composition root: tạo DB và mọi phụ thuộc dùng chung MỘT lần
-│  │  │  ├─ config/env.ts           Kiểm biến môi trường bằng zod
-│  │  │  ├─ core/errors.ts          AppError và các hàm tạo lỗi (notFound, conflict, unauthorized, forbidden)
-│  │  │  ├─ http/app.ts             Dựng app Hono: middleware, gắn module, dạng lỗi chung, OpenAPI
-│  │  │  ├─ http/app.test.ts        Kiểm thử app bằng app.request() với DB giả
-│  │  │  ├─ modules/
-│  │  │  │  └─ system/routes.ts     Module mẫu: GET /health
-│  │  │  ├─ infra/                  Adapter cho hạ tầng và dịch vụ ngoài
-│  │  │  │  ├─ database/            client.ts (PrismaClient), config.ts (TLS, pool, chặn cổng 6543 cho migration), check.ts (npm run db:check)
-│  │  │  │  └─ push/                sender.ts (web-push), status.ts (phân loại mã trả về), endpoint.ts (chỉ cho máy chủ đẩy thật)
-│  │  │  └─ generated/prisma/       Mã Prisma sinh tự động (không commit, không sửa tay)
-│  │  ├─ prisma/                    schema.prisma (schema hiện hành; xem PRISMA.md); migrations/ (cả foundation và demo, không chỉ init)
-│  │  ├─ certs/supabase-ca.crt      CA công khai của Supabase
-│  │  ├─ ecosystem.config.cjs       Cấu hình PM2
-│  │  ├─ Dockerfile                 Tầng migration (Prisma CLI) và tầng runtime (pm2-runtime)
-│  │  ├─ prisma.config.ts, tsconfig.json, package.json, .env.example
-│  │  └─ README.md, PRISMA.md
-│  └─ web/                          FE (xem 5)
-│     ├─ app/                       Route của App Router
-│     │  ├─ layout.tsx              <html lang="ja">, metadata cho iPhone, UpdateBanner
-│     │  ├─ manifest.ts             Manifest PWA
-│     │  ├─ page.tsx                Chuyển hướng tới /home
-│     │  ├─ home/page.tsx           Khung route cũ; Home hiện là SD-T19 T-09, không suy route demo là luồng nghiệp vụ
-│     │  ├─ offline/page.tsx        Trang mất mạng (service worker lưu sẵn)
-│     │  └─ apple-icon.png, icon.png
-│     ├─ components/
-│     │  └─ pwa/                    InstallGuide, PushToggle, UpdateBanner
-│     ├─ lib/
-│     │  ├─ config.ts               Tên, màu ứng dụng; API_URL; khóa công khai VAPID
-│     │  ├─ messages.ts             Toàn bộ chữ giao diện (tiếng Nhật)
-│     │  ├─ api/client.ts           apiFetch, ApiError: lớp gọi BE duy nhất
-│     │  └─ pwa/                    platform.ts (nhận biết máy, trình duyệt), install-prompt.ts, push.ts (đăng ký push trên trình duyệt), busy.ts
-│     ├─ public/sw.js               Service worker
-│     ├─ public/icons/              Biểu tượng tạm (scripts/gen-icons.mjs)
-│     ├─ instrumentation-client.ts  Đăng ký service worker, giữ sự kiện cài của Android
-│     ├─ next.config.ts             Header bảo mật, header không cache cho /sw.js
-│     └─ Dockerfile, package.json, .env.example, README.md, AGENTS.md
-├─ docker-compose.yml, .env.example, DOCKER.md, AGENTS.md
-└─ agent_spec/, SCD/, Phan_tich/    Tài liệu
+ai-talent-os-be/
+├─ src/
+│  ├─ server.ts                     Điểm vào HTTP: đọc env → createContainer → createApp → serve; tắt êm khi nhận SIGTERM
+│  ├─ worker.ts                     Điểm vào worker (không HTTP): hàng đợi BullMQ, lịch chạy, reconciler, outbox
+│  ├─ container.ts                  Composition root: tạo mọi phụ thuộc dùng chung một lần
+│  ├─ config/
+│  │  └─ env.ts                     Kiểm biến môi trường bằng zod
+│  ├─ core/
+│  │  └─ errors.ts                  AppError và các hàm tạo lỗi
+│  ├─ http/
+│  │  ├─ app.ts                     Dựng app Hono: middleware, CORS, gắn module, dạng lỗi, OpenAPI
+│  │  └─ auth.ts                    Guard xác thực, requireOrigin, IP client
+│  ├─ control/                      Lớp kiểm soát nghiệp vụ: actor, phân quyền, lệnh ghi, đề xuất, idempotency, rate limit, transaction
+│  ├─ ai/                           AI Core
+│  │  ├─ agents.ts                  Agent coach của Talent, trợ lý của Manager
+│  │  ├─ prompts/                   Prompt có phiên bản
+│  │  ├─ tools/                     Công cụ của agent (gọi qua control/)
+│  │  ├─ context/                   Dựng ngữ cảnh từ Postgres
+│  │  ├─ session/                   Lịch sử hội thoại
+│  │  ├─ runtime/                   Chạy agent, giới hạn lượt, lease
+│  │  ├─ tasks/                     Tác vụ AI một lần gọi (chủ đề buổi sáng, caption, kiểm từ cấm…)
+│  │  └─ mcp/                       Kết nối Supabase MCP cho trợ lý Manager
+│  ├─ mcp/                          Máy chủ Manager MCP tại /mcp
+│  ├─ modules/                      Một thư mục cho mỗi tính năng (EP01–EP10)
+│  │  ├─ <tính năng>/
+│  │  │  ├─ schemas.ts              Schema zod của đầu vào/đầu ra
+│  │  │  ├─ service.ts              Nghiệp vụ, nhận phụ thuộc qua constructor
+│  │  │  ├─ routes.ts               API (createRoute + handler mỏng)
+│  │  │  ├─ jobs.ts                 Việc chạy nền của tính năng (nếu có), worker đăng ký
+│  │  │  └─ *.test.ts               Kiểm thử của tính năng
+│  │  ├─ system/                    /health
+│  │  ├─ auth/                      Đăng nhập, TOTP, đặt lại mật khẩu
+│  │  ├─ registrations/             Đơn đăng ký, duyệt/từ chối
+│  │  ├─ talents/                   Tài khoản Talent, trạng thái, dừng đăng tự động
+│  │  ├─ profiles/                  Hồ sơ và chỉ thị AI (có phiên bản)
+│  │  ├─ goals/                     Mục tiêu follower, thử thách
+│  │  ├─ coach/                     Hội thoại với AI coach, chủ đề mỗi sáng
+│  │  ├─ posts/                     Bản nháp, viết lại, chấp nhận, đăng tự động
+│  │  ├─ approvals/                 Xin duyệt, duyệt/trả lại theo nhóm, người phụ trách
+│  │  ├─ media/                     Ảnh, video trên Supabase Storage
+│  │  ├─ videos/                    Tạo video AI (fal.ai)
+│  │  ├─ publishing/                Kết nối Instagram/TikTok/YouTube (hồ sơ Upload-Post), đặt lịch, đăng 3 SNS, webhook
+│  │  ├─ metrics/                   Thu số liệu, tải CSV cho quản lý
+│  │  ├─ notifications/             Thông báo trong app, Web Push, email
+│  │  ├─ ng-words/                  Danh sách từ cấm
+│  │  ├─ categories/                Nhóm Talent
+│  │  ├─ settings/                  Cài đặt chung
+│  │  └─ audit/                     Nhật ký thao tác, nhật ký xem
+│  ├─ infra/                        Adapter dịch vụ ngoài, không biết gì về module và HTTP
+│  │  ├─ database/                  PrismaClient, cấu hình TLS, pool
+│  │  ├─ queue/                     Kết nối Redis, BullMQ
+│  │  ├─ auth/                      Supabase Auth
+│  │  ├─ storage/                   Supabase Storage (upload, signed URL)
+│  │  ├─ upload-post/               Upload-Post
+│  │  ├─ fal/                       fal.ai
+│  │  ├─ email/                     SMTP
+│  │  └─ push/                      Web Push
+│  └─ generated/prisma/             Mã Prisma sinh tự động (không commit, không sửa tay)
+├─ prisma/
+│  ├─ schema.prisma
+│  └─ migrations/
+├─ tools/                           Script vận hành và kiểm thử (export-openapi, prisma-safe…)
+├─ certs/                           CA công khai của Supabase
+├─ ecosystem.config.cjs             Cấu hình PM2 cho api
+├─ Dockerfile                       Tầng migration và tầng runtime (api, worker)
+├─ docker-compose.yml               migrate, api, worker, redis (+ db local tùy chọn)
+├─ prisma.config.ts
+├─ tsconfig.json
+├─ package.json
+└─ .env.example
+```
+
+### 3.2. FE (repo `ai-talent-os-fe` → Vercel)
+
+```
+ai-talent-os-fe/
+├─ app/                             Route của App Router
+│  ├─ layout.tsx                    Khung HTML, metadata cho iPhone
+│  ├─ page.tsx                      `/`: chuyển hướng tới `/home`
+│  ├─ manifest.ts                   Manifest PWA (`start_url: /home`)
+│  ├─ (talent)/                     App của Talent (PWA trên điện thoại). Route group: ngoặc đơn không vào URL,
+│  │  │                             nên màn nằm ở gốc: `/home`, `/coach`, `/posts`…
+│  │  ├─ layout.tsx                 Banner cài đặt, banner cập nhật
+│  │  ├─ login/, register/          Đăng nhập, đăng ký
+│  │  ├─ home/                      Màn chính
+│  │  ├─ coach/                     Trò chuyện với AI coach
+│  │  ├─ posts/                     Chủ đề, bản nháp, lịch đăng
+│  │  ├─ media/                     Gửi và xem ảnh, video
+│  │  ├─ mypage/                    Hồ sơ, mục tiêu, kết nối SNS, cài đặt
+│  │  └─ offline/                   Trang mất mạng
+│  └─ admin/                        Màn quản trị của Manager (PC trước, đọc được trên điện thoại)
+│     ├─ layout.tsx                 Menu trái (PC), menu dưới (điện thoại)
+│     ├─ login/, mfa/               Đăng nhập + TOTP
+│     ├─ talents/                   Danh sách, chi tiết, hồ sơ, chỉ thị AI
+│     ├─ approvals/                 Đơn đăng ký, bài chờ duyệt
+│     ├─ posts/                     Lịch đăng, hủy lịch
+│     ├─ confirm/[proposalId]/      Xác nhận đề xuất từ AI/ChatGPT
+│     └─ settings/                  Từ cấm, nhóm, cài đặt chung
+├─ components/                      Component theo tính năng: components/<tính năng>/
+├─ mocks/                           MSW (chỉ dev): handlers.ts, browser.ts, fixtures/ (kiểu lấy từ lib/api/schema.d.ts)
+├─ lib/
+│  ├─ config.ts                     Tên, màu ứng dụng; API_URL; khóa công khai VAPID
+│  ├─ messages.ts                   Toàn bộ chữ giao diện
+│  ├─ query.ts                      QueryClient và quy ước query key
+│  ├─ api/
+│  │  ├─ client.ts                  apiFetch, apiStream, apiBlob, ApiError: lớp gọi BE duy nhất
+│  │  ├─ <tính năng>.ts             Hàm gọi BE của từng tính năng
+│  │  ├─ openapi.json               Hợp đồng API, xuất từ BE
+│  │  └─ schema.d.ts                Kiểu sinh từ openapi.json
+│  ├─ auth/                         Phiên Supabase phía trình duyệt
+│  └─ pwa/                          Nhận biết máy, cài đặt, đăng ký push
+├─ public/
+│  ├─ sw.js                         Service worker (chỉ cache tài nguyên tĩnh, không cache API)
+│  └─ icons/
+├─ instrumentation-client.ts        Đăng ký service worker (sw.js của app, hoặc MSW khi dev bật giả lập)
+├─ vitest.config.ts
+├─ next.config.ts                   Header bảo mật, CSP (mục 5.1), header cho /sw.js
+├─ postcss.config.mjs               Plugin Tailwind
+├─ eslint.config.mjs
+├─ tsconfig.json
+├─ package.json
+└─ .env.example
 ```
 
 ## 4. BE: kiến trúc và mẫu thiết kế
@@ -175,7 +256,7 @@ Quy tắc phụ thuộc:
 - `core/*` không phụ thuộc gì trong dự án.
 - Chỉ `container.ts` tạo đối tượng dùng chung. Không có singleton import ngầm (ví dụ không `export const db = new PrismaClient()`).
 
-### 4.2. Mẫu thiết kế đang dùng
+### 4.2. Mẫu thiết kế
 
 | Mẫu | Ở đâu | Vì sao |
 |---|---|---|
@@ -183,16 +264,14 @@ Quy tắc phụ thuộc:
 | Application factory | `createApp(deps)` tách khỏi `server.ts` | Kiểm thử bằng `app.request()` không mở cổng |
 | Module theo tính năng | `modules/<tên>/routes.ts` (+ `service.ts`) | Mỗi tính năng (EP01–EP10) một chỗ, dễ giao cho agent |
 | Controller mỏng | `routes.ts` chỉ khai báo API, kiểm đầu vào, gọi service, trả JSON | Nghiệp vụ không dính HTTP |
-| Adapter cho dịch vụ ngoài | `infra/push`, sau này `infra/openai`, `infra/upload-post`… | Đổi nhà cung cấp hoặc làm đồ giả mà không sửa nghiệp vụ |
+| Adapter cho dịch vụ ngoài | `infra/push`, `infra/storage`, `infra/upload-post`… | Đổi nhà cung cấp hoặc làm đồ giả mà không sửa nghiệp vụ |
 | Lỗi nghiệp vụ có mã | `core/errors.ts` → `onError` ở `http/app.ts` | Mọi lỗi cùng dạng `{ error: { code, requestId } }`; lỗi lạ thành 500, không lộ chi tiết |
 | Cấu hình kiểm chặt khi khởi động | `config/env.ts` | Sai biến môi trường thì dừng ngay, không chạy nửa vời |
 | Contract-first | `createRoute` + zod → `/openapi.json` | FE sinh client và kiểu từ tài liệu API, không dùng chung mã |
-
-Mẫu dùng khi có tính năng cần (chưa đưa vào base, theo các bộ đặc tả):
-- **Repository:** chỉ khi một truy vấn phức tạp lặp lại ở nhiều service. Mặc định service gọi Prisma trực tiếp.
-- **State machine** cho bài đăng, video, thanh toán (`SCD/EP10…/C-01`).
-- **Transactional outbox:** ghi dữ liệu nghiệp vụ và sự kiện trong cùng một giao dịch; worker đọc sự kiện để gửi push, gọi dịch vụ ngoài.
-- **Idempotency** (lệnh chống trùng): header `Idempotency-Key` đã được CORS cho phép; lưu kết quả lệnh theo khóa.
+| Repository | Chỉ khi một truy vấn phức tạp lặp lại ở nhiều service | Mặc định service gọi Prisma trực tiếp |
+| State machine | Bài đăng, video (`SCD/EP10…/C-01`) | Chuyển trạng thái rõ ràng, kiểm được |
+| Transactional outbox | Ghi dữ liệu nghiệp vụ và sự kiện trong cùng một giao dịch; worker đọc sự kiện để gửi push, gọi dịch vụ ngoài | Không mất hoặc trùng tác động ngoài |
+| Idempotency | Header `Idempotency-Key`; lưu kết quả lệnh theo khóa | Bấm hai lần không ghi hai lần |
 
 ### 4.3. Thêm một module mới (ví dụ: thông báo, 6-1)
 
@@ -203,103 +282,171 @@ Mẫu dùng khi có tính năng cần (chưa đưa vào base, theo các bộ đ�
 2. Tạo service trong `container.ts` và thêm vào `AppDeps`.
 3. Gắn trong `http/app.ts`, mục "Modules": `app.route('/', notificationsModule(deps))`.
 4. Biến môi trường mới: thêm vào `config/env.ts` và `.env.example`.
-5. Bảng mới: đọc `apps/api/PRISMA.md` và phạm vi DB trước; dùng wrapper `npm run db:dev -- --name <tên>` theo hướng dẫn của repository. Review diff/ACL và thử trên môi trường phù hợp; không sửa migration đã áp hoặc chạy reset trên DB dùng chung. Bảng thuộc phạm vi chưa chốt không tự mở cho runtime.
+5. Bảng mới: đọc `QUY_TAC_THIET_KE_DB.md` trước (§10: quy tắc migration); dùng `npm run db:dev -- --name <tên>`. Không sửa migration đã áp hoặc chạy reset trên DB dùng chung.
 6. Kiểm thử: `routes` kiểm bằng `app.request()` với service giả; `service` kiểm với DB thử (`TEST_DATABASE_URL`).
 
 Đường dẫn API: `/api/v1/me/...` cho dữ liệu của người đang đăng nhập; `/api/v1/admin/...` cho màn quản trị; `/api/v1/webhooks/<dịch vụ>` cho webhook; `/api/v1/dev/...` chỉ cho công cụ phát triển, luôn có cờ tắt ở production.
 
-### 4.4. Xác thực: demo hiện có và yêu cầu nghiệp vụ
+### 4.4. Xác thực
 
-- Theo bộ tích hợp Supabase **2.0**, đăng nhập mật khẩu đi qua BE; FE dùng `setSession()` và làm mới phiên. Adapter hiện có `src/infra/auth/supabase.ts` gọi `getClaims()`; `AuthService.authenticate()` kiểm user, sổ phiên demo và MFA khi được yêu cầu. Không mô tả `hono/jwk` hoặc `requireUser` như phần đã triển khai.
-- Các module Auth/PWA/OneDrive/Upload-Post hiện chỉ gắn khi `ENABLE_AUTH_DEMO` bật; `config/env.ts` chặn demo ở production. Self-registration demo và TOTP tự nguyện không thay đăng ký chờ Manager duyệt, tạo tài khoản và Manager bắt buộc TOTP trong nghiệp vụ.
-- Quy tắc nghiệp vụ cần triển khai: Manager email/mật khẩu + TOTP, không thao tác 30 phút phải đăng nhập lại; Talent không mặc định bắt MFA. Sai mật khẩu 5 lần liên tiếp/khóa 15 phút theo bộ tích hợp là yêu cầu riêng; rate limit demo `login` 20 lần/phút không chứng minh đã đạt quy tắc này.
-- Bộ tích hợp 2.0 còn ghi hạn mật khẩu tạm chưa rõ; **QA hiện hành No.65/79 đã bổ sung**: không hạn mật khẩu tạm, gửi thư một lần; quên mật khẩu qua link đặt lại. Áp dụng nguồn mới khi triển khai, không lấy đề xuất cũ 7 ngày làm quyết định.
-- Guard production phải kiểm danh tính Talent/Manager, trạng thái sử dụng, phiên và quyền nghiệp vụ theo phạm vi DB hiện hành; JWT hợp lệ chưa đủ. No.88 không cho phép khóa mọi thao tác của Manager theo assign. Việc gửi thông báo còn chờ đối chiếu No.87/88.
+- Đăng nhập mật khẩu đi qua BE; FE dùng `setSession()` và làm mới phiên. Adapter `src/infra/auth/supabase.ts` gọi `getClaims()`; `AuthService.authenticate()` kiểm user, phiên và MFA.
+- Guard kiểm danh tính Talent/Manager, trạng thái sử dụng, phiên và quyền nghiệp vụ; JWT hợp lệ chưa đủ. Manager bắt buộc TOTP; Talent không bắt MFA. Chi tiết: `agent_spec/supabase-db-auth-spec/`.
 
 ### 4.5. Worker
 
-- Đã có `src/worker.ts` (dispatcher + reconciler + queue `agent-interactive` + xuất OneDrive), dùng chung `container.ts` với API; chạy bằng service `worker` trong `docker-compose.yml`. Thiết kế đích thay runtime này ở [AI Core](ai-core/AI_RUNTIME_DESIGN.md). Phần dưới là việc còn lại cho các tác vụ khác.
-- Thêm vào `ecosystem.config.cjs` một app thứ hai: `script: 'dist/worker.js'`, `exec_mode: 'fork'`, `instances: 1`. Trong Docker Compose thêm service dùng cùng image, `command: ["node_modules/.bin/pm2-runtime", "ecosystem.config.cjs", "--only", "worker"]` (hoặc tách hai service `api`, `worker`).
-- Hàng đợi/lịch chạy dùng **BullMQ với Redis** theo quyết định người dùng (mục 0); không triển khai thêm pg-boss. Lịch lời nhắn sáng/trưa/tối cấu hình được theo SD-M19 trang22, không gắn cứng 08:00. Lịch AI, tác vụ video, thu thập số liệu, email/push và lịch đăng ngoài cần ranh giới rõ.
-- Retry lỗi kỹ thuật phải chống trùng; không biến retry job thành tự đăng lại bài lỗi, vì nguồn đã bỏ tự đăng lại (QA No.15/CR-15). Thay đổi nhà cung cấp, SNS, dừng đăng hoặc trạng thái Talent cần kiểm điều kiện hiệu lực trước thao tác, theo quyết định đã được xác nhận; các ứng viên Q&A mới chưa là quy tắc triển khai.
+- `src/worker.ts` (dispatcher, BullMQ `agent-interactive` + `ai-tasks`, lịch, reconciler) dùng chung `container.ts` với API. Chạy bằng service `worker` trong `docker-compose.yml` (`node dist/worker.js`, một tiến trình, healthcheck qua `/tmp/worker-alive`). Thiết kế runtime ở [AI Core](ai-core/AI_RUNTIME_DESIGN.md).
+- Worker không mở cổng HTTP, chỉ cần ra Internet (OpenAI, Upload-Post, fal.ai) và tới Redis, Supabase. Webhook luôn vào `api` qua nginx.
+- Redis chỉ mở trong mạng nội bộ của compose, không mở cổng ra ngoài.
+- Retry lỗi kỹ thuật phải chống trùng; retry job không được biến thành tự đăng lại bài lỗi.
 
 ## 5. FE: kiến trúc và quy ước
 
 | Quy ước | Nội dung |
 |---|---|
-| Chỉ giao diện | Không `app/api/`, không server action, không middleware. Hiện chưa có luật lint tự chặn; review phải kiểm |
-| Gọi BE | Chỉ qua `lib/api/client.ts` (`apiFetch`, `ApiError`). Mỗi tính năng một tệp `lib/api/<tính năng>.ts` bọc các lời gọi; component không gọi `fetch` tới BE |
-| Kiểu dữ liệu API | Sinh từ `/openapi.json` của BE khi có API thật (ví dụ bằng `openapi-typescript`), không chép tay |
-| Chữ giao diện | Tiếng Nhật, tất cả ở `lib/messages.ts`; component không viết chữ cứng |
+| Chỉ giao diện | Không `app/api/`, không server action, không middleware, không rewrite `/api` sang BE |
+| Gọi BE | Chỉ qua `lib/api/client.ts` (`apiFetch`, `apiStream`, `apiBlob`, `ApiError`), gọi thẳng `NEXT_PUBLIC_API_URL` với `Authorization: Bearer`. Không dùng cookie để xác thực BE. Mỗi tính năng một tệp `lib/api/<tính năng>.ts`; component không gọi `fetch` tới BE. Không thêm tầng repository hay interface riêng: hàm trong `lib/api/` chính là lớp dữ liệu |
+| Dữ liệu ở component | Dùng `useQuery`/`useMutation` của TanStack Query bọc hàm `lib/api/`; query key theo quy ước ở `lib/query.ts`. Trạng thái đang tải, rỗng, lỗi hiển thị bằng component `StateView` dùng chung |
+| Giả lập API (MSW) | Chỉ khi dev, `NEXT_PUBLIC_API_MOCKING=enabled`. MSW chặn ở tầng mạng nên khi có BE chỉ cần tắt biến, không sửa màn. Dữ liệu giả dùng kiểu từ `schema.d.ts`. MSW chạy bằng service worker riêng (`public/mockServiceWorker.js`) cùng phạm vi `/` với `sw.js`; một phạm vi chỉ có một service worker, nên khi bật MSW thì **không** đăng ký `sw.js` (PWA, push không thử được trong chế độ này) |
+| Kiểu dữ liệu API | Sinh từ `openapi.json` của BE bằng `openapi-typescript` (`npm run api:types`), không chép tay. Commit cả `lib/api/openapi.json` và `schema.d.ts`, vì repo FE không chứa mã BE. Đổi API: PR ở BE xuất `openapi.json` mới, PR ở FE chép file đó vào và chạy `npm run api:types` |
+| Chữ giao diện | Tiếng Nhật (`<html lang="ja">`), tất cả ở `lib/messages.ts`; component không viết chữ cứng. Câu chữ do khách duyệt |
+| Kiểu dáng | Tailwind CSS 4: dùng class tiện ích và token từ `@theme`; không viết màu, cỡ chữ cứng ngoài token. Component có hành vi phức tạp dựng trên Radix UI |
+| Chống XSS | Cấm `dangerouslySetInnerHTML` (lint `react/no-danger` ở mức lỗi). Nội dung do AI và người dùng tạo hiển thị dạng chữ thuần; nếu cần markdown thì không cho HTML thô. `href`/`src` lấy từ dữ liệu chỉ nhận `https:`. Không nhúng script bên thứ ba ngoài reCAPTCHA |
 | Server và Client Component | Trang và khung tĩnh là Server Component; phần dùng API của trình duyệt (quyền, push, cài) là Client Component (`'use client'`) |
 | Trạng thái theo trình duyệt | Dùng `useSyncExternalStore` (không `setState` đồng bộ trong `useEffect`; lint chặn) |
-| Thư mục | `components/<tính năng>/`, `lib/<tính năng>/`; route theo ý nghĩa tính năng, map đúng tài liệu/phiên bản; SD-T19 Home = T-09, Mypage = T-08. Không đổi nghĩa route chỉ vì mã AG cũ trùng số |
-| Import | `@/` từ thư mục gốc của app. Tệp trong `lib/` import lẫn nhau bằng đường dẫn tương đối có đuôi `.ts`, để chạy được `node --test` |
-| PWA | `lib/pwa/` và `components/pwa/`; quy tắc ở đặc tả PWA (không lưu HTML đã đăng nhập; push nào cũng phải hiện thông báo…) |
+| Thư mục | `components/<tính năng>/`, `lib/<tính năng>/`; màn của Talent đặt dưới `app/(talent)/` (URL ở gốc, không có tiền tố), màn của Manager dưới `app/admin/` (URL `/admin/...`) |
+| Import | `@/` từ thư mục gốc của repo |
+| Kiểm thử | Vitest: `lib/**/*.test.ts` (logic) và `components/**/*.test.tsx` (component, môi trường `jsdom`, Testing Library). Component có trạng thái hoặc tương tác (StateView, form, dialog) phải có test; test component dùng MSW (`msw/node`) khi cần dữ liệu |
+| PWA | `lib/pwa/` và `components/pwa/`; quy tắc ở `agent_spec/pwa-platform-spec/` (không lưu HTML đã đăng nhập; push nào cũng phải hiện thông báo…) |
 
-Thêm một màn: tạo `app/<route>/page.tsx`, component trong `components/<tính năng>/`, chữ trong `lib/messages.ts`, lời gọi BE trong `lib/api/<tính năng>.ts`.
+### 5.1. CSP (Content Security Policy – chính sách nguồn nội dung)
+
+Token đăng nhập nằm ở `localStorage` (SDK Supabase giữ phiên), nên FE đặt CSP để giới hạn nơi trang được tải script và gửi dữ liệu tới. CSP **tĩnh** trong `headers()` của `next.config.ts`: không dùng nonce (nonce cần `proxy.ts` và render động, không dùng chung được với `cacheComponents`), nên FE vẫn không có `proxy.ts`. Chuỗi dựng từ biến môi trường để mỗi môi trường đúng tên miền:
+
+```ts
+// next.config.ts (FE) — trong headers(), áp cho source: '/(.*)'
+const api = new URL(process.env.NEXT_PUBLIC_API_URL!).origin
+const supa = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin
+const dev = process.env.NODE_ENV === 'development'
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' blob: data: ${supa}`,
+  `media-src 'self' blob: ${supa}`,
+  `connect-src 'self' ${api} ${supa}`,
+  "font-src 'self'",
+  'frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/',
+  "worker-src 'self'", "manifest-src 'self'",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+  ...(dev ? [] : ['upgrade-insecure-requests']),   // local: FE https gọi BE http://localhost:8080, chỉ thị này sẽ đổi sang https và hỏng
+].join('; ')
+// headers: Content-Security-Policy = csp; X-Content-Type-Options = nosniff; Referrer-Policy = strict-origin-when-cross-origin
+```
+
+- Bật chặn ngay (`Content-Security-Policy`). Khi dựng khung FE, thử một lượt trên staging với DevTools mở: đăng ký (reCAPTCHA), đăng nhập tài năng, đăng nhập Manager + TOTP, cài PWA, tải lên và xem ảnh/video, đăng xuất. Không có vi phạm là xong.
+- `'unsafe-inline'` ở `script-src` là bắt buộc khi không có nonce (Next.js chèn script inline). CSP này chặn script tải từ tên miền lạ và gửi dữ liệu ra tên miền lạ, **không** chặn script chèn thẳng vào trang; phần đó dựa vào quy tắc "Chống XSS" ở bảng trên.
+- Vercel Preview: tắt Vercel Toolbar, hoặc thêm `https://vercel.live` vào `script-src` và `frame-src` chỉ khi `VERCEL_ENV=preview`.
+- Thêm dịch vụ ngoài mới ở FE (theo dõi lỗi, CDN ảnh…) thì sửa CSP trong cùng PR.
+
+Thêm một màn: tạo `app/(talent)/<route>/page.tsx` (Talent) hoặc `app/admin/<route>/page.tsx` (Manager), component trong `components/<tính năng>/`, chữ trong `lib/messages.ts`, lời gọi BE trong `lib/api/<tính năng>.ts`.
 
 ## 6. Biến môi trường
 
-| Biến | Ở đâu | Bắt buộc | Ý nghĩa |
-|---|---|---|---|
-| `NODE_ENV` | BE | Không (mặc định `development`) | `production` thì ẩn `/openapi.json` |
-| `PORT` | BE | Không (8080) | Cổng API |
-| `CORS_ORIGINS` | BE, `.env` gốc | Không | Địa chỉ FE được gọi API, cách nhau bằng dấu phẩy |
-| `DATABASE_URL` | `apps/api/.env` | **Có** | Supabase transaction pooler (6543) |
-| `DIRECT_URL` | `apps/api/.env` | Cho migration | Session pooler (5432) hoặc direct; chỉ Prisma CLI dùng |
-| `DATABASE_POOL_MAX`, `DATABASE_CA_CERT` | `apps/api/.env` | Không | Số kết nối mỗi tiến trình (1–20); CA thay thế |
-| `API_INSTANCES` | BE, `.env` gốc | Không (1) | Số tiến trình API trong PM2 cluster |
-| `NEXT_PUBLIC_API_URL` | FE (`.env.local`; compose: `PUBLIC_API_URL`) | Không (`http://localhost:8080`) | URL trình duyệt dùng gọi BE, **gắn lúc build** |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | FE (compose: `VAPID_PUBLIC_KEY`) | Cho push | Khóa công khai VAPID, gắn lúc build; phải trùng khóa BE dùng |
+### 6.1. FE: đặt trong Vercel (Project Settings → Environment Variables)
 
-Khóa bí mật (VAPID riêng, khóa Supabase, OpenAI…) thêm vào `config/env.ts` và `apps/api/.env` khi có module dùng. Không bao giờ đặt khóa bí mật trong biến `NEXT_PUBLIC_*`.
+Mọi biến FE là `NEXT_PUBLIC_*`, được **gắn vào mã lúc build**: đổi giá trị trên Vercel thì phải Redeploy. Chỉ chứa giá trị công khai. Local đặt trong `.env.local` của repo FE.
+
+| Biến | Bắt buộc | Ý nghĩa | Giá trị trên Vercel |
+|---|---|---|---|
+| `NEXT_PUBLIC_API_URL` | **Có** | URL trình duyệt dùng gọi BE | `https://api.<tên miền>` (nginx trên VPS), không có `/` cuối. Mặc định trong code là `http://localhost:8080`, nên quên đặt thì production gọi sai |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **Có** | Supabase Auth giữ/làm mới phiên | Khóa publishable, không phải secret key |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Cho push | Khóa công khai VAPID | Phải trùng `VAPID_PUBLIC_KEY` của BE |
+| `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` | Cho màn đăng ký | Khóa công khai reCAPTCHA v3 | Khóa tạo bằng tài khoản Google của khách |
+| `NEXT_PUBLIC_API_MOCKING` | Không | `enabled` thì bật MSW (chỉ khi `next dev`) | **Không đặt** trên Vercel (Production và Preview) |
+
+Tách giá trị theo môi trường Vercel: Production trỏ BE production; Preview trỏ BE staging.
+
+### 6.2. BE: đặt trong `.env` của repo BE trên VPS
+
+Biến cần cho tính năng auth (đăng nhập, đăng ký, TOTP, đặt lại mật khẩu, thư). Biến của tính năng khác thêm vào bảng này khi làm tính năng đó. `config/env.ts` kiểm, sai thì dừng khi khởi động. Chi tiết luồng auth ở `agent_spec/supabase-db-auth-spec/`.
+
+| Biến | Bắt buộc | Ý nghĩa |
+|---|---|---|
+| `NODE_ENV` | Không (mặc định `development`; compose đặt theo `APP_ENV`, mặc định `production`) | `production` thì ẩn `/openapi.json` và tắt các route `/api/v1/dev/...` |
+| `PORT` | Không (8080) | Cổng API; chỉ nginx gọi tới (`127.0.0.1:8080`), không mở ra Internet |
+| `API_INSTANCES` | Không (1) | Số tiến trình API trong PM2 cluster |
+| `CORS_ORIGINS` | **Có** | Địa chỉ FE được gọi API, cách nhau bằng dấu phẩy, so khớp chính xác: `https://app.<tên miền>` và địa chỉ staging. Dùng cho cả CORS và `requireOrigin` |
+| `TRUST_PROXY` | **Có** khi chạy sau nginx | Bật thì BE lấy IP client từ `X-Forwarded-For` do nginx ghi, để giới hạn đăng ký/đăng nhập theo IP thật (mục 7.3) |
+| `DATABASE_URL` | **Có** | LOGIN `talent_api` qua Supabase transaction pooler (6543); API từ chối chạy bằng role owner. Lưu bộ đếm sai mật khẩu, khóa tài khoản, giới hạn tần suất |
+| `DIRECT_URL` | Cho migration | Owner `postgres`, session pooler (5432) hoặc direct; chỉ service `migrate` dùng |
+| `DATABASE_POOL_MAX`, `DATABASE_CA_CERT` | Không | Số kết nối mỗi tiến trình (mặc định 5, tối đa 20); đường dẫn CA thay cho `certs/supabase-ca.crt` |
+| `SUPABASE_URL` | **Có** | URL project Supabase |
+| `SUPABASE_PUBLISHABLE_KEY` | **Có** | Khóa publishable: đăng nhập mật khẩu, kiểm JWT (`getClaims()`) |
+| `SUPABASE_SECRET_KEY` | **Có** | Khóa bí mật: tạo tài khoản khi duyệt đơn, đặt mật khẩu tạm, quản lý user. Chỉ ở BE |
+| `LOGIN_HMAC_KEY` | **Có** | 32 byte ngẫu nhiên, băm email cho bộ đếm sai mật khẩu. Đổi khóa = mất bộ đếm hiện tại |
+| `TALENT_SESSION_MAX_DAYS` | Không (30) | Hạn tuyệt đối phiên tài năng |
+| `MANAGER_IDLE_MINUTES` | Không (30) | Quản lý không thao tác quá số phút này thì phải đăng nhập lại |
+| `MANAGER_SESSION_MAX_HOURS` | Không (720) | Hạn tuyệt đối phiên quản lý |
+| `MFA_POLICY_VERSION` | Không (`totp-v1`) | Đổi khi đổi chính sách MFA; phiên cũ phải xác minh TOTP lại |
+
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | **Có** | SMTP của nhà cung cấp khách đã có. Mọi thư do BE gửi |
+| `MAIL_FROM` | **Có** | Người gửi, ví dụ `AI育成OS <no-reply@<tên miền của khách>>`; tên miền phải có SPF, DKIM |
+| `APP_PUBLIC_URL` | **Có** | Gốc URL FE, dùng dựng link trong thư (link đặt lại mật khẩu) |
+| `RECAPTCHA_SECRET_KEY` | **Có** | Khóa bí mật reCAPTCHA v3, kiểm ở BE khi nộp đơn |
+| `RECAPTCHA_MIN_SCORE` | Không (0.5) | Điểm tối thiểu để nhận đơn |
+| `REDIS_URL` | **Có** | Redis của compose; worker gửi thư kết quả đơn và mật khẩu tạm qua hàng đợi |
+
+Supabase Auth **không** gửi thư: không cấu hình SMTP hay template trong Supabase Dashboard. Link đặt lại mật khẩu do BE tạo bằng `auth.admin.generateLink` rồi gửi qua SMTP của BE (chi tiết ở `supabase-db-auth-spec/`).
+
+Không bao giờ đặt khóa bí mật trong biến `NEXT_PUBLIC_*` hoặc trong Environment Variables của Vercel: FE không cần khóa bí mật nào.
 
 ## 7. Chạy và triển khai
 
+### 7.1. Chạy local
+
 | Cách | Lệnh |
 |---|---|
-| Phát triển, từng app | `apps/api`: `npm run dev` (http://localhost:8080). `apps/web`: `npm run dev:https` (https://localhost:3000) |
-| Docker Compose (thư mục gốc) | `docker compose up -d --build`; chi tiết ở `DOCKER.md` |
-| VPS không dùng Docker | `apps/api`: `npm ci && npm run build && npx pm2 start ecosystem.config.cjs` |
-| Migration | `apps/api`: `npm run db:status`, `npm run db:migrate` (hoặc service `migrate` của compose) |
+| BE | Trong repo BE: `docker compose up -d redis` (thêm `--profile local-db up -d db` nếu dùng Postgres local), rồi `npm run dev` (http://localhost:8080) và `npm run worker` |
+| FE | Trong repo FE: `npm run dev:https` (https://localhost:3000), `NEXT_PUBLIC_API_URL=http://localhost:8080` |
+| Thử trên điện thoại | Đường hầm HTTPS (ngrok, cloudflared) tới FE và BE; thêm URL FE vào `CORS_ORIGINS` của BE |
+
+### 7.2. FE lên Vercel
+
+| Mục cấu hình | Giá trị |
+|---|---|
+| Root Directory | Gốc repo (mặc định) |
+| Framework | Next.js (tự nhận); Build Command `npm run build`; Install Command `npm ci` |
+| Node.js | 22.x (khớp Node 22.20 ở máy lập trình và VPS) |
+| Environment Variables | Mục 6.1, tách Production và Preview |
+| Tên miền | Gắn tên miền riêng cho Production; thêm đúng địa chỉ đó vào `CORS_ORIGINS` của BE |
+| Preview | Dùng một tên miền staging cố định, có trong `CORS_ORIGINS` của BE staging; không mở mẫu địa chỉ ký tự đại diện ở production |
+
+Vercel áp header từ `next.config.ts` (CSP, header bảo mật, `sw.js` không cache).
+
+### 7.3. BE lên VPS
+
+| Bước | Lệnh / việc |
+|---|---|
+| Chuẩn bị | Docker + Compose và nginx cài trên máy VPS; clone repo BE; `.env` theo mục 6.2, có `APP_ENV=production` |
+| Chạy | `docker compose up -d --build migrate api worker redis` (`db` chỉ khi dùng Postgres local) |
+| nginx | Cài trên máy VPS (không chạy trong compose), làm reverse proxy HTTPS trước `127.0.0.1:8080`; chứng chỉ Let's Encrypt lấy và tự gia hạn bằng certbot. Cấu hình bên dưới |
+| Migration | Service `migrate` của compose chạy tự động trước `api`; xem trạng thái: `docker compose run --rm migrate npm run db:status` |
+
+Cấu hình nginx bắt buộc:
+- Chứng chỉ HTTPS cho tên miền BE (certbot, tự gia hạn); chuyển HTTP sang HTTPS. Chỉ nginx mở cổng 80/443 ra Internet.
+- `proxy_pass http://127.0.0.1:8080`; giữ nguyên header `Origin` và `Authorization`.
+- Ghi `X-Forwarded-For` bằng `$remote_addr` (ghi đè, không nối giá trị client gửi lên) và bật `TRUST_PROXY` ở BE, để giới hạn đăng ký/đăng nhập tính theo IP thật của từng người.
+- Đường dẫn `…/runs/{id}/stream` (SSE): `proxy_buffering off`, `proxy_read_timeout` đủ dài, nếu không chữ trả lời bị dồn hoặc kết nối bị ngắt.
+- `client_max_body_size` khớp với giới hạn thân request của BE.
+
+Triển khai BE: `git pull` rồi `docker compose up -d --build migrate api worker redis`.
 
 ## 8. Kiểm thử
 
-| App | Lệnh | Phạm vi hiện có |
+| App | Lệnh | Phạm vi |
 |---|---|---|
-| BE | `npm test` (`node --test 'src/**/*.test.ts'`), `npm run typecheck` | App: health, dạng lỗi 404 và 500, CORS, OpenAPI, thiếu biến môi trường; cấu hình DB (TLS, cổng migration); push (lọc máy chủ đẩy, phân loại mã trả về) |
-| FE | `npm test` (`node --test 'lib/**/*.test.ts'`), `npm run lint`, `npm run build` | Nhận biết máy và trình duyệt; đọc lỗi của BE |
+| BE | `npm test` (`node --test 'src/**/*.test.ts'`), `npm run typecheck`; tất cả kiểm thử tự động trên Postgres tạm: `npm run test:local` | App, CORS, OpenAPI, biến môi trường, DB, push; Control Plane, runtime agent, morning task, MCP (tích hợp); chiều import (`architecture.test.ts`) |
+| FE | `npm test` (`vitest run`), `npm run lint`, `npm run build` | Logic trong `lib/` (nhận biết máy và trình duyệt, lớp gọi BE, định dạng); component có trạng thái hoặc tương tác |
 | Máy thật | Ca máy thật trong `pwa-platform-spec/CA_KIEM_THU_VI.md` | Cài, push, cập nhật, mất mạng trên iPhone và Android |
 
-Kiểm thử tích hợp với Postgres (`TEST_DATABASE_URL`, schema ngẫu nhiên cho mỗi lần chạy) thêm theo từng module khi có schema.
-
-## 9. Phân biệt lịch sử base, demo và nghiệp vụ
-
-Đợt dọn base 17/11 từng gỡ demo cũ. Sau đó repository đã bổ sung lại Auth/TOTP/PWA và các module demo OneDrive/Upload-Post; không dùng trạng thái “chưa có module gọi”, “sẽ làm lại đăng nhập” hoặc “dev hiện không có user” của snapshot cũ để mô tả hệ thống hiện tại.
-
-Bằng chứng code: `src/http/app.ts`, `src/container.ts`, các thư mục `modules/auth`, `modules/pwa`, `modules/onedrive`, `modules/upload-post` và adapter `infra/auth/supabase.ts`. Các route demo có cờ bật và bị chặn ở production. Chưa có worker trong Compose; MCP, AI Coach nghiệp vụ, thanh toán, email nghiệp vụ và các luồng duyệt không được coi là hoàn tất từ demo này.
-
-DB hiện hành tra `apps/api/PRISMA.md` và migration/schema trong repository; số bảng baseline lịch sử không bao gồm tự động mọi bảng demo phát sinh. Review tài liệu này không truy cập DB dev để xác nhận user, dữ liệu hoặc trạng thái migration đang chạy.
-
-## 10. Việc còn mở
-
-| Việc | Ghi chú |
-|---|---|
-| Nơi chứa FE (Vercel, CDN hay container trên VPS) | Nếu dùng CDN: `output: 'export'` và đặt header của `sw.js` ở nơi chứa |
-| HTTPS trên VPS | Cần reverse proxy có HTTPS cho webhook và PWA khi triển khai thật |
-| Bộ thành phần giao diện | Chọn theo màn SD hiện hành; không dùng mã AG như mã màn mới |
-| Sinh client API cho FE từ OpenAPI | Làm khi có module API đầu tiên |
-| Gói Supabase | Ảnh hưởng khóa đăng nhập (Q08 bộ Supabase), giới hạn phiên |
-| Triển khai BullMQ + Redis | Công nghệ đã chốt; còn phiên bản, cấu hình Redis/persistence, worker, retry/chống trùng và giám sát |
-| Vị trí API | Giữ backend trong `apps/api` theo quy ước repository; phương án Vercel trong báo cáo AI Core chưa phải quyết định thay kiến trúc |
-| Chính sách lưu media | QA No.8 cho phép Supabase/OneDrive; cần chốt cách chọn, quyền truy cập và retention, không tự yêu cầu lưu kép |
-| Người nhận thông báo | Đối chiếu QA No.87/88 với SD-M19; không gộp quyền thao tác chung thành nhận thông báo chung |
-| Cổng thanh toán và email | Provider còn mở; tách adapter, không coi rút câu giá khỏi QA là đã chốt thanh toán |
-| Phạm vi video và SDK AI | Giữ chênh lệch short/slideshow; thống nhất đề xuất AI Core/SDK trước cài thư viện |
-
-### Hồ sơ review bản 1.1
-
-Đã đọc lại QA đủ 5 sheet, KS 3 sheet và các nguồn liên quan: QA No.8/65/78–92, GJ19 và các trang PDF nêu ở mục 0; đối chiếu code/package/Compose hiện hành. Hash nguồn QA và trang nguồn tra [kiểm kê hiện hành](../docs/requirement-review/source-inventory-current.json), [hồ sơ tác động](../docs/requirement-review/corrections-2026-11-19/new-delivery-intake.json). Phân biệt FACT từ nguồn, suy luận tác động và đề xuất nội bộ trong từng dòng. Không kiểm lại live provider, phiên bản mới nhất trên mạng, hiệu năng, project Supabase hoặc chất lượng release. Không chạy migration, sửa SQL, nâng dependencies hoặc đổi code.
-
-Giữ các quyết định đã chốt; review này không ký Independent Verification, không làm G1–G8 PASS và không phê duyệt các ứng viên Q&A. BullMQ + Redis đã được người dùng chốt; nơi chạy API/worker vẫn là quyết định riêng.
+Dự án **không có CI**. Trước khi mở PR, người hoặc agent code chạy đủ ở máy: repo BE `npm run typecheck && npm test && npm run test:local`; repo FE `npm run lint && npm test && npm run build`. Ghi kết quả vào mô tả PR.

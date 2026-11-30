@@ -1,8 +1,6 @@
-> **Căn cứ nghiệp vụ cập nhật26/11:** [Q&A đã trả lời và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). Chỉ cập nhật tài liệu; trạng thái triển khai/DDL và các trigger chặn ghi giữ theo bằng chứng kỹ thuật hiện có. Không coi trả lời nghiệp vụ là phê duyệt schema hoặc mở ghi.
-
 # 09. Thiết kế kỹ thuật dữ liệu cho các miền cần hoàn thiện
 
-Phiên bản 1.0 · 25/11/2026 · Tác giả: Codex · **PROPOSAL — chưa review độc lập, chưa migrate**.
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 ## 1. Phạm vi và cách dùng
 
@@ -10,7 +8,7 @@ Phiên bản 1.0 · 25/11/2026 · Tác giả: Codex · **PROPOSAL — chưa revi
 
 [Hồ sơ quyết định](vector-decision-2026-11-26.json).
 
-Chọn phương án cho 12 nhóm được giao: agent, quyền/xác nhận, Challenge, memory/context, category/phân công, posting/autopost, media/OneDrive, video, billing, notifications, metrics và lifecycle/backup. Nền hiện có vẫn là 13 migration/53 bảng trong repository, chưa xác minh live DB. Các bảng đích không tự cộng vào số đã triển khai.
+Chọn phương án cho 12 nhóm được giao: agent, quyền/xác nhận, Challenge, memory/context, category/phân công, posting/autopost, media, video, billing, notifications, metrics và lifecycle/backup. Nền hiện có vẫn là 13 migration/53 bảng trong repository, chưa xác minh live DB. Các bảng đích không tự cộng vào số đã triển khai.
 
 FACT về yêu cầu và quyết định nguồn giữ tại [01](01_confirmed_requirements.md) và [hồ sơ cập nhật](decisions-update-2026-11-25.json). Toàn bộ tên bảng, kiểu cột, trạng thái kỹ thuật và protocol ở 09/10 là **PROPOSAL của đội**. Các mặc định vận hành là **ASSUMPTION** được ghi tại§14. Tech Lead quyết thiết kế; BA phân tuyến quyết định nghiệp vụ; provider kiểm capability; reviewer khác tác giả kiểm đúng phiên bản. Bản này không cấp các phê duyệt đó.
 
@@ -34,7 +32,7 @@ P là số đoạn XML của DOCX 0.3, không là số trang. Hash nguồn và g
 ## 2. Quyết định chung
 
 1. Dùng tiếp operation/outbox; Redis/BullMQ chỉ vận chuyển ID. Giữ execution/attempt/step, profile/instruction/history, posts/media/deliveries và inbox/push. Không tạo queue nghiệp vụ hay authentication authority thứ hai.
-2. Bảng mới ở `app_private`, bao gồm dữ liệu nghiệp vụ cần bảo vệ. Frontend gọi Hono API qua client chuẩn; model gọi tool allowlist, không nhận SQL hoặc credential tùy ý.
+2. Bảng mới ở `app_private`, bao gồm dữ liệu nghiệp vụ cần bảo vệ. Frontend gọi Hono API qua client chuẩn; model gọi tool allowlist, không nhận SQL hoặc credential tùy ý. **Ngoại lệ đề xuất 30/11 (P-27, `agent_spec/ai-core` ADR-18, yêu cầu của khách truyền đạt qua team ngày 30/11/2026, chưa ghi trong Q&A表):** riêng trợ lý Manager được kết nối thẳng MCP chính thức của Supabase ở chế độ `read_only` và chạy câu `SELECT` do model viết (`execute_sql`); vẫn không nhận credential, không ghi; worker lọc SQL theo chữ (không thay được quyền DB) và ghi `db_read_logs`.
 3. Bảng mới dùng UUID; timestamps UTC `timestamptz`; ngày nghiệp vụ có timezone rõ. Asia/Tokyo là mặc định kỹ thuật đề xuất. Aggregate sửa được có version/CAS và trigger tăng đúng 1. History/receipt bất biến; sửa sai bằng revision hoặc compensating event.
 4. FK kiểm tồn tại; FK kép kiểm đúng owner khi có candidate key. Scope đa hình, JSON typed refs và loại actor cần service/constraint trigger trong transaction. Không CHECK bằng subquery hoặc hàm đọc bảng khác. CHECK phải xử lý NULL tường minh, không để UNKNOWN được coi như dữ liệu hợp lệ.
 5. JSONB chỉ dùng cho nội dung có schema kiểm soát: manifest, evidence, scenario và payload chuẩn hóa. State, uniqueness, quyền và quan hệ cần FK không giao cho JSON/model tự chứng minh.
@@ -95,6 +93,7 @@ State này là thiết kế đích, cần migration CHECK/task profile. Timeout/
 | Policy publisher | Xuất bản/thu hồi policy theo artifact được duyệt; audit và CAS | Model/API tự phê duyệt hoặc đổi nội dung policy cũ |
 | Retention worker | Quyền theo purge plan cụ thể và receipt | DELETE toàn cục, owner bypass |
 | Reporting | SELECT read model đã redact | DML, token/raw prompt |
+| Supabase MCP (chính thức, đề xuất P-27) | Do Supabase quản lý: user Postgres chỉ đọc khi `read_only=true`; mình chỉ giới hạn được project, nhóm công cụ và lọc SQL ở worker | Không chặn được bảng/cột ở tầng DB; không dùng `hostedMcpTool`; token PAT chỉ ở env |
 
 Tên role chi tiết theo 10/manifest khi viết migration; role hiện tại talent_runtime chưa chứng minh đã tách quyền. Dispatcher không được thừa kế command writer. Manager active/MFA/session phải kiểm mỗi request. MCP grant kiểm revocation và scope ở query/prepare/confirm/commit; không dùng user_metadata làm quyền, không lưu bearer/refresh token trong proposal. OAuth issuer/client và token lifecycle cần POC, không tạo authorization server giả từ một bảng grant.
 
@@ -128,13 +127,14 @@ Observation phân biệt manager_fact/explicit_user/ai_inference, có source ref
 
 Manifest ghi ID/version/hash/asOf cho profile/readiness/instruction/category/goal/metrics/memory/persona và post/media liên quan. Typed ref kiểm owner/scope khi build và consumption; manifest private. Missing/stale metrics có nhãn trước model. Public news cache chỉ dữ liệu công khai; personalization không đặt shared cache. News giữ URL/publishedAt/fetchedAt/hash trong manifest. Trước mắt không dùng vector/embedding theo quyết định26/11; memory vẫn lưu và đọc bằng SQL. Finetune không thuộc thiết kế này.
 
-## 6. Media, chat và OneDrive
+## 6. Media và chat
+
+Nơi lưu byte ảnh/video: **Supabase Storage private, bản gốc lâu dài** (quyết định người dùng 30/11/2026). Không có OneDrive.
 
 Logical asset giữ ở media_assets; immutable byte version ở media_asset_versions. Upload intent chọn server key theo Talent/operation và cap size/type/expiry; complete kiểm bytes/MIME/hash/owner. Không tin client success. Chỉ validated version mới ready; signed URL không là canonical ref. Không fetch URL hồ sơ tùy ý.
 
 agent_entry_resources dùng typed FK cho media/post/Challenge/video/command và position. Body không chứa byte/token/signed URL bền. Reload/đổi thiết bị qua cùng API; mỗi lần ký read URL kiểm quyền lại. Model không chọn local path/bucket. Media analysis gắn asset version/pipeline/model, có unsupported/failed/unknown; video cần POC preprocessing, không ghi“đã xem video” từ metadata.
 
-Document export dùng logical key Talent/kind/sourceRevision, render DB version→hash→provider write→receipt. Nếu hỗ trợ ETag thì ghi có precondition; không cho version cũ overwrite mới. Unknown đối soát item/hash trước retry. agent_profile_exports vẫn latest profile projection; document_exports lưu history và loại khác. Không đọc file edit ngược ghi đè DB. Nơi lưu byte media theo adapter Supabase/OneDrive đã kiểm, không buộc byte vào Postgres từ QA101.
 
 ## 7. Posting/autopost và kế hoạch từng SNS
 

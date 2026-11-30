@@ -1,7 +1,7 @@
 // Coach Configuration vocabulary (agent_spec/ai-core/DATABASE_DESIGN.md §3.6): profile fields the AI may read and the
 // eight instruction situations of YK3 §2-4-14. Owned by this module; the AI Core and the Control Plane handlers import it.
 
-// ---- Profile allowlist (report §7.2 profile.prepare). Labels are the Japanese headings shown to the model, the UI and OneDrive.
+// ---- Profile allowlist (report §7.2 profile.prepare). Labels are the Japanese headings shown to the model and the UI.
 export const PROFILE_FIELDS = { profile: 'プロフィール', direction: '方向性', hobbiesSkills: '趣味・特技', futureGoal: '将来の目標', tone: '口調・話し方' } as const
 export type ProfileField = keyof typeof PROFILE_FIELDS
 export type Profile = Partial<Record<ProfileField, string>>

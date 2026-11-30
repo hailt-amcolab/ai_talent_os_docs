@@ -100,7 +100,7 @@ Cột "Kết luận" lấy từ cột CR判定 (đánh giá thay đổi) và c�
 | Nhóm | Các CR | Kết luận | Việc của mình |
 |---|---|---|---|
 | **Ngoài báo giá, nhưng bù bằng phần bị cắt nên không thu thêm** | CR-01 tự đăng ký; CR-09 quản lý gửi tư liệu và tạo video thay tài năng (phí video tính vào hóa đơn của tài năng đó) | Làm ở SP1 | 1-4; 6-3, 5-1 (đóng B8) |
-| **Trong phạm vi** (chi tiết hóa của SOW) | CR-02 ba chủ đề; CR-03 trả lại kèm lý do; CR-04 hai loại video; CR-05 tìm tin tức; CR-06 màn sửa bài dính từ cấm; CR-07 màn cài đặt chung; CR-08 thông báo đạt mục tiêu và thu lỗi; CR-10 lưu ảnh và video ở OneDrive | Làm ở SP1 | Như mục 2 |
+| **Trong phạm vi** (chi tiết hóa của SOW) | CR-02 ba chủ đề; CR-03 trả lại kèm lý do; CR-04 hai loại video; CR-05 tìm tin tức; CR-06 màn sửa bài dính từ cấm; CR-07 màn cài đặt chung; CR-08 thông báo đạt mục tiêu và thu lỗi; CR-10 lưu ảnh và video ở OneDrive (nay: Supabase Storage, quyết định người dùng 30/11/2026) | Làm ở SP1 | Như mục 2 |
 | **Cắt bớt so với báo giá** (bù cho CR-01, CR-09) | CR-11 bỏ phân loại trả phí và miễn phí; CR-12 bỏ trần tháng tạo video; CR-13 một loại quản lý; CR-14 bỏ người duyệt chỉ định cho từng tài năng; CR-15 bỏ tự đăng lại; CR-16 bỏ trần phí AI | Không làm | Khớp SCD |
 | **Thay đổi (CR) thật, chưa làm tới khi khách quyết** | CR-17 nhóm tài năng (カテゴリー) M-10; CR-18 màn chỉ thị cho AI M-11; CR-19 gửi yêu cầu duyệt cho quản lý phụ trách nhóm; CR-20 nhiều tài khoản trên một mạng; CR-21 tài năng sửa chữ trực tiếp; CR-22 màn theo dõi thử thách và yếu tố trò chơi (thử thách ghi trong file cho AI đọc vẫn trong phạm vi); CR-23 video tự làm, mỗi ngày 1 video thành bản nháp; CR-24 hội thoại riêng tư (nếu khách chọn B ở No.7); CR-25 AMCOLAB làm 画面定義書 (tài liệu định nghĩa màn hình) (nếu khách chọn B ở No.68) | Chờ No.50 | Không giao agent làm các phần này (mục 5) |
 
@@ -116,7 +116,7 @@ Cột "Kết luận" lấy từ cột CR判定 (đánh giá thay đổi) và c�
 | 4 | Công ty thanh toán và việc thu số tiền thay đổi hằng tháng | Chờ |
 | 6 | Duyệt theo quản lý phụ trách nhóm | Chuyển sang CR-19 |
 | 7 | Quản lý xem hội thoại hay hội thoại riêng tư | **Đã đóng 17/11:** quản lý xem toàn bộ hội thoại, tài năng được báo lần đầu mở ứng dụng (確認13, 42). Không làm CR-24 |
-| 8 | Lưu ở OneDrive (đã chốt). **Hỏi thêm:** tenant Microsoft 365 của アデッソ có cho tạo liên kết chia sẻ "mọi người có liên kết đều xem được" không. Nếu không thì dùng nơi lưu tạm trong lúc gửi (CR-10 phương án B) | Thiết kế hiện tại (tải lên Supabase Storage, fal.ai và Upload-Post lấy tệp từ bản tạm) **đã là phương án B**. Không cần liên kết công khai của OneDrive |
+| 8 | Lưu ở OneDrive (đã chốt lúc đó; QA No.8 bản 19/11 cho phép Supabase hoặc OneDrive; từ 30/11/2026 chọn Supabase Storage, câu hỏi liên kết chia sẻ OneDrive dưới đây không còn cần). **Hỏi thêm:** tenant Microsoft 365 của アデッソ có cho tạo liên kết chia sẻ "mọi người có liên kết đều xem được" không. Nếu không thì dùng nơi lưu tạm trong lúc gửi (CR-10 phương án B) | Thiết kế hiện tại (tải lên Supabase Storage, fal.ai và Upload-Post lấy tệp từ bản tạm) **đã là phương án B**. Không cần liên kết công khai của OneDrive |
 | 23 | Nhiều tài khoản trên một mạng | Chuyển sang CR-20 |
 | 24 | Ứng dụng tin nhắn Instagram đang chạy | Trùng I1 |
 | 25 | Giờ nhắn buổi sáng chung hay theo từng tài năng. "URL mời hạn 7 ngày" đổi thành hạn mật khẩu tạm (No.65) | Trùng S07-07 (một phần) |

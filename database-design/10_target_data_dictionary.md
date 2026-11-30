@@ -1,10 +1,6 @@
-> **Căn cứ nghiệp vụ cập nhật26/11:** [Q&A đã trả lời và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). Chỉ cập nhật tài liệu; trạng thái triển khai/DDL và các trigger chặn ghi giữ theo bằng chứng kỹ thuật hiện có. Không coi trả lời nghiệp vụ là phê duyệt schema hoặc mở ghi.
-
 # 10. Từ điển dữ liệu đích — đề xuất kỹ thuật
 
-> **26/11/2026 — không dùng vector:** Tập bảng đích không bổ sung embedding/vector index hoặc pipeline embedding. Memory/context tiếp tục bằng SQL; xem [quyết định](vector-decision-2026-11-26.json).
-
-Phiên bản1.0 · 25/11/2026 · **PROPOSAL, chưa có migration/catalog đích**. Chọn phương án và transaction tại [09](09_technical_design.md). Dữ liệu máy đọc tại [contract JSON](technical-design-contracts-2026-11-25.json).
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 NEW là bảng đề xuất mới. EXTEND chỉ liệt kê cột bổ sung/đổi constraint trên bảng hiện có; các cột cũ vẫn theo05 và SQL migration. Không thêm các bảng này vào generator vật lý trước khi có DDL. FK đều RESTRICT; column nullable ghi rõ. UUID cho bảng mới là lựa chọn kỹ thuật, không yêu cầu khách.
 
@@ -26,14 +22,14 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 | Miền | Bảng đề xuất mới/mở rộng |
 |---|---|
-| agent | `app_private.ai_executions`, `app_private.agent_steps` |
-| authorization | `app_private.agent_change_proposals`, `app_private.agent_commands`, `app_private.mcp_grants`, `app_private.policy_revisions` |
+| agent | Đã có trong DB (xem 05): `agent_conversations`, `agent_runs`, `agent_session_items`, `ai_task_runs`, `business_proposals`, `business_commands`, `idempotency_requests`, `talent_profiles`(+versions), `ai_instructions`(+versions), `mcp_grants`, `db_read_logs` |
+| authorization | `app_private.policy_revisions` |
 | provider | `app_private.provider_effects`, `app_private.provider_effect_attempts`, `app_private.provider_callbacks`, `app_private.provider_capability_revisions` |
-| registry | `app_private.categories`, `app_private.talent_category_memberships`, `app_private.talent_manager_assignments`, `app_private.agent_instructions`, `app_private.instruction_test_runs`, `app_private.talent_profile_readiness` |
-| memory | `app_private.context_manifests`, `app_private.memory_observations` |
+| registry | `app_private.categories`, `app_private.talent_category_memberships`, `app_private.talent_manager_assignments`, `app_private.talent_profile_readiness` |
+| memory | `app_private.context_manifests`, `app_private.talent_memories` |
 | challenge | `app_private.challenges`, `app_private.challenge_events` |
-| media | `public.media_assets`, `app_private.media_asset_versions`, `app_private.media_upload_intents`, `app_private.agent_entry_resources`, `app_private.media_analyses`, `app_private.document_exports` |
-| posting | `app_private.talent_posting_preferences`, `app_private.auto_post_periods`, `app_private.auto_post_period_media`, `public.posts`, `app_private.post_content_revisions`, `app_private.post_reviews`, `app_private.ng_rule_revisions`, `app_private.post_ng_checks`, `app_private.post_delivery_plans`, `public.social_accounts` |
+| media | `public.media_assets`, `app_private.media_asset_versions`, `app_private.media_upload_intents`, `app_private.agent_entry_resources`, `app_private.media_analyses` |
+| posting | `public.talents` (trạng thái), `app_private.talent_posting_preferences`, `app_private.auto_post_periods`, `app_private.auto_post_period_media`, `public.posts`, `app_private.post_content_revisions`, `app_private.post_reviews`, `app_private.ng_rule_revisions`, `app_private.post_ng_checks`, `app_private.post_delivery_plans`, `public.social_accounts` |
 | video | `app_private.video_proposals`, `app_private.video_cost_consents`, `public.video_generations` |
 | billing | `app_private.price_revisions`, `app_private.billing_agreements`, `app_private.billing_cycles`, `app_private.video_usage_entries`, `app_private.billing_charge_lines`, `app_private.billing_invoices`, `app_private.payment_attempts`, `app_private.payment_settlements` |
 | cost | `app_private.ai_price_revisions` |
@@ -42,145 +38,6 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 | lifecycle | `app_private.talent_status_events`, `app_private.lifecycle_actions`, `app_private.retention_cases`, `app_private.retention_receipts`, `app_private.backup_restore_runs` |
 | audit | `public.activity_logs` |
 | enrollment | `app_private.application_consents` |
-
-## app_private.ai_executions
-
-**EXTEND · agent · Aggregate/projection có version.
-
-| Cột | Kiểu | NULL | Ý nghĩa |
-|---|---|---|---|
-| `policy_revision` | `text` | Có | Policy version resolved for task |
-| `cursor` | `bigint` | Có | Next durable step |
-| `execution_generation` | `bigint` | Không | Distinguish explicit retry generation |
-
-**Invariant bắt buộc:**
-
-- Agent and legacy task profiles have separate CHECK shapes; task revision fixes ledger mode.
-- Actor/channel/conversation and target scope must match; system batch has no user conversation.
-- Only running owns lease; waiting releases lease; unknown blocks blind replay.
-- Use existing idempotent operation and current wake event, not a second queue.
-
-**Khóa ngoại:**
-
-- `(policy_revision)` → `app_private.policy_revisions(revision)`, ON DELETE RESTRICT.
-
-**Khóa/chỉ mục theo query:**
-
-- Existing active conversation unique; lease_until,id partial running; task_key,state,created_at
-
-## app_private.agent_steps
-
-**EXTEND · agent · Aggregate/projection có version.
-
-| Cột | Kiểu | NULL | Ý nghĩa |
-|---|---|---|---|
-| `tool_schema_revision` | `text` | Có | Tool contract |
-| `input_hash` | `char(64)` | Có | Canonical input |
-| `output_hash` | `char(64)` | Có | Stored output |
-| `price_revision_id` | `uuid` | Có | Cost basis |
-
-**Invariant bắt buộc:**
-
-- Model/tool shape CHECK; same-run composite FKs for attempt and source step; source must be model kind (trigger).
-- Unique execution+sequence and source_model_step+call_id; prepared->calling durable before HTTP.
-- usage_state known does not require known price; monetary amount NULL until priced.
-
-**Khóa ngoại:**
-
-- `(price_revision_id)` → `app_private.ai_price_revisions(id)`, ON DELETE RESTRICT.
-
-**Khóa/chỉ mục theo query:**
-
-- execution_id,sequence; provider,provider_request_ref partial not null
-
-## app_private.agent_change_proposals
-
-**EXTEND · authorization · Aggregate/projection có version.
-
-| Cột | Kiểu | NULL | Ý nghĩa |
-|---|---|---|---|
-| `client_id` | `text` | Có | MCP client identity |
-| `grant_id` | `uuid` | Có | Inbound delegated grant |
-| `policy_revision` | `text` | Có | Policy snapshot |
-| `target_version_hash` | `char(64)` | Có | All resource versions covered |
-
-**Invariant bắt buộc:**
-
-- MCP channel requires client_id/grant_id; UI channel requires verified server session binding in command context.
-- Immutable actor/scope/patch/hash/base version/policy/grant after prepared; edits create new proposal.
-- DB clock expiry; only same actor confirms; consume once; verify grant again at commit.
-
-**Khóa ngoại:**
-
-- `(grant_id)` → `app_private.mcp_grants(id)`, ON DELETE RESTRICT.
-- `(policy_revision)` → `app_private.policy_revisions(revision)`, ON DELETE RESTRICT.
-
-**Khóa/chỉ mục theo query:**
-
-- actor_user_id,state,expires_at; grant_id
-
-## app_private.agent_commands
-
-**EXTEND · authorization · History/receipt bất biến; SELECT/INSERT cho writer.
-
-| Cột | Kiểu | NULL | Ý nghĩa |
-|---|---|---|---|
-| `idempotency_key` | `text` | Có | Logical action identity |
-| `command_state` | `text` | Có | committed or denied |
-| `result` | `jsonb` | Có | Strict receipt |
-| `tool_step_id` | `uuid` | Có | Source tool result |
-| `policy_revision` | `text` | Có | Policy used |
-
-**Invariant bắt buộc:**
-
-- Widen existing proposal_id to nullable only for commands not needing Manager approval.
-- Unique idempotency_key after backfill; same key+different hash returns409; proposal remains unique when present.
-- Mutation, command receipt, proposal consume, tool result, audit and outbox commit together.
-- Kind allowlist per command; no generic SQL mutation; MCP commands can omit execution.
-- idempotency_key NOT NULL for new task revisions; legacy nullable only until explicit backfill/constraint wave.
-
-**Khóa ngoại:**
-
-- `(tool_step_id)` → `app_private.agent_steps(id)`, ON DELETE RESTRICT.
-- `(policy_revision)` → `app_private.policy_revisions(revision)`, ON DELETE RESTRICT.
-
-**Khóa/chỉ mục theo query:**
-
-- Unique idempotency_key; proposal unique; execution_id; tool_step_id
-
-## app_private.mcp_grants
-
-**NEW · authorization · Aggregate/projection có version.
-
-| Cột | Kiểu | NULL | Ý nghĩa |
-|---|---|---|---|
-| `id` | `uuid` | Không | PK, gen_random_uuid() |
-| `created_at` | `timestamptz` | Không | DB clock; default now() |
-| `version` | `bigint` | Không | CAS; default1, tăng đúng1 mỗi UPDATE |
-| `updated_at` | `timestamptz` | Không | DB clock |
-| `actor_user_id` | `uuid` | Không | Verified Manager principal |
-| `client_id` | `text` | Không | OAuth client |
-| `external_grant_ref` | `text` | Không | Issuer-scoped identity |
-| `issuer` | `text` | Không | Trusted issuer |
-| `scopes` | `jsonb` | Không | Strict capability set |
-| `subject_talent_id` | `uuid` | Có | Optional narrower Talent |
-| `security_version` | `bigint` | Không | Invalidate prior authority |
-| `expires_at` | `timestamptz` | Không | DB check |
-| `revoked_at` | `timestamptz` | Có | Revocation |
-
-**Invariant bắt buộc:**
-
-- Unique issuer+external_grant_ref; no bearer or refresh tokens here.
-- Current Manager active + current AAL2 policy + grant scope checked at query/prepare/confirm/commit; JWT claims alone insufficient.
-
-**Khóa ngoại:**
-
-- `(actor_user_id)` → `app_private.auth_principals(auth_user_id)`, ON DELETE RESTRICT.
-- `(subject_talent_id)` → `public.talents(id)`, ON DELETE RESTRICT.
-
-**Khóa/chỉ mục theo query:**
-
-- Unique issuer,external_grant_ref; actor_user_id,revoked_at,expires_at
 
 ## app_private.provider_effects
 
@@ -414,64 +271,6 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 - Partial unique talent_id where valid_to null; manager_id,valid_to,talent_id
 
-## app_private.agent_instructions
-
-**EXTEND · registry · Aggregate/projection có version.
-
-| Cột | Kiểu | NULL | Ý nghĩa |
-|---|---|---|---|
-| `category_id` | `uuid` | Có | Canonical category when scope category |
-| `display_name` | `text` | Có | UI label |
-
-**Invariant bắt buộc:**
-
-- Replace category_not_ready CHECK only after catalog and adapter complete.
-- CHECK scope_kind category iff category_id non-null and scope_id=category_id; talent scope matches talent_id; global all subject IDs null.
-- Existing partial unique scope+situation retained; no active duplicate instruction.
-
-**Khóa ngoại:**
-
-- `(category_id)` → `app_private.categories(id)`, ON DELETE RESTRICT.
-
-**Khóa/chỉ mục theo query:**
-
-- category_id,situation
-
-## app_private.instruction_test_runs
-
-**NEW · registry · Aggregate/projection có version.
-
-| Cột | Kiểu | NULL | Ý nghĩa |
-|---|---|---|---|
-| `id` | `uuid` | Không | PK, gen_random_uuid() |
-| `created_at` | `timestamptz` | Không | DB clock; default now() |
-| `version` | `bigint` | Không | CAS; default1, tăng đúng1 mỗi UPDATE |
-| `updated_at` | `timestamptz` | Không | DB clock |
-| `actor_user_id` | `uuid` | Không | Manager |
-| `talent_id` | `uuid` | Không | Sandbox subject |
-| `candidate_hash` | `char(64)` | Không | Unsaved input |
-| `candidate` | `jsonb` | Không | Strict scope/situation/text |
-| `context_manifest` | `jsonb` | Không | Source versions |
-| `execution_id` | `uuid` | Có | Agent sandbox task |
-| `state` | `text` | Không | pending/running/succeeded/failed/unknown |
-| `result` | `jsonb` | Có | Redacted example |
-| `expires_at` | `timestamptz` | Không | Technical retention limit |
-
-**Invariant bắt buộc:**
-
-- No live instruction mutation or publish/video/payment effects; sandbox tool allowlist read-only.
-- Usage is real and counted to Adesso; test result is not confirmation for production save.
-
-**Khóa ngoại:**
-
-- `(actor_user_id)` → `app_private.auth_principals(auth_user_id)`, ON DELETE RESTRICT.
-- `(talent_id)` → `public.talents(id)`, ON DELETE RESTRICT.
-- `(execution_id)` → `app_private.ai_executions(id)`, ON DELETE RESTRICT.
-
-**Khóa/chỉ mục theo query:**
-
-- actor_user_id,created_at desc; execution_id
-
 ## app_private.talent_profile_readiness
 
 **NEW · registry · History/receipt bất biến; SELECT/INSERT cho writer.
@@ -534,7 +333,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 - talent_id,as_of desc; manifest_hash
 
-## app_private.memory_observations
+## app_private.talent_memories
 
 **NEW · memory · Aggregate/projection có version.
 
@@ -566,9 +365,9 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 **Khóa ngoại:**
 
 - `(talent_id)` → `public.talents(id)`, ON DELETE RESTRICT.
-- `(supersedes_id)` → `app_private.memory_observations(id)`, ON DELETE RESTRICT.
+- `(supersedes_id)` → `app_private.talent_memories(id)`, ON DELETE RESTRICT.
 - `(invalidated_by)` → `app_private.auth_principals(auth_user_id)`, ON DELETE RESTRICT.
-- `(source_execution_id)` → `app_private.ai_executions(id)`, ON DELETE RESTRICT.
+- `(source_execution_id)` → `app_private.agent_runs(id)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
 
@@ -600,6 +399,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 **Invariant bắt buộc:**
 
+- Mỗi Talent chỉ có tối đa một thử thách ở `accepted` hoặc `assessment_pending` (unique partial index theo `talent_id`); chỉ xét đạt với loại đếm được (BR-14-08).
 - Unique(id,talent_id); ends_at>starts_at when both known; accepted specification immutable, change requires new challenge linked in specification.
 - Multiple concurrent instances allowed structurally; no invented one-active cap.
 - Unknown measurement/streak/partial-SNS rules -> assessment_pending, not model-confirmed completion.
@@ -607,7 +407,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 **Khóa ngoại:**
 
 - `(talent_id)` → `public.talents(id)`, ON DELETE RESTRICT.
-- `(source_execution_id)` → `app_private.ai_executions(id)`, ON DELETE RESTRICT.
+- `(source_execution_id)` → `app_private.agent_runs(id)`, ON DELETE RESTRICT.
 - `(context_manifest_id)` → `app_private.context_manifests(id)`, ON DELETE RESTRICT.
 - `(assessment_policy_revision)` → `app_private.policy_revisions(revision)`, ON DELETE RESTRICT.
 
@@ -644,8 +444,8 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 - `(challenge_id,talent_id)` → `app_private.challenges(id,talent_id)`, ON DELETE RESTRICT.
 - `(actor_user_id)` → `app_private.auth_principals(auth_user_id)`, ON DELETE RESTRICT.
-- `(source_entry_id)` → `app_private.agent_entries(id)`, ON DELETE RESTRICT.
-- `(command_id)` → `app_private.agent_commands(id)`, ON DELETE RESTRICT.
+- `(source_entry_id)` → `app_private.agent_session_items(id)`, ON DELETE RESTRICT.
+- `(command_id)` → `app_private.business_commands(id)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
 
@@ -684,7 +484,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 | `asset_id` | `uuid` | Không | Logical asset |
 | `talent_id` | `uuid` | Không | Owner |
 | `revision` | `bigint` | Không | Immutable content |
-| `storage_provider` | `text` | Không | supabase/onedrive |
+| `storage_provider` | `text` | Không | supabase (chỉ Supabase Storage) |
 | `container_ref` | `text` | Không | Bucket or drive |
 | `object_ref` | `text` | Không | Key or item ID |
 | `provider_version_ref` | `text` | Có | ETag/version |
@@ -772,12 +572,12 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 **Khóa ngoại:**
 
-- `(entry_id)` → `app_private.agent_entries(id)`, ON DELETE RESTRICT.
+- `(entry_id)` → `app_private.agent_session_items(id)`, ON DELETE RESTRICT.
 - `(media_version_id,talent_id)` → `app_private.media_asset_versions(id,talent_id)`, ON DELETE RESTRICT.
 - `(post_id,talent_id)` → `public.posts(id,talent_id)`, ON DELETE RESTRICT.
 - `(challenge_id,talent_id)` → `app_private.challenges(id,talent_id)`, ON DELETE RESTRICT.
 - `(video_generation_id,talent_id)` → `public.video_generations(id,talent_id)`, ON DELETE RESTRICT.
-- `(command_id)` → `app_private.agent_commands(id)`, ON DELETE RESTRICT.
+- `(command_id)` → `app_private.business_commands(id)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
 
@@ -810,46 +610,11 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 **Khóa ngoại:**
 
 - `(media_version_id,talent_id)` → `app_private.media_asset_versions(id,talent_id)`, ON DELETE RESTRICT.
-- `(execution_id)` → `app_private.ai_executions(id)`, ON DELETE RESTRICT.
+- `(execution_id)` → `app_private.agent_runs(id)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
 
 - Unique media_version_id,pipeline_revision,model; state,created_at
-
-## app_private.document_exports
-
-**NEW · media · Aggregate/projection có version.
-
-| Cột | Kiểu | NULL | Ý nghĩa |
-|---|---|---|---|
-| `id` | `uuid` | Không | PK, gen_random_uuid() |
-| `created_at` | `timestamptz` | Không | DB clock; default now() |
-| `version` | `bigint` | Không | CAS; default1, tăng đúng1 mỗi UPDATE |
-| `updated_at` | `timestamptz` | Không | DB clock |
-| `talent_id` | `uuid` | Không | Subject |
-| `document_kind` | `text` | Không | profile/instructions/goals/metrics/memory |
-| `source_revision_ref` | `text` | Không | DB version/hash |
-| `content_hash` | `char(64)` | Không | Rendered bytes |
-| `effect_id` | `uuid` | Không | Export effect |
-| `container_ref` | `text` | Có | Drive |
-| `item_ref` | `text` | Có | Item |
-| `provider_version_ref` | `text` | Có | ETag |
-| `state` | `text` | Không | pending/exported/failed/unknown |
-| `exported_at` | `timestamptz` | Có | Receipt |
-
-**Invariant bắt buộc:**
-
-- Unique talent+document_kind+source_revision_ref; projection only, never read file back to replace authoritative DB.
-- Existing agent_profile_exports remains latest-profile projection and is updated from successful receipt.
-
-**Khóa ngoại:**
-
-- `(talent_id)` → `public.talents(id)`, ON DELETE RESTRICT.
-- `(effect_id)` → `app_private.provider_effects(id)`, ON DELETE RESTRICT.
-
-**Khóa/chỉ mục theo query:**
-
-- Unique talent_id,document_kind,source_revision_ref; state,created_at
 
 ## app_private.talent_posting_preferences
 
@@ -947,12 +712,27 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 - Unique period_id,media_version_id; period_id,removed_at
 
+## public.talents
+
+**EXTEND · posting/billing.
+
+| Cột | Kiểu | NULL | Ý nghĩa |
+|---|---|---|---|
+| `status` | `text` | Không | `before_use` 利用前, `in_use` 利用中, `payment_waiting` 支払い待ち (thu lại phí lỗi: dừng AI coach, tạo video, đăng bài; vẫn đăng nhập được để đổi phương thức thanh toán; trả thành công thì về `in_use`; BR-11-05, QA No.63/86), `ended` 利用終了 (không quay lại `in_use`, BR-12-03). Thay CHECK 3 giá trị cũ |
+| `profile_completed_at` | `timestamptz` | Có | Lúc Manager bấm 「登録完了」 ở M-08; chưa có thì AI chưa đưa 投稿案 (BR-02-05, QA No.54). Có thể đặt ở `talent_profile_readiness` thay vì cột này |
+
+**Invariant bắt buộc:**
+
+- `ended` là trạng thái cuối; chuyển trạng thái ghi `talent_status_events`.
+- `payment_waiting` chỉ áp cho `account_type='talent'`; tài khoản công ty không trả phí (BR-15-05).
+
 ## public.posts
 
 **EXTEND · posting · Aggregate/projection có version.
 
 | Cột | Kiểu | NULL | Ý nghĩa |
 |---|---|---|---|
+| `status` | `text` | Không | 8 trạng thái (BR-06-08): `draft` 投稿案, `awaiting_approval` 承認待ち, `returned` 差し戻し, `scheduled` 予約済み, `on_hold` 停止中のため保留, `published` 投稿済み, `failed` 失敗 (kết quả từng SNS ở `post_deliveries`), `not_posted` 投稿しない. Thay CHECK 6 giá trị cũ; bỏ `cancelled`: hủy lịch đưa bài về `draft` (BR-06-04) |
 | `current_revision_id` | `uuid` | Có | Exact editable content |
 | `auto_post_period_id` | `uuid` | Có | Optional period |
 | `source_kind` | `text` | Có | daily/autopost/office |
@@ -970,7 +750,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 - `(current_revision_id)` → `app_private.post_content_revisions(id)`, ON DELETE RESTRICT.
 - `(auto_post_period_id)` → `app_private.auto_post_periods(id)`, ON DELETE RESTRICT.
-- `(topic_source_entry_id)` → `app_private.agent_entries(id)`, ON DELETE RESTRICT.
+- `(topic_source_entry_id)` → `app_private.agent_session_items(id)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
 
@@ -1005,7 +785,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 - `(post_id,talent_id)` → `public.posts(id,talent_id)`, ON DELETE RESTRICT.
 - `(created_by)` → `app_private.auth_principals(auth_user_id)`, ON DELETE RESTRICT.
-- `(source_step_id)` → `app_private.agent_steps(id)`, ON DELETE RESTRICT.
+- `(source_step_id)` → `app_private.agent_session_items(id)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
 
@@ -1101,9 +881,9 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 - `(content_revision_id)` → `app_private.post_content_revisions(id)`, ON DELETE RESTRICT.
 - `(ruleset_id)` → `app_private.ng_rule_revisions(id)`, ON DELETE RESTRICT.
-- `(execution_id)` → `app_private.ai_executions(id)`, ON DELETE RESTRICT.
+- `(execution_id)` → `app_private.agent_runs(id)`, ON DELETE RESTRICT.
 - `(rewritten_revision_id)` → `app_private.post_content_revisions(id)`, ON DELETE RESTRICT.
-- `(command_id)` → `app_private.agent_commands(id)`, ON DELETE RESTRICT.
+- `(command_id)` → `app_private.business_commands(id)`, ON DELETE RESTRICT.
 - `(policy_revision)` → `app_private.policy_revisions(revision)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
@@ -1207,7 +987,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 - `(talent_id)` → `public.talents(id)`, ON DELETE RESTRICT.
 - `(context_manifest_id)` → `app_private.context_manifests(id)`, ON DELETE RESTRICT.
-- `(source_entry_id)` → `app_private.agent_entries(id)`, ON DELETE RESTRICT.
+- `(source_entry_id)` → `app_private.agent_session_items(id)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
 
@@ -1274,7 +1054,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 - `(proposal_id)` → `app_private.video_proposals(id)`, ON DELETE RESTRICT.
 - `(actor_user_id)` → `app_private.auth_principals(auth_user_id)`, ON DELETE RESTRICT.
 - `(estimate_revision_id)` → `app_private.price_revisions(id)`, ON DELETE RESTRICT.
-- `(command_id)` → `app_private.agent_commands(id)`, ON DELETE RESTRICT.
+- `(command_id)` → `app_private.business_commands(id)`, ON DELETE RESTRICT.
 
 **Khóa/chỉ mục theo query:**
 
@@ -1922,7 +1702,7 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 | `updated_at` | `timestamptz` | Không | DB clock |
 | `case_id` | `uuid` | Có | NULL only after finalized case purge |
 | `subject_digest` | `char(64)` | Không | Minimal erased-subject marker |
-| `resource_kind` | `text` | Không | db/storage/onedrive/provider/cache/backup |
+| `resource_kind` | `text` | Không | db/storage/provider/cache/backup |
 | `resource_digest` | `char(64)` | Không | No PII path |
 | `action_key` | `text` | Không | Deduplicate deletion |
 | `state` | `text` | Không | pending/deleted/not_found/failed/unknown |
@@ -2002,8 +1782,8 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 **Khóa ngoại:**
 
 - `(operation_id)` → `app_private.domain_operations(id)`, ON DELETE RESTRICT.
-- `(execution_id)` → `app_private.ai_executions(id)`, ON DELETE RESTRICT.
-- `(command_id)` → `app_private.agent_commands(id)`, ON DELETE RESTRICT.
+- `(execution_id)` → `app_private.agent_runs(id)`, ON DELETE RESTRICT.
+- `(command_id)` → `app_private.business_commands(id)`, ON DELETE RESTRICT.
 - `(effect_id)` → `app_private.provider_effects(id)`, ON DELETE RESTRICT.
 - `(policy_revision)` → `app_private.policy_revisions(revision)`, ON DELETE RESTRICT.
 

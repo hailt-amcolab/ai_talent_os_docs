@@ -1,0 +1,31 @@
+# CI (agent_spec/ai-core/IMPLEMENTATION_PLAN.md T6.7). Never touches Supabase: the API checks run on a throwaway Postgres
+# started by tools/test-local.sh (ubuntu-24.04 ships PostgreSQL 16 binaries). Import direction (AIC-T38) is part of `npm test`.
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22.20.0, cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - run: npm ci
+      - run: npm run test:local   # migrations replay + schema drift + integration (runtime role) + owner + unit + typecheck
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22.20.0, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

@@ -34,8 +34,7 @@ export const talentProfileUpdate: ProposalHandler<ProfileInput> = {
           WHERE talent_id=${p.target_id}::uuid AND version=${p.base_version} RETURNING version,profile`
     if (!row) return null
     await tx.$executeRaw`INSERT INTO app_private.talent_profile_versions(talent_id,version,profile,actor_user_id) VALUES(${p.target_id}::uuid,${row.version},${JSON.stringify(row.profile)}::jsonb,${actor.userId}::uuid)`
-    // OneDrive Profile.md is an export of this version (one-way, retried by the effect worker).
-    return { version: row.version, changed: true, effects: [{ eventType: 'talent_profile.export', talentId: p.target_id!, generation: row.version }] }
+    return { version: row.version, changed: true }
   },
   changes(before, patch): Change[] {
     return (Object.keys(PROFILE_FIELDS) as ProfileField[]).filter(k => k in patch).map(k => ({ field: PROFILE_FIELDS[k], before: str(before?.[k]), after: str(patch[k]) }))

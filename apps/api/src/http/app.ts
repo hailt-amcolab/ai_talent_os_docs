@@ -11,7 +11,6 @@ import { AppError } from '../core/errors.ts'
 import { systemModule } from '../modules/system/routes.ts'
 import { authModule } from '../modules/auth/routes.ts'
 import { pwaModule } from '../modules/pwa/routes.ts'
-import { onedriveModule } from '../modules/onedrive/routes.ts'
 import { uploadPostModule } from '../modules/upload-post/routes.ts'
 import { agentModule } from './agent.ts'
 import { proposalsModule } from './proposals.ts'
@@ -33,7 +32,7 @@ export function createApp(deps: AppDeps, mcpVerifier?: TokenVerifier) {
   })
 
   app.use('*', requestId())
-  app.use('*', contextStorage()) // lets infra logs carry the request ID (infra/onedrive/log.ts)
+  app.use('*', contextStorage())
   app.use('*', secureHeaders())
   app.use('*', cors({
     origin: deps.env.CORS_ORIGINS,
@@ -45,15 +44,13 @@ export function createApp(deps: AppDeps, mcpVerifier?: TokenVerifier) {
   }))
   app.use('/api/*', async (c, next) => { c.header('Cache-Control', 'no-store'); requireOrigin(c, deps.env.CORS_ORIGINS); await next() })
   const jsonLimit = bodyLimit({ maxSize: 64 * 1024 })
-  // Media upload streams to OneDrive and enforces its own size cap (modules/onedrive/service.ts MEDIA_MAX).
-  app.use('/api/*', (c, next) => c.req.method === 'POST' && /^\/api\/v1\/dev\/onedrive\/items\/[^/]+\/media$/.test(c.req.path) ? next() : jsonLimit(c, next))
+  app.use('/api/*', jsonLimit)
 
   // Modules
   app.route('/', systemModule(deps))
   if (deps.env.ENABLE_AUTH_DEMO && deps.auth && deps.pwa) {
     app.route('/', authModule(deps))
     app.route('/', pwaModule(deps))
-    app.route('/', onedriveModule(deps))
     app.route('/', uploadPostModule(deps))
     if (deps.agent) app.route('/', agentModule(deps))
     if (deps.control) app.route('/', proposalsModule(deps))

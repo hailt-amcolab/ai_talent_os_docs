@@ -1,4 +1,6 @@
 <!-- QA26112026 -->
+> **Chức năng này BỎ (30/11/2026):** không còn OneDrive (quyết định người dùng, căn cứ QA No.101). Không tạo thư mục cho tài năng. [YK2] còn ghi chức năng này, cần báo khách. Phần dưới giữ để truy vết.
+
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 
 Áp dụng các trả lời và phần chấp thuận được nêu dưới đây theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Phần lịch sử chỉ còn hiệu lực ở chủ đề không bị thay. Mã màn trong trả lời25–26/11 theo YK3 bản0.3, không đổi mã SD18/SD19.
@@ -26,7 +28,7 @@ Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên d
 
 G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ thị, khen, đề xuất và ghi tiến độ Challenge, nhập chỉ thị qua hội thoại M-17 trong phạm vi; dữ liệu trong DB có backup; Adesso trả token và chỉnh prompt; không bảo đảm phán đoán đúng. J101 là phân vai NỘI BỘ25/11: OS nhập dữ liệu dịch vụ ngoài; agent quyết định giờ rồi ghi lịch để OS thực thi.
 
-**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Vị trí byte media và vai trò OneDrive chưa chốt lại toàn bộ. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
+**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); OneDrive không chứa media, chỉ còn bản xuất hồ sơ/chỉ thị/số liệu. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
 
 <!-- /DELIVERY24112026 -->
 
@@ -57,7 +59,7 @@ Căn cứ: `T19:9;M19:7,17;BF19:4,18` (T19=SD-T19, M19=SD-M19; số sau dấu ha
 
 ## Mục đích
 
-Mỗi tài năng có một thư mục riêng trên OneDrive để chứa hồ sơ, mục tiêu, kết quả, ảnh và video. Quản lý không phải tự tạo. AIコーチ đọc thư mục này mỗi sáng (2-1).
+Mỗi tài năng có một thư mục riêng trên OneDrive để chứa hồ sơ, mục tiêu, kết quả. Ảnh và video không lưu ở đây mà ở Supabase Storage (quyết định người dùng 30/11/2026). Quản lý không phải tự tạo. AIコーチ đọc thư mục này mỗi sáng (2-1).
 
 ## Tác nhân và quyền
 
@@ -76,30 +78,22 @@ Mỗi tài năng có một thư mục riêng trên OneDrive để chứa hồ s�
 2. Worker kiểm tra tài năng đã có thư mục chưa. Có rồi thì dừng.
 3. Tạo thư mục và các thư mục con theo cấu trúc dưới đây, chép các file mẫu vào.
 4. Lưu mã thư mục (mã của Microsoft Graph, không dùng tên) và đường dẫn web vào bản ghi tài năng.
-5. Ghi nhật ký xử lý (C-03). M-06 và M-07 hiện "đã có thư mục" kèm liên kết, để quản lý biết mà làm tiếp phía ChatGPT (2-3).
+5. Ghi nhật ký xử lý (C-03). M-06 và M-07 hiện "đã có thư mục" kèm liên kết, để quản lý xem bản xuất trên OneDrive.
 
 **Cấu trúc thư mục [Đề xuất nội bộ, S02-04]:**
 
 ```
-<thư mục gốc AI育成OS>/          ← vị trí chờ S02-02
-  共通/                          ← thư mục chung (UC-02 前提)
-    ノウハウ.md                  ← kiến thức nghề
-    アルゴリズム対策.md           ← chỉ dẫn thuật toán
-    AIへの指示.md                ← giọng văn, chỉ thị chung (S03-01)
-  タレント/
+<ONEDRIVE_ROOT_FOLDER>/          ← mỗi môi trường một gốc
+  Common/
+    AI_Instructions.md           ← bản xuất chỉ thị AI chung
+  Talents/
     <mã tài năng>_<tên>/
-      _system/identity.json      ← hệ thống ghi, không đưa cho AI
-      プロフィール.md             ← hồ sơ; ChatGPT ghi (2-3)
-      目標.md                    ← mục tiêu; hệ thống ghi (2-4)
-      AIメモ.md                  ← AIコーチ tự ghi (3-2, §7-5)
-      実績/                      ← kết quả; hệ thống ghi (8-8): サマリー.md, YYYY-MM.csv, snapshots/
-      素材/                      ← ảnh, video (6-4): originals/, AI生成/, derivatives/
-      添付/                      ← tệp đính kèm của quản lý
+      Profile.md                 ← bản xuất hồ sơ + chỉ thị riêng
+      Goals.md                   ← bản xuất mục tiêu (2-4)
+      Metrics/                   ← bản xuất số liệu (8-8): Summary.md, YYYY-MM.csv
 ```
 
-Cây này thống nhất với `agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` §2 (bản 2.0); cách tạo thư mục có thể chạy lại ở §7.1. Hệ thống tìm thư mục theo mã của Microsoft Graph, không theo tên.
-
-Tên thư mục và file dùng tiếng Nhật vì quản lý của アデッソ đọc. Thư mục chung do đội tạo một lần khi triển khai (S02-08).
+Cây này thống nhất với `agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` §2; cách tạo thư mục có thể chạy lại ở §6.1. Hệ thống tìm thư mục theo mã của Microsoft Graph, không theo tên. Tên tiếng Anh, định nghĩa ở `apps/api/src/modules/coach-config/export.ts`. Các tệp là bản xuất một chiều từ DB; sửa trên OneDrive không nhập ngược.
 
 ## Luồng lỗi và trường hợp biên
 
@@ -109,7 +103,7 @@ Tên thư mục và file dùng tiếng Nhật vì quản lý của アデッソ 
 | Sự kiện thanh toán tới hai lần | Bước 2 bỏ qua, không tạo thư mục thứ hai | [Đề xuất nội bộ] |
 | Tài năng đổi tên sau này | Không đổi tên thư mục. Hệ thống tìm thư mục theo mã, không theo tên | [Đề xuất nội bộ] |
 | Quản lý đổi tên hoặc chuyển thư mục trên OneDrive | Vẫn chạy vì dùng mã thư mục. Lỡ xóa thư mục thì M-07 hiện "không tìm thấy thư mục" | [Đề xuất nội bộ] |
-| Tài năng chuyển sang 利用終了 (đã ngừng) | Giữ thư mục 6 tháng, rồi việc chạy định kỳ xóa thư mục, không khôi phục (`agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` §7.7) | §7-3, [KS] 確認55 |
+| Tài năng chuyển sang 利用終了 (đã ngừng) | Giữ thư mục 6 tháng, rồi việc chạy định kỳ xóa thư mục, không khôi phục (`agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` §6.3) | §7-3, [KS] 確認55 |
 
 ## Quy tắc và giá trị
 

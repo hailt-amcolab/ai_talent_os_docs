@@ -1,5 +1,7 @@
 # Acceptance criteria và ca kiểm thử MCP
 
+> **30/11/2026: OneDrive đã bỏ hẳn.** Mọi phần nói ghi hoặc đọc OneDrive trong bộ này hết hiệu lực: MCP sửa hồ sơ và chỉ thị trong Postgres qua lệnh ghi của Control Plane (xem `agent_spec/ai-core/`).
+
 Bản 1.1 · review theo kiến trúc hiện hành · **Toàn bộ ca dưới đây NOT RUN.** Đây là kế hoạch cho implementation; không phải kết quả chạy thật.
 
 ## 1. Điều kiện và dữ liệu kiểm thử

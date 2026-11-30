@@ -1,12 +1,6 @@
-> **Căn cứ nghiệp vụ cập nhật26/11:** [Q&A đã trả lời và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). Chỉ cập nhật tài liệu; trạng thái triển khai/DDL và các trigger chặn ghi giữ theo bằng chứng kỹ thuật hiện có. Không coi trả lời nghiệp vụ là phê duyệt schema hoặc mở ghi.
-
 # 04. Schema vật lý
 
-> **Cập nhật quyết định 25/11/2026:** Đã đồng bộ nhóm quyết định đã rõ vào nội dung tài liệu. Phân biệt yêu cầu nguồn, SQL hiện có và thiết kế đích chưa có migration. Cấu trúc repository: 13 migration/53 bảng ứng dụng; chưa kiểm DB live. Các ghi chú ngày 18/11 và 23/11 giữ vai trò lịch sử ở phần đã được thay. [Hồ sơ thay đổi](decisions-update-2026-11-25.json); [review và phần còn thiếu](08_full_review_2026-11-25.md).
-
-> **Rà soát 23/11/2026:** Đối chiếu QA/KS hiện hành và bộ `23112026`; xem [kết quả tác động DB](06_extensibility_review.md) và [danh mục nguồn](../TAI_LIEU_NGUON.md). Tách schema trong repository, quyết định nguồn và đề xuất thiết kế. Lần rà này chỉ cập nhật tài liệu, chưa áp migration hoặc kiểm tra database đang chạy; không cấp phê duyệt nghiệp vụ, thương mại hay release.
-
-Bản 2.0 · 18/11/2026 · Bước 4. Schema vật lý **là SQL của các migration** trong `apps/api/prisma/migrations/` (sự thật cấu trúc trong repository; trạng thái áp hiện tại chưa xác minh). Tài liệu này giữ quy ước, danh sách migration, bảng tổng hợp và đề xuất chờ khách. Định nghĩa đầy đủ từng cột: `05_data_dictionary.md`. Phạm vi được làm và quy tắc khi viết mã: `07_implementation_scope_and_rules.md`. Lệnh migration: `apps/api/PRISMA.md`.
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 Khối DDL tham khảo của bản 1.0 (25 bảng, trước khi sửa phạm vi) đã bỏ khỏi tài liệu; nó chính là migration `20261117000000_init`, các thay đổi sau đó nằm ở các migration tiếp theo.
 
@@ -45,15 +39,16 @@ Danh sách 13 migration trong repository; trạng thái áp hiện tại chưa k
 | `20261117000100_lock_prisma_migrations` | Bật RLS, thu hồi quyền ở `_prisma_migrations` | Có |
 | `20261117000200_auth_ref_by_trigger` | Bỏ khóa ngoại tới Auth, thay bằng trigger chặn xóa; bỏ quyền mặc định của `anon`/`authenticated`; trigger sự kiện tự bật RLS cho bảng mới | Một phần: trigger sự kiện và quyền mặc định còn; phần Auth bị `000300` thay |
 | `20261117000300_confirmed_scope_foundation` | Khôi phục khóa ngoại thật tới `auth.users`; schema `app_private` với `auth_principals`, `auth_session_registry`, `auth_challenges`, `password_lock_state`, `domain_operations`, `outbox_events`; khóa ngoại kép theo chủ; trigger tăng `version`; trigger thu hồi phiên khi vô hiệu/ngừng; chặn ghi các bảng chưa chốt; nhóm `talent_runtime`, `talent_dispatcher` + GRANT/policy | Có |
-| `20261118000000_auth_pwa_demo` | `auth_login_identifiers`, `auth_rate_buckets`, `auth_mfa_enrollments`, `push_deliveries`; gắn `push_subscriptions` với phiên (`owner_session_id`); trigger tắt push khi thu hồi phiên; `auth_principals.mfa_enrollment_allowed`; `demo_auth_deliveries` (demo cũ) | Có |
-| `20261118000100_technology_demo` | `tech_demo_sessions`, `tech_demo_push_subscriptions` cho demo công nghệ | Có (chỉ demo) |
-| `20261118000200_onedrive_delegated_demo` | `tech_demo_onedrive_connections` (một dòng duy nhất `slot='primary'`: kết nối tài khoản Microsoft chính dùng chung cho cả hệ thống, token đã mã hóa), `tech_demo_onedrive_oauth_states` (state + PKCE dùng một lần) cho demo OneDrive | Ghi chép18/11: chưa áp dev; trạng thái hiện tại chưa kiểm |
+| `20261118000000_auth_pwa_demo` | `auth_login_identifiers`, `auth_rate_buckets`, `auth_mfa_enrollments`, `push_deliveries`; gắn `push_subscriptions` với phiên (`owner_session_id`); trigger tắt push khi thu hồi phiên; `auth_principals.mfa_enrollment_allowed` (bảng `demo_auth_deliveries` của migration này chỉ có ở DB dev) | Có |
+| `20261118000100_technology_demo` | Chỉ DB dev: bảng demo công nghệ. DB thật không tạo | Chỉ dev |
+| `20261118000200_onedrive_delegated_demo` | Chỉ DB dev: bảng demo OneDrive, bị `20261130000100_drop_onedrive` xóa | Chỉ dev |
+| `20261130000100_drop_onedrive` (chưa áp Supabase dev) | Xóa `tech_demo_onedrive_*`, `talent_profile_exports`, `talents.onedrive_folder_id`/`_created_at`, `media_assets.onedrive_item_id`; `chk_media_assets_location` thành `temp_object_path IS NOT NULL` (NOT VALID); bỏ `talent_profile.export`, `media.transfer` khỏi CHECK outbox/operations |
 | `20261123000000_ai_core_executions` | Execution/attempt, dispatch metadata outbox và usage legacy theo attempt | Có trong SQL; chưa kiểm live |
 | `20261123000100_ai_core_daily_themes` | Task daily themes và constraint task/input | Có trong SQL |
 | `20261123000200_ai_core_read_follower_goals` | Runtime SELECT follower_goals; trigger chặn ghi vẫn giữ | Có trong SQL |
 | `20261123000300_ai_daily_trends` | Cache xu hướng theo ngày | Có trong SQL |
-| `20261123000400_ai_core_demo_reset_grant` | Quyền DELETE cho reset demo cũ | DELETE bị migration 25/11 thu hồi |
-| `20261125000000_agent_core` |10 bảng agent, mở execution/attempt, profile export và ACL; thu hồi DELETE demo | Có trong working tree; chưa replay/live verify |
+| `20261123000400_ai_core_demo_reset_grant` | Chỉ DB dev: quyền DELETE cho reset demo, đã thu hồi | Chỉ dev |
+| `20261125000000_agent_core` | Bị thay bởi `20261126000200_ai_core` (chưa từng áp) | — |
 
 Tổng cấu trúc dự kiến sau 13 file:53 bảng (25 `public`,28 `app_private`), không tính `_prisma_migrations` và bảng Auth bên ngoài. Từ điển 05 là snapshot catalog cũ 38 bảng, không phải kết quả kiểm database hiện tại.
 
@@ -63,7 +58,7 @@ Tổng cấu trúc dự kiến sau 13 file:53 bảng (25 `public`,28 `app_privat
 |---|---|---|---|---|---|---|
 | `managers` | uuid | auth.users, auth_principals (FK kép), managers | auth_user_id | — | ~5 | Làm |
 | `talent_applications` | uuid | managers | email | status | ≈ số người gửi đơn | Làm |
-| `talents` | uuid | auth.users, auth_principals (FK kép), talent_applications (FK kép: đơn đã duyệt), managers | auth_user_id, application_id, onedrive_folder_id, posting_service_profile_ref | account_type, status, nguồn gốc, ngày sinh, công ty không duyệt | 30 → 1.000 ([YK2] §9-2) | Làm |
+| `talents` | uuid | auth.users, auth_principals (FK kép), talent_applications (FK kép: đơn đã duyệt), managers | auth_user_id, application_id, posting_service_profile_ref | account_type, status, nguồn gốc, ngày sinh, công ty không duyệt | 30 → 1.000 ([YK2] §9-2) | Làm |
 | `billing_accounts` | uuid | talents | talent_id, provider_member_ref | — | ≤ số tài năng | Chặn ghi |
 | `social_accounts` | uuid | talents | — (P-01) | platform, status | ≈ 3 × tài năng | Chặn ghi |
 | `follower_goals` | uuid | talents, managers | (talent_id, platform) | platform | 3 × tài năng | Chặn ghi |
@@ -74,7 +69,7 @@ Tổng cấu trúc dự kiến sau 13 file:53 bảng (25 `public`,28 `app_privat
 | `post_media` | (post_id, media_asset_id) | posts, media_assets | (post_id, position) | — | ≈ số bài × số tư liệu | Làm |
 | `post_approval_decisions` | uuid | posts, managers | — | decision, lý do khi trả lại | Ít (chỉ bài cần duyệt) | Chặn ghi |
 | `post_deliveries` | uuid | posts, social_accounts | (post_id, platform) | platform, provider_state | ≤ 3 × số bài đã chấp nhận | Chặn ghi |
-| `media_assets` | uuid | talents, managers | onedrive_item_id | kind, source, AI chỉ tạo video | Vài mỗi tài năng mỗi ngày | Làm |
+| `media_assets` | uuid | talents, managers | temp_object_path (khóa object Supabase Storage) | kind, source, AI chỉ tạo video | Vài mỗi tài năng mỗi ngày | Làm |
 | `video_generations` | uuid | talents, managers, media_assets | idempotency_key, result_media_asset_id | video_type | Theo số lần tạo video | Chặn ghi |
 | `video_generation_inputs` | (video_generation_id, media_asset_id) | video_generations, media_assets | (video_generation_id, position) | — | Theo số ảnh nguồn | Chặn ghi |
 | `follower_snapshots` | bigint | social_accounts | (social_account_id, captured_on) | — | 3 × tài năng × ngày | Chặn ghi |
@@ -96,7 +91,6 @@ Tổng cấu trúc dự kiến sau 13 file:53 bảng (25 `public`,28 `app_privat
 | `app_private.domain_operations` | uuid | auth_principals, talent_applications, talents, talent_notifications (FK kép) | operation_key; một lệnh tạo tài khoản mỗi đơn | kind, state, version | Theo số lệnh | Làm |
 | `app_private.outbox_events` | uuid | domain_operations | (operation_id, generation, event_type) | state, lease | Theo số lệnh | Làm |
 | `app_private.push_deliveries` | uuid | outbox_events, push_subscriptions | (event_id, subscription_id) | state, attempts 0–3 | Số thông báo × số máy | Làm (cần worker) |
-| `app_private.tech_demo_sessions`, `tech_demo_push_subscriptions`, `demo_auth_deliveries` | — | — | — | — | Chỉ demo | Không dùng |
 
 Chi tiết từng cột, ràng buộc, chỉ mục, trigger và quyền runtime: `05_data_dictionary.md`. "Chặn ghi", "Chỉ `draft`": xem `07` §3.
 
@@ -122,7 +116,7 @@ Chi tiết từng cột, ràng buộc, chỉ mục, trigger và quyền runtime:
 | P-17 | Profile/instruction/history đã có SQL 25/11; bổ sung category, Challenge/progress/memory trong DB và export refs | KS K27 và F30/F31: mẫu không là danh mục đóng. QA72 ngày26/11 chấp thuận bộ trạng thái, chỉ một thử thách đang thực hiện và tiêu chí đếm bằng số; xác nhận prompt Nonaka còn chờ27/11 | Thiết kế ranh giới nội dung/trạng thái, precedence No.99, version/audit; không tự chốt enum dự phòng |
 | P-18 | Tài năng đã ngừng: trigger chặn `talents.status` đổi từ `ended`; việc định kỳ xóa dữ liệu khi `status = 'ended'` và `status_changed_at` quá 6 tháng (phải quyết xóa hẳn hay ẩn danh với FK RESTRICT và bảng nhật ký chỉ ghi thêm) | [KS] 確認55, 56; U-09; Q&A No.69 (phạm vi xóa, đăng ký lại trong 6 tháng) | Chưa triển khai trong đợt tài liệu. Kiểm cơ chế ended hiện có và thiết kế retention theo No.69/94/98, quyền/FK/log trước migration |
 | P-19 | Rút đề xuất trigger office-only cho gửi media/tạo video thay Talent | YK3 P305; QA追加要件 CR02 hiện hành | Đội giữ actor và subject, kiểm quyền riêng cho adopt/đăng/duyệt; không thêm hạn chế cũ từ KS27 |
-| P-20 | OneDrive: `app_private.onedrive_items`, `media_assets.sha256`, `media_assets.temp_deleted_at`, loại lệnh `storage.provision` | `agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` §4 | Khi làm tích hợp OneDrive |
+| P-20 | Bỏ (30/11/2026): không còn OneDrive | — | — |
 | P-10 | Mã hóa ở tầng ứng dụng cho `push_subscriptions.p256dh_key`, `auth_secret` | [YK2] §10-2 yêu cầu mã hóa dữ liệu lưu; Supabase đã mã hóa ổ đĩa. Mã hóa thêm ở ứng dụng là lựa chọn | Khi đánh giá bảo mật yêu cầu |
 
 ### Bổ sung thiết kế sau đợt 23/11 — chưa có DDL
@@ -132,9 +126,16 @@ Chi tiết từng cột, ràng buộc, chỉ mục, trigger và quyền runtime:
 | P-21 | Mở rộng trạng thái Talent cho 一時停止; lịch sử hiệu lực và actor, tách khỏi autopost pause | KS K116/F32; vẫn thu phí. Tên token SQL, login, quyền chuyển và xử lý lịch đang chờ là thiết kế chưa chốt; cần kiểm dữ liệu, trigger thu hồi phiên và mọi reader trước migration |
 | P-22 | Hủy lịch bởi Talent/Manager: xác minh chủ từ phiên, ghi actor/reason/operation, xử lý optimistic version và hủy provider bất đồng bộ | KS K84/F12. Không dùng cancel_reason hiện có để thay danh tính actor; callback trễ không được phục hồi lịch đã hủy |
 | P-23 | Revision/review/plan/effect được thiết kế chi tiết tại09–10; từng đích SNS, từng transport observation | KS20261122 G4:I4/G20:H20 đã thay đề nghị22/11: AI sửaNG không duyệt lại, TikTok direct. Phần QA58/59/95/96 còn mở giữ đúng nhánh; chưa có migration |
-| P-24 | Tham chiếu tài sản theo nơi lưu, ownership, version/readiness; ảnh chân dung và URL Adesso | QA No.8 G9/H 9; UI-M20 p 27. Không lưu public URL vĩnh viễn thay quyền; không tự fetch URL nhập vào. Chưa chốt field bắt buộc hay nơi lưu hồ sơ |
+| P-24 | Tham chiếu tài sản theo nơi lưu, ownership, version/readiness; ảnh chân dung và URL Adesso. Từ 30/11/2026 nơi lưu media là Supabase Storage: thay `onedrive_item_id`/`temp_object_path` và CHECK `chk_media_assets_location` bằng khóa object Storage bắt buộc | QA No.8 G9/H 9; quyết định người dùng 30/11/2026; UI-M20 p 27. Không lưu public URL vĩnh viễn thay quyền; không tự fetch URL nhập vào. Chưa chốt field bắt buộc hay nơi lưu hồ sơ |
 | P-25 | Không tạo bảng đồng ý phụ huynh; ranking/voice ngoài phase; so sánh liên Talent/KPI giữ đề nghị riêng | UI-M20 p 28–29; ISS22-P p 5–6/p 8–10; FND-0051/0052/0053. Cần quyết định phạm vi, quyền, mục đích dùng và retention; không dùng JSON tùy ý để né quyết định |
 | P-26 | AI sửa NG rồi đặt lịch không Talent xác nhận lại; ghi phiên bản bộ NG và kết quả theo revision | QA No.96; KS K59. QA96 ngày26/11 chọn A: NG mới áp từ lần kiểm sau thay đổi; không quét lại lịch đã kiểm, Manager muốn dừng thì huỷ |
+| P-27 | Bảng chỉ thêm `app_private.db_read_logs` (Manager, run, tool, SQL, bị guardrail chặn hay không; migration `20261130000000_db_read_logs`, chưa áp Supabase dev) cho trợ lý Manager kết nối thẳng **MCP chính thức của Supabase** (`read_only`, `project_ref`, `features=database`). Không tạo role mới: Supabase chạy SQL bằng user chỉ đọc của Supabase, không chặn được bảng/cột ở tầng DB | yêu cầu của khách truyền đạt qua team ngày 30/11/2026, chưa ghi trong Q&A表; `agent_spec/ai-core` ADR-18 và DATABASE_DESIGN §5a. RLS có áp cho user của Supabase MCP hay không: phải thử trên project dev. Dự phòng nếu khách không chấp nhận giới hạn (Q-AI-05): role `agent_reader` chỉ đọc + MCP tự dựng. Thay nguyên tắc "model không nhận SQL" ở `09` §2 cho riêng trợ lý Manager |
+| P-28 | `posts.status` đủ 8 trạng thái theo BR-06-08 (`draft`, `awaiting_approval`, `returned`, `scheduled`, `on_hold`, `published`, `failed`, `not_posted`); bỏ `cancelled` (hủy lịch đưa về `draft`, BR-06-04); sửa `chk_posts_adopted` cho 自動投稿 | BR & AC (báo giá) BR-06-08, BR-06-04, BR-07-10; QA No.60/61 | Trước khi mở luồng đăng bài |
+| P-29 | `talents.status` thêm `payment_waiting` 支払い待ち (dừng AI coach, tạo video, đăng bài; vẫn đăng nhập; trả thành công thì về `in_use`) | BR-11-05; QA No.63/86 | Khi làm thanh toán |
+| P-30 | Bảng `app_private.talent_memories`: điều AI học được theo Talent, có nguồn (hội thoại, kết quả bài), agent ghi qua lệnh ghi của Control Plane | BR-06-06; QA No.101 | Khi làm self-improve (3-2) |
+| P-31 | Cờ 「登録完了」 của M-08 (`talent_profile_readiness` hoặc `talents.profile_completed_at`): chưa có thì AI chưa đưa 投稿案 | BR-02-05; QA No.54/92 | Trước khi mở đề xuất bài |
+| P-32 | Khóa cài đặt trong `system_settings`: khung giờ nhắn 8/12/20, nhắc gửi ảnh trước giờ đăng 2 giờ, nhắc sau 3 ngày / báo Manager sau 7 ngày không đăng, ngày tổng kết tuần, đơn giá tạo video | BR-04-01, BR-06-07, BR-10-04, BR-08-02, BR-14-07; QA No.73 | Khi làm màn cài đặt M-18 |
+| P-33 | Đăng ký trùng email: chặn cả email của Talent 利用終了 còn trong 6 tháng giữ dữ liệu | AC-01-02-B; QA No.69 | Khi làm duyệt đơn |
 
 P-12 cần cập nhật theo KS K73/F18/F19: media có trước, chọn theo chủ đề, không FIFO hoặc tự sinh media AI; quan hệ khoảng đăng–media là thiết kế nội bộ. P-18 không cho phép tùy ý xóa/ẩn danh nhật ký: phạm vi Talent/office, ngoại lệ công nợ, bản sao và dữ liệu provider phải đối chiếu No.69/94/98 trước thiết kế dọn. P-20 là tích hợp nghiệp vụ dự kiến, khác hai bảng OneDrive demo đã có migration.
 
@@ -145,7 +146,7 @@ Các trường/quan hệ sau là **PROPOSAL nội bộ, chưa có migration** tr
 | Quyết định và nguồn | Mapping hiện có | Thiết kế đích cần triển khai |
 |---|---|---|
 | Agent/DB/backup, QA G101:H 101 |13 bảng AI tại 02 §8; operation/outbox dùng tiếp | Hoàn thiện invariant/checkpoint/ACL, context manifest và usage theo từng model call. Không tạo hệ queue nghiệp vụ thứ hai; backup policy/restore do đội thiết kế |
-| Profile và instruction version, YK3 P728–744/QA101 | `agent_talent_profiles`, versions, instructions, versions, exports | DB authoritative; OneDrive export có version/receipt. Category catalog/membership N:N và scope refs còn thiếu; không mở category khi chưa có toàn vẹn tham chiếu |
+| Profile và instruction version, YK3 P728–744/QA101 | `talent_profiles`, `talent_profile_versions`, `ai_instructions`, `ai_instruction_versions` | DB authoritative (không xuất OneDrive). Category catalog/membership N:N và scope refs còn thiếu; không mở category khi chưa có toàn vẹn tham chiếu |
 | Challenge/progress, QA101/YK3 P296/P709–722 | Chưa có bảng | Instance theo Talent với nội dung/mục tiêu/period revision; quyết định nhận/từ chối; progress event có nguồn và khóa chống cộng trùng; completion/praise receipt. Model quyết theo instruction; enum/scoring là thiết kế cần review, không bịa quy tắc khách |
 | Tạm dừng vẫn thu phí, YK3 P661/P667 | `talents.status` còn 3 giá trị; pause đăng là cờ riêng | Đề xuất token `paused`; status history có actor/effective time/version. Giữ eligibility phí tháng khi paused, dừng lời nhắc. Không suy login bị khóa hoặc schedule bị hủy nếu nhánh đó chưa rõ; không gộp với ended/delinquency |
 | Giờ riêng từng SNS, KS20261122 G16:I 16/YK3 P250 | `posts.scheduled_at` chưa đủ; delivery hiện mỗi bài/mạng | Plan theo delivery/platform có planned_at, version, context/instruction refs; actor agent lưu plan, worker thực thi qua outbox. Đích ảnh IG/TikTok, video 3 SNS; attempts/effects và cancel ack theo từng đích |

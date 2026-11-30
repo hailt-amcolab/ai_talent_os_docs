@@ -31,7 +31,7 @@ Căn cứ: YK3 P112–238, P516–661, P679–847; QA `Q&A!G88:H88`; `追加要�
 
 ### 2.1. Coach chủ động, memory, Challenge, persona
 
-- **Buổi sáng:** scheduler tạo việc theo Talent/ngày/khung/settings revision; metrics cập nhật trước giờ chào; tạo ba chủ đề, lời nhắc và tổng kết hôm trước. Tin tức (nếu dùng) phải có URL, thời điểm, nguồn; model không có nguồn thì không nói đã tìm tin. Cache tin chung chỉ chứa dữ liệu công khai.
+- **Buổi sáng:** scheduler tạo việc theo Talent/ngày/khung/settings revision; metrics cập nhật trước giờ chào; tạo ba chủ đề, lời nhắc và tổng kết hôm trước. Tin tức là **bắt buộc** theo 要件定義書 §2-4-4 「AI が作るもの」 (tìm bằng web search của AI, một lần/ngày dùng chung theo CR-05/Q&A No.38, KS 確認16), cùng bài phản hồi tốt và thông tin Manager đăng ký (sinh nhật, lịch xuất hiện); đối chiếu và phần thiếu ở [Runtime §3.2](AI_RUNTIME_DESIGN.md#32-danh-mục-tác-vụ). Tin tức phải có URL, thời điểm, nguồn; model không có nguồn thì không nói đã tìm tin. Cache tin chung chỉ chứa dữ liệu công khai.
 - **Gửi chủ động:** khung sáng/trưa/tối kể cả cuối tuần/ngày lễ; nhắc thiếu media trước giờ đăng; tổng kết tuần theo ngày cấu hình; nhắc không hoạt động theo bài thực đăng. Tạo event và inbox rồi mới push; mở lại vẫn thấy nội dung. Đổi/hủy lịch kiểm settings/trạng thái/kỳ lúc chạy. Autopost không tạo lời chào riêng cho từng bài.
 - **Memory:** quan sát từ hội thoại và kết quả bài, có owner/nguồn/thời gian/độ tin cậy/version; suy luận của AI có nhãn riêng với dữ liệu Manager nhập; chỉ thêm, không ghi đè. Không vector/embedding; không fine-tune; AI không tự sửa chỉ thị Manager.
 - **Challenge:** thuộc Talent, có mục tiêu/hạn/số lần/nguồn đề xuất; nhận/từ chối qua chat là lệnh. Tiến độ có bằng chứng (bài/delivery hoặc lời Talent tự báo có nhãn), chống cộng trùng. QA72 ngày26/11 chấp thuận chỉ tự xác định đạt cho chỉ tiêu đếm bằng số (chuỗi ngày, số bài, follower tăng); loại khác chỉ lời nhắn, không tự chúc mừng đạt. Trạng thái đề xuất/đã nhận/từ chối/đang thực hiện/đạt/hết hạn; AI đặt hạn, chỉ một thử thách đang thực hiện. Chuỗi ngày: ít nhất một bài thành công tới một SNS đã nối; có ngày trống thì lần tiếp theo về1. Prompt Nonaka vẫn chờ Adesso27/11; không chặn ba quy tắc đã chấp thuận. Lời khen dựa kết quả có căn cứ, không cần Manager duyệt.
@@ -52,7 +52,7 @@ Căn cứ: YK3 P462–510, P617–645; QA `追加要件!A3:N3`, No.1–4/60/62; 
 
 - Vòng đời tài khoản tách khỏi `autopost_enabled`, trạng thái thanh toán, kết nối, run. Phân biệt `before_use / in_use / paused / terminated` và trạng thái Chờ thanh toán 支払い待ち được QA63/86 ngày26/11 bổ sung. Không tự gộp Chờ thanh toán vào kết thúc; mapping enum là thiết kế cần cập nhật riêng, không thay schema trong đợt tài liệu này. Terminated không khôi phục trực tiếp; đăng ký lại theo QA69.
 - `LifecycleService` nhận lệnh Manager có version/xác nhận, ghi trạng thái + outbox trong transaction. Mọi điểm mở run/tạo video/lập lịch/gửi effect gọi `AccessPolicy` hiện hành. Hủy lịch ngoài timeout → `cancellation_pending/unknown`, Manager thấy được. Không tự đăng bù khi mở lại.
-- Sau terminated: mốc lưu 6 tháng; `RetentionService` lập manifest DB/media/OneDrive/provider/cache; xóa có receipt từng kho, retry/đối soát, chặn tái tạo từ outbox cũ; restore backup áp lại manifest. Phạm vi tự động/thủ công theo CR08/QA29/69/94/98.
+- Sau terminated: mốc lưu 6 tháng; `RetentionService` lập manifest DB/media/provider/cache; xóa có receipt từng kho, retry/đối soát, chặn tái tạo từ outbox cũ; restore backup áp lại manifest. Phạm vi tự động/thủ công theo CR08/QA29/69/94/98.
 - Không có nút dừng mọi lịch của mọi Talent (KS24). Tạm dừng vẫn thu phí tháng; thanh toán lại thất bại tự sang Chờ thanh toán, dừng AI/video/đăng nhưng không chấm dứt tài khoản (QA63/86). Bài lỡ giờ trong lúc dừng không tự đăng bù.
 
 Căn cứ: YK3 P657–674, P815–819, P888; KS `20261122!G30:H30`, `G35:I35`; QA No.10/12/29/46/63/64/69/86/94/98, `追加要件!A9:N9`.
@@ -82,7 +82,7 @@ Dữ liệu của module map vào schema canonical hiện có trước khi thêm
 2. **Nhận tư liệu:** nút gửi ảnh/video trong hội thoại (có thể mở T-13); media API theo danh tính Talent; asset có owner/version/status; kiểm file và xác nhận ready trước khi dùng. Model chỉ nhận asset ref hoặc kết quả phân tích.
 3. **Hiểu ảnh/video:** task `media_analysis` trên asset ready; kết quả gắn asset/version/nguồn; video qua khung hình nếu API không nhận video trực tiếp; chưa xong thì trả trạng thái chờ, không bịa.
 4. **Tạo và sửa bài:** task `caption` từ chủ đề, chỉ thị, profile, phân tích media; Posting lưu draft/version cùng danh sách asset; T-12 xem; sửa qua `caption_rewrite` với draft ID và expected version (không giới hạn số lần theo DEC-0001 ngày20/11); Talent sửa trực tiếp phần nguồn cho phép.
-5. **Xác nhận/duyệt:** chế độ 要確認 dùng thao tác adopt của Talent ở T-12; chế độ không xác nhận dùng policy đã lưu, không tạo đồng ý giả từ model. Daily và auto theo kỳ có thể chạy cùng lúc; T-08❺ xác nhận áp dụng cả hai, auto theo kỳ không Manager duyệt (QA71/84). Bài công việc do Talent tự đánh dấu để xin Manager duyệt; hệ thống không để model tự phân loại (YK3 P355, KS `20261122!G33:I33`); autopost/office theo ngoại lệ nguồn (P359).
+5. **Xác nhận/duyệt:** chế độ 要確認 dùng thao tác adopt của Talent ở T-12; chế độ không xác nhận dùng policy đã lưu, không tạo đồng ý giả từ model. Daily và auto theo kỳ có thể chạy cùng lúc; T-08❺ xác nhận áp dụng cả hai, auto theo kỳ không Manager duyệt (QA71/84). Bài công việc do Talent tự đánh dấu để xin Manager duyệt; hệ thống không để model tự phân loại (YK3 P355, KS `20261122!G33:I33`); autopost/office theo ngoại lệ nguồn (P359). Yêu cầu của team 27/11/2026 (chưa có trong nguồn, cần đối chiếu với khách): Talent có thể ra lệnh đăng ngay hoặc đặt/đổi/hủy lịch qua chat (tool `post_publish_now`, `schedule_change`); lệnh phải gắn với tin nhắn của chính Talent và đúng draft/version vừa hiển thị, vẫn đi qua cùng kiểm tra của Posting.
 6. **Đặt lịch:** task `post_time` đề xuất giờ trong khung chỉ thị; Posting kiểm nội dung/media/policy/quyền/tài khoản/version rồi commit kế hoạch + outbox. Bài chưa đủ duyệt không vào đường đăng; quá hạn duyệt theo nguồn.
 7. **Gửi SNS:** worker effect gọi Upload-Post, lưu delivery/request ref theo từng SNS; một bài nhiều SNS có thể thành công một phần.
 8. **Trả kết quả:** webhook hoặc đối soát xác định trạng thái delivery; cập nhật DB, tạo thông báo; T-16/T-17/T-18 hiển thị. Model giải thích từ dữ liệu có nguồn, không xác nhận bài đã đăng.
@@ -126,7 +126,7 @@ Bảng dưới là **mapping thiết kế**, không phải chứng nhận đã t
 |---|---|---|
 | 1-1, 1-2, 1-3 | Billing & Entitlement | Chính sách/provider thanh toán; 1-3 không còn chuyển paid/free cho Talent |
 | 1-4…1-7 | Identity & Enrollment | Auth production, MFA/khôi phục, onboarding |
-| 2-1, 2-2, 2-3 | Registry, Coach Configuration, cấp folder | Tiêu chí profile (QA54/92), hợp đồng OneDrive |
+| 2-1, 2-2, 2-3 | Registry, Coach Configuration, cấp folder | Tiêu chí profile (QA54/92); bỏ cấp folder OneDrive (30/11/2026) |
 | 2-4 | Metrics & Goals | Chính sách/version mục tiêu |
 | 2-5, 2-6 | Coach Configuration, MCP | QA99; OAuth và kênh xác nhận (VT-08) |
 | 3-1…3-4, 3-6…3-11 | Coach, Memory, Challenge, Metrics | QA72/73 đã có trả lời26/11; QA99/prompt Nonaka còn chờ; nguồn tin/metrics cần kiểm kỹ thuật |
@@ -146,7 +146,7 @@ Bảng dưới là **mapping thiết kế**, không phải chứng nhận đã t
 | 8-2, 8-6 | SNS Connection | QA95 chặn đổi/ngắt khi còn lịch; callback/kết nối lại |
 | 8-4 | Chính sách provider/giới hạn tần suất | Không bảo đảm không bị khóa tài khoản |
 | 8-5 | Delivery, Notifications | Không tự đăng lại; phân loại lý do |
-| 8-7, 8-8, 8-9 | Ingestion metrics, Context | QA101 DB; đồng bộ OneDrive; chỉ số theo provider |
+| 8-7, 8-8, 8-9 | Ingestion metrics, Context | QA101 DB; chỉ số theo provider; 8-8 thay bằng tải CSV |
 | 9-1 | Office Registry, Posting, Usage | QA66/94; đăng nhập riêng, miễn tháng |
 
 ### 6.2. 16 luồng nghiệp vụ YK3

@@ -24,6 +24,9 @@
 | R-16 | Không lấy được usage chi tiết theo request từ SDK để tính chi phí | Th | T | VT-03; phương án: `preserveRawUsage`, hoặc chỉ ghi usage gộp mỗi run | — | ADR-10 |
 | R-17 | Cấu hình tracing sai làm lộ nội dung hội thoại sang OpenAI | Th | C | `traceConfig` đặt `traceIncludeSensitiveData:false` cho mọi run (SDK mặc định `true`), có unit test; không gọi `run()` mặc định; tắt tracing ở test | Kiểm định kỳ trace mẫu | ADR-10 |
 | R-18 | Chi phí AI vượt dự tính | T | T | Route model nhỏ; cache; giới hạn tần suất; giới hạn chi tiêu project; báo cáo chi phí ngày | Chi phí/Talent/tháng vượt ngưỡng nội bộ | ADR-12 |
+| R-19 | (ADR-18) Model viết SQL sai, Manager tin câu trả lời sai | T | T | Bắt buộc nêu câu SQL; mô tả bảng/cột tiếng Nhật; eval ca truy vấn | Manager báo số liệu lệch | ADR-18 |
+| R-20 | (ADR-18) MCP của Supabase không chặn được bảng/cột: SQL viết vòng qua guardrail đọc được `auth.users` hoặc bảng bí mật, dữ liệu đi sang OpenAI | T | C | `read_only`, `project_ref`, `features=database`, `toolFilter`, guardrail SQL, `db_read_logs`; thử trên project dev; khách đồng ý (Q-AI-05); dự phòng MCP tự dựng với `agent_reader` | `db_read_logs.blocked`, câu SQL chạm schema lạ | ADR-18, DB §5a |
+| R-21 | (ADR-18) Truy vấn nặng làm chậm DB giờ cao điểm buổi sáng | T | T | `statement_timeout` 5 giây, `CONNECTION LIMIT`, pool riêng; về sau bản sao chỉ đọc | `duration_ms` trong `db_read_logs`, chủ đề sáng trễ | ADR-18 |
 
 ## 2. Rủi ro của code demo đã loại bỏ
 

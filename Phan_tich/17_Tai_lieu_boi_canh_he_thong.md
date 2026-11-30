@@ -7,7 +7,7 @@ Phần dưới cập nhật hiệu lực theo nguồn mới; các mã [AG]/SD18 
 - **6-2** — Bắt buộc đăng ký phương thức thanh toán và mở từ biểu tượng màn hình chính; thêm biểu tượng bằng hướng dẫn thủ công theo máy. SNS và cho phép thông báo có thể làm sau. Thanh toán đăng ký xong tự kích hoạt, tạo folder và báo Manager; sau khởi tạo mở Mypage T-08, không phải Home T-09. Office bỏ bước thanh toán. Còn mở: Cần kiểm thiết bị/PWA quay lại sau kết nối, không coi hình minh họa là kiểm chứng tương thích. Căn cứ: `T19:5,6,8,9,11,26,33;BF19:4`.
 - **4-4** — Manager sửa bài bị từ cấm, AI kiểm lại; sạch thì đặt lịch, còn từ cấm thì giữ ở màn xử lý. Không cần trả bản Manager sửa cho Talent xác nhận lại theo GJ19§12. Còn mở: Quyền Talent tự sửa chính bài đã bị chặn chưa được mô tả rõ như quyền sửa bản nháp thường; chỉ giữ phần này ở No.57. Căn cứ: `M19:16,23;BF19:17;GJ19:12`.
 - **1-1** — Phí tháng cộng phí video; giá AI video từ lượt đầu; tạo lại tính thêm, lỗi dịch vụ không tính. Không lưu thẻ; đổi thanh toán/lịch sử qua nhà cung cấp. Còn mở: Chưa chốt trả trước/sau, ngày bắt đầu tính phí, cổng chính thức; Square ở H105 là nhận định cần provider kiểm, không tự chọn GMO hay Square/thu ngay/ngày 1/thử lại 3 ngày. Căn cứ: `T19:9,20,21,25,26;M19:15;BF19:15;KS:20261120:23,24,25,26`.
-- **6-4** — Dùng lại ảnh/video đã gửi; OneDrive vẫn là kho hồ sơ/chỉ thị. GJ19§14 cho phép cân nhắc kho ảnh/video khác nếu không thêm chi phí. Còn mở: Không tự chuyển kho lưu. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
+- **6-4** — Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). OneDrive không chứa media. Còn mở: dung lượng/chi phí Storage và chính sách xóa media cũ. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
 
 Chi tiết từng finding/Q&A và hiệu lực gate: [báo cáo đối chiếu hiện hành](../docs/requirement-review/corrections-2026-11-19/NEW_DELIVERY_IMPACT.md). Không dùng các giả định mâu thuẫn bên dưới làm kết luận hiện hành.
 
@@ -102,7 +102,7 @@ Mọi dịch vụ ngoài đều do アデッソ ký hợp đồng đứng tên m
 | OpenAI | Hội thoại với AIコーチ, tạo bản nháp, tổng kết | Hai chiều | Bật cài đặt không cho dùng dữ liệu gửi lên để huấn luyện | EP03, EP04 |
 | fal.ai (Kling) | Tạo video từ ảnh hoặc video | Hai chiều | Đã kiểm thử: chi phí thấp, video người Nhật đẹp | EP05 |
 | GMO Payment Gateway | Thu phí qua nhà mạng và thẻ | Hai chiều | Thu được số tiền thay đổi mỗi tháng hay không: chờ 確認49 (mục cần xác nhận số 49). Hệ thống không giữ thông tin thẻ | EP08 |
-| Microsoft 365 / OneDrive | Lưu thông tin tài năng, kiến thức nghề, kết quả, ảnh, video | Hai chiều | Dùng Microsoft 365 hiện có của アデッソ | EP02, EP05, EP07 |
+| Microsoft 365 / OneDrive | Lưu thông tin tài năng, kiến thức nghề, kết quả (ảnh, video ở Supabase Storage từ 30/11/2026) | Hai chiều | Dùng Microsoft 365 hiện có của アデッソ | EP02, EP05, EP07 |
 | ChatGPT | Quản lý trò chuyện để nhập thông tin tài năng vào OneDrive | Qua MCP (御見積書 前提条件 A4, Q&A No.45); cách ghi vào OneDrive chưa chứng minh (S02-01, rủi ro RT02) | Khoảng 5 người dùng. Phía ChatGPT ai thiết lập: câu hỏi C4 | EP02 |
 | Thông báo đẩy | Gửi thông báo về điện thoại tài năng | Ra | Chưa chọn cơ chế (§8): câu hỏi C6 | EP09 |
 | Dịch vụ gửi thư | Thư mật khẩu tạm, thư từ chối, thư đặt lại mật khẩu | Ra | Chức năng 1-4 cần dịch vụ này nhưng §8 không có: câu hỏi C1 | EP01 |
@@ -119,7 +119,7 @@ Nếu Upload-Post không làm được chức năng nào, cách thay thế sẽ 
 | Dữ liệu | Nơi lưu | Ai xem được | Nguồn |
 |---|---|---|---|
 | Thông tin tài năng, mục tiêu, kiến thức nghề, kết quả | OneDrive, thư mục từng tài năng | Quản lý; AIコーチ (chỉ của tài năng đó) | §7-2 |
-| Ảnh, video | OneDrive | Chính tài năng đó và quản lý | §7-2 |
+| Ảnh, video | Supabase Storage private (quyết định người dùng 30/11/2026) | Chính tài năng đó và quản lý | §7-2 |
 | Hội thoại với AIコーチ | Cơ sở dữ liệu của hệ thống | Chính tài năng đó và quản lý | §7-2 |
 | Thông tin thanh toán | GMO | Hệ thống không giữ thông tin thẻ | §7-2, §10-2 |
 | Danh sách từ cấm, cài đặt chung | Hệ thống (quản lý chỉnh trên màn hình quản trị) | Quản lý | §5-6, §7-1 |
@@ -180,7 +180,7 @@ Chi tiết ở file 16 mục 3.
 | C1 | Dùng dịch vụ gửi thư nào |
 | C6 | Dùng cơ chế thông báo đẩy nào |
 | C4 | Phía ChatGPT do ai thiết lập và vận hành |
-| C2 | Nơi lưu tạm ảnh và video trước khi chuyển vào OneDrive |
+| C2 | ~~Nơi lưu tạm ảnh và video trước khi chuyển vào OneDrive~~ Hết hiệu lực: ảnh, video lưu lâu dài ở Supabase Storage (quyết định người dùng 30/11/2026); còn mở chính sách xóa media cũ |
 | 確認49 | GMO có thu được số tiền thay đổi mỗi tháng không |
 | 確認9 | Ai kết nối mạng xã hội với Upload-Post |
 | A10 | Chọn bộ mã màn hình nào làm bộ chính thức |

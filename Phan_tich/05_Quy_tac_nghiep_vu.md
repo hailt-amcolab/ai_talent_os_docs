@@ -194,7 +194,7 @@ Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên d
 
 G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ thị, khen, đề xuất và ghi tiến độ Challenge, nhập chỉ thị qua hội thoại M-17 trong phạm vi; dữ liệu trong DB có backup; Adesso trả token và chỉnh prompt; không bảo đảm phán đoán đúng. J101 là phân vai NỘI BỘ25/11: OS nhập dữ liệu dịch vụ ngoài; agent quyết định giờ rồi ghi lịch để OS thực thi.
 
-**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Vị trí byte media và vai trò OneDrive chưa chốt lại toàn bộ. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
+**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); OneDrive không chứa media, chỉ còn bản xuất hồ sơ/chỉ thị/số liệu. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
 
 ### Từ cấm sau AI sửa
 
@@ -391,7 +391,7 @@ Có 71 quy tắc nghiệp vụ, chia thành 10 nhóm. Một phần nằm ở m�
 
 | Mã | Quy tắc | Điều kiện áp dụng | Cách xử lý | Giới hạn | Ngoại lệ | Nguồn [YK2] |
 | --- | --- | --- | --- | --- | --- | --- |
-| BR-I01 | Nơi lưu và người được xem | Mọi dữ liệu | Hồ sơ, mục tiêu, kinh nghiệm đăng bài, số liệu: OneDrive, quản lý và AI xem. Ảnh và video: OneDrive, tài năng và quản lý xem. Hội thoại: trong hệ thống, tài năng và quản lý xem. Thanh toán: cổng thanh toán giữ | Hệ thống không lưu thông tin thẻ | — | 7-2, 10-2, UC-03 前提 |
+| BR-I01 | Nơi lưu và người được xem | Mọi dữ liệu | Hồ sơ, mục tiêu, kinh nghiệm đăng bài, số liệu: OneDrive, quản lý và AI xem. Ảnh và video: Supabase Storage private (quyết định người dùng 30/11/2026), tài năng và quản lý xem. Hội thoại: trong hệ thống, tài năng và quản lý xem. Thanh toán: cổng thanh toán giữ | Hệ thống không lưu thông tin thẻ | — | 7-2, 10-2, UC-03 前提 |
 | BR-I02 | Bảo vệ dữ liệu | Luôn áp dụng | Mã hóa đường truyền và dữ liệu lưu. Khóa kết nối dịch vụ ngoài không hiện ra. Chỉ gửi cho AI phần thông tin cần thiết và cài đặt không cho AI dùng dữ liệu để huấn luyện | — | — | 10-2, 8 |
 | BR-I03 | Đồng ý về dữ liệu cá nhân và quyền hình ảnh | Trước khi gửi dữ liệu tài năng cho dịch vụ ngoài | Tài năng thuộc công ty đã ủy thác việc xử lý dữ liệu cá nhân và 肖像権 (quyền hình ảnh) khi ký hợp đồng. Người vị thành niên thì アデッソ lấy đồng ý của phụ huynh khi ký hợp đồng | Hệ thống không lưu bằng chứng đồng ý | ⚠ Người ngoài công ty tự đăng ký thì không có hợp đồng. Tài liệu chưa nói xử lý thế nào | 2-3, 5-5, 10-3, UC-03 前提 |
 | BR-I04 | Giữ dữ liệu, ghi nhật ký, dùng dữ liệu khi kiểm thử | Tài năng rời đi. Thao tác và xử lý của hệ thống. Giai đoạn phát triển | Dữ liệu tài năng rời đi giữ **6 tháng** rồi tự xóa, không khôi phục ([KS] 確認55). Ghi nhật ký xem, thao tác và xử lý. Khi phát triển, cơ bản dùng dữ liệu giả | Thời gian lưu nhật ký chưa có | Muốn dùng dữ liệu thật của tài năng thì phải được アデッソ đồng ý bằng văn bản trước | 7-3, 9-4, 10-3, [KS] 確認55 |

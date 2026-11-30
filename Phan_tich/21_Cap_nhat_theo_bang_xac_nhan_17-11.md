@@ -155,7 +155,7 @@ Các quyết định ở mục 2 và 3 được **sửa thẳng vào đúng ch�
 
 - **Bắt đầu đăng:** "khi tài năng bắt đầu đăng thì chọn 自動投稿 hay 1回の投稿 (đăng một lần)". Lựa chọn này có cùng là ô cài đặt 自動投稿 / 要確認 hay không: Q&A No.71.
 - **Nguyên tắc thiết kế:** nhịp đăng và khung giờ nên chỉnh qua chỉ thị cho AI, hạn chế viết cứng trong chương trình (ví dụ "mỗi ngày gửi lúc mấy giờ"), vì phần viết cứng khó đổi về sau.
-- **Dung lượng OneDrive:** phía アデッソ lo lưu mãi sẽ đầy, muốn tự xóa ảnh, video cũ. FutureCore xem xét, tách khỏi chức năng ứng dụng (việc số 9; Q&A No.8).
+- **Dung lượng OneDrive:** phía アデッソ lo lưu mãi sẽ đầy, muốn tự xóa ảnh, video cũ. FutureCore xem xét, tách khỏi chức năng ứng dụng (việc số 9; Q&A No.8). *Cập nhật 30/11/2026:* ảnh, video chuyển sang Supabase Storage nên lo ngại dung lượng này nay áp cho Supabase Storage, không còn cho OneDrive.
 - **Việc phải làm và mốc thời gian:**
   - アデッソ hỏi đơn vị thanh toán về chu kỳ từ ngày đăng ký và số tiền thay đổi theo tháng (việc số 1);
   - アデッソ viết khái niệm thử thách (việc số 2);

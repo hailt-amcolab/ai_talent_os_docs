@@ -103,7 +103,7 @@ Dữ liệu gửi cho trợ lý: Chỉ gửi thông tin cần thiết. Yêu cầ
 
 Dịch vụ ngoài: Ghi rõ loại dữ liệu chuyển đi, mục đích, nơi lưu, thời gian giữ và cách yêu cầu xóa. Adesso duyệt phạm vi cho phép và nội dung thông báo cho người dùng.
 
-Nơi lưu: Dữ liệu trợ lý đọc/ghi nằm trong cơ sở dữ liệu hệ thống. Vai trò OneDrive và nơi lưu ảnh/video cần thống nhất để tránh mô tả khác nhau giữa các tài liệu; lựa chọn kèm chi phí và phương án sao lưu.
+Nơi lưu: Dữ liệu trợ lý đọc/ghi nằm trong cơ sở dữ liệu hệ thống. Ảnh/video lưu ở Supabase Storage (lựa chọn của đội ngày 30/11/2026, trong phạm vi QA No.8); OneDrive chỉ giữ tài liệu xuất. Chi phí dung lượng và phương án sao lưu Storage cần thống nhất.
 
 Giữ và xóa dữ liệu: Theo chức năng ngừng sử dụng, dữ liệu Talent giữ sáu tháng rồi tự xóa. Phạm vi xóa tại dịch vụ ngoài và ngoại lệ dữ liệu tính tiền vẫn cần thống nhất. Khi phục hồi bản sao lưu, không đưa dữ liệu đã yêu cầu xóa trở lại sử dụng.
 
@@ -173,7 +173,7 @@ Bảo trì sau phát hành được thỏa thuận trong hợp đồng riêng. V
 
 Cơ sở dữ liệu: Theo gói Supabase sử dụng. Gói Pro sao lưu hằng ngày, giữ 7 ngày; không bao gồm ảnh/video.
 
-Ảnh và video: Lưu tại kho chính của hệ thống và có phương án sao lưu riêng; không dựa vào tệp tạm của dịch vụ ngoài. OneDrive có thể khôi phục trong 30 ngày nếu tài khoản Microsoft 365 đáp ứng điều kiện.
+Ảnh và video: Lưu tại Supabase Storage (kho chính của hệ thống) và có phương án sao lưu riêng, vì bản sao lưu cơ sở dữ liệu không gồm tệp Storage; không dựa vào tệp tạm của dịch vụ ngoài.
 
 Khôi phục: Theo bản sao còn khả dụng và khả năng dịch vụ. Kiểm dữ liệu và giao dịch để tránh khôi phục sai hoặc xử lý trùng.
 

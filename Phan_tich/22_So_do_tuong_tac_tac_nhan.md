@@ -129,7 +129,7 @@ flowchart LR
   CHECK -->|"利用終了"| STOP["Chặn login / phiên, dừng AI nhắn<br/>ngừng tác vụ mới và thu phí tương lai"]
   STOP --> CANCEL["7-2 / 7-5: hủy lịch Upload-Post<br/>lưu kết quả từng tác vụ, C-03"]
   STOP --> KEEP["Giữ dữ liệu 6 tháng từ khi rời"]
-  KEEP --> PURGE["Xóa đúng phạm vi, không khôi phục<br/>DB / bản tạm / OneDrive / bên tích hợp"]
+  KEEP --> PURGE["Xóa đúng phạm vi, không khôi phục<br/>DB / Supabase Storage / OneDrive / bên tích hợp"]
   END["Không chuyển 利用終了 về 利用中"]
   CHECK -.-> END
   GAP["CHỜ G17: phạm vi xóa, đăng ký lại email,<br/>ngắt SNS, khoản phí còn phải thu,<br/>hủy thất bại hoặc tác vụ đang chạy"]
@@ -264,7 +264,7 @@ flowchart TB
   classDef default fill:#e7f0ff,stroke:#3b6fd8,color:#172b4d
   IN["6-3 / T-10: file, loại, dung lượng,<br/>Talent đích, draft đích hoặc kho tư liệu"] --> CHECK["Kiểm loại/size/quyền, tải bản tạm<br/>lưu trạng thái upload và media owner"]
   CHECK -->|"upload hợp lệ, có bản tạm"| TEMP["Media đúng owner/draft, trạng thái sẵn sàng<br/>để preview; archive là trạng thái riêng"]
-  TEMP --> SAVE["6-4: chuyển OneDrive, ghi Graph ID,<br/>thumbnail, trạng thái lưu và nguồn media"]
+  TEMP --> SAVE["6-4: xác nhận trên Supabase Storage, ghi khóa object,<br/>thumbnail, trạng thái lưu và nguồn media"]
   TEMP -->|"media mới"| REUSE
   SAVE -->|"tư liệu đã lưu trước"| REUSE["T-10: xem/lấy tư liệu cũ<br/>→ gắn bản nháp T-09 / 6-6"]
   TEMP --> VIN["5-1 / T-11: chọn loại + ảnh + thứ tự<br/>xem giá/độ dài ước tính, xác nhận tạo"]
@@ -497,7 +497,7 @@ Các G dưới đây là **kết quả rà soát**, không phải mã yêu cầu
 | **G08** | Nháp cũ, hết hạn, 採用 quá giờ, không gửi ảnh trong ngày, nhắc đã có media nhưng chưa 採用; phiên bản được khóa/kiểm tra cần rõ | Khách + đội; QA No.55,56, [KS] 確認26,29; B1/B2, S04-03; T-09/T-13 | §5 |
 | **G09** | Khoảng 自動投稿 đã chốt hướng nhưng chưa đủ màn, dữ liệu, trạng thái: phân ảnh cho bài, hết ảnh, hết khoảng, đổi/dừng, soạn trước hay mỗi lượt, duyệt bài công việc; quan hệ với 1回の投稿 | Khách + FutureCore; QA No.70,71,77, [KS] 確認19,25,26; thiếu SCD riêng đầy đủ cho khoảng tự động | §5, §7.2 |
 | **G10** | Từ cấm: danh sách khách chưa gửi; Talent được sửa không; Manager sửa có thay duyệt không; quá giờ chuyển thế nào; đổi danh sách có kiểm lại lịch cũ không | Khách + đội; QA No.57,71, [KS] 確認4, CR-06/07. Không suy diễn “sửa xong = đã duyệt” | §5, §11.1 |
-| **G11** | Các tài liệu còn khác đường upload (Storage→worker→OneDrive / upload Graph / chuyển qua máy chủ); limits và retention chưa thống nhất. Thiếu hợp đồng tham số/kết quả fal.ai, định dạng, nhãn AI từng mạng; giá, timeout/kết quả muộn và điều chỉnh lượt chưa đủ | Đội + khách phần giá/nhãn và hợp đồng tích hợp; QA No.2,8,36,62; C3/B9; CR-23/確認32 vẫn chờ cho tự động dùng video tự làm | §6 |
+| **G11** | Đường upload chốt 30/11/2026: lưu Supabase Storage, không chép OneDrive (tài liệu cũ còn ghi Storage→worker→OneDrive / upload Graph); limits và retention chưa thống nhất. Thiếu hợp đồng tham số/kết quả fal.ai, định dạng, nhãn AI từng mạng; giá, timeout/kết quả muộn và điều chỉnh lượt chưa đủ | Đội + khách phần giá/nhãn và hợp đồng tích hợp; QA No.2,8,36,62; C3/B9; CR-23/確認32 vẫn chờ cho tự động dùng video tự làm | §6 |
 | **G12** | Bộ trạng thái chưa thống nhất: hình 5-1, returned, resend cùng bài/bài mới, giữ vì dừng, trạng thái khoảng tự động; cạnh tranh approve/timeout/stop và phiên bản nội dung | Đội + khách; QA No.51,58,60,61,77; C-01. Đội có thể thiết kế CAS nhưng không tự chốt ý nghĩa business | §7.1, §7.2, §11.2 |
 | **G13** | Hẹn/hủy/reconnect lỗi hoặc timeout chưa có kết quả: phải đối soát. Ai được đặt lại, giờ mới, chỉ mạng lỗi; hủy một phần/đã đăng và thông báo khi dừng chưa khép kín | Đội + khách thống nhất quy tắc và hợp đồng tích hợp; QA No.59–61; CR-15 cấm tự đăng lại; A6. Mô tả API chưa thay thế được quy tắc xử lý nghiệp vụ đầu-cuối | §7.1, §7.2 |
 | **G14** | Chưa chốt/kiểm chứng biện pháp chống khóa và ràng buộc mạng. Đề xuất “3 bài/ngày” ở SCD 8-4 trái [KS] 確認37; không được dùng làm default business rule | FutureCore + đội làm rõ giới hạn và quy tắc nền tảng; S06-03, [KS] 確認37; không cam kết tài khoản không bị khóa | §7.1 |
@@ -581,7 +581,7 @@ Các tên dữ liệu dưới đây là **khái niệm nghiệp vụ**, không t
 | [5-3](../SCD/EP05_Tu_lieu_va_video_AI/5-3_Xem_va_xu_ly_video_da_tao.md) | Talent T-12 | Video job kết quả, media, nhãn nguồn, số lượt/giá | Preview; dùng/generate lại/không dùng | Dùng → 6-6; tạo lại → 5-1/5-4; không dùng → kho 6-4; G11 |
 | [5-5](../SCD/EP05_Tu_lieu_va_video_AI/5-5_Ghi_ro_video_do_AI_tao.md) | Hệ thống; nhãn T-12/bài đăng | Nguồn media AI-generated/AI-edited, mạng đích, khả năng native label | Áp cờ AI theo mạng; fallback text/hashtag chỉ khi phù hợp đã xác nhận | Payload/nhãn AI và bản ghi cách áp → 8-3/6-6; G11 |
 | [6-3](../SCD/EP05_Tu_lieu_va_video_AI/6-3_Gui_anh_va_video.md) | Talent T-10; Manager M-08 chỉ office | File/chụp mới, dung lượng, type, owner, draft hoặc đích lưu | Validate/tải theo hợp đồng thống nhất, ghi media và đích; báo lỗi upload | Media/tiến độ → 6-4/6-6/5-1; G11; tự thành nháp video vẫn chờ CR-23 |
-| [6-4](../SCD/EP05_Tu_lieu_va_video_AI/6-4_Luu_tu_lieu.md) | Talent T-10; hệ thống | Media mới/cũ, owner, loại nguồn, trạng thái bản tạm | Lưu OneDrive, ID/thumbnail; liệt kê và dùng lại theo quyền | Kho media và attach vào nháp; nguồn cho 5-1/5-5; G03/G11/G17 |
+| [6-4](../SCD/EP05_Tu_lieu_va_video_AI/6-4_Luu_tu_lieu.md) | Talent T-10; hệ thống | Media mới/cũ, owner, loại nguồn, trạng thái sẵn sàng | Lưu Supabase Storage, khóa object/thumbnail; liệt kê và dùng lại theo quyền | Kho media và attach vào nháp; nguồn cho 5-1/5-5; G03/G11/G17 |
 | [6-5](../SCD/EP05_Tu_lieu_va_video_AI/6-5_Nhac_gui_tu_lieu.md) | Hệ thống/AI Core; Talent T-14→T-10 | Giờ dự kiến, trạng thái media/採用, cài đặt nhắc | Tính mốc, kiểm còn cần nhắc, dedupe; chưa tự chốt nhắc đã có media | Thông báo nhắc → 6-1/6-3; G07/G08 |
 
 ### EP06 — 9 chức năng
@@ -648,7 +648,7 @@ Các tên dữ liệu dưới đây là **khái niệm nghiệp vụ**, không t
 | Snapshot AI | Talent, nguồn và phiên bản/eTag file, thời điểm đọc, đủ hồ sơ?, chỉ thị/scope/version, mục tiêu, memory, metrics có timestamp | 2-1/2-3/2-4/8-8/CR-18 → 3-1 và các lời gọi AI | M-07 báo file lỗi/thiếu; không soạn nháp khi chưa có hồ sơ; policy cache cũ còn G03 |
 | Yêu cầu/kết quả AI | Mục đích, Talent, context version, tin nhắn/đề bài; response theo loại, usage/model và lỗi | 3-1 → 3-4/4-1/4-2/3-5, hoặc event3-3 | Không parse được/thiếu căn cứ phải lỗi/chờ, không tự tạo trạng thái thành công |
 | Nháp và phiên bản duyệt | Chủ đề, caption/hashtag/title, media IDs/nguồn, giờ dự kiến, networks, rewrite count, version, từ cấm và yêu cầu duyệt | 4-1/4-2/6-3/5-3 → 6-6/4-3/4-4/7-7 | T-09 thiếu gì nói rõ; sửa nội dung sau kiểm/duyệt cần xử lý version, không âm thầm dùng kết quả cũ |
-| Media và video job | Owner, định dạng/size/duration, bản tạm/OneDrive ID, trạng thái sẵn sàng, nguồn AI; job/provider ref, đơn giá lúc yêu cầu, kết quả và điều chỉnh lượt | 6-3/6-4/5-1/5-2 → 5-3/5-5/8-3/5-4 | Không attach file chưa sẵn sàng; lỗi upload/job phải hiện; timeout chưa rõ không tự giả provider thất bại |
+| Media và video job | Owner, định dạng/size/duration, khóa object Supabase Storage, trạng thái sẵn sàng, nguồn AI; job/provider ref, đơn giá lúc yêu cầu, kết quả và điều chỉnh lượt | 6-3/6-4/5-1/5-2 → 5-3/5-5/8-3/5-4 | Không attach file chưa sẵn sàng; lỗi upload/job phải hiện; timeout chưa rõ không tự giả provider thất bại |
 | Quyết định duyệt | Bài/version, Manager, thời điểm, hạn duyệt, quyết định và lý do trả lại | 7-7/M-05 → gate8-3/notification/C-03 | Quyết định cũ/quá hạn hoặc đã có người quyết → báo xung đột, không gửi lịch mới |
 | Lịch và kết quả từng mạng | Bài/version, target account/network, giờ, provider schedule/job/post IDs, link/status/error và thời điểm đối soát | 8-3 → 7-2/7-5/8-5/8-7/T-13/M-08 | Giữ trạng thái từng mạng; partial/unknown không bị gộp thành tất cả thành công hoặc tất cả lỗi |
 | Snapshot thực tích | Talent/network/date/post, giá trị chỉ số, nguồn, thời điểm/độ mới, confidence khi có, thiếu quyền/không hỗ trợ khác với0 | 8-7/8-9 → 3-10/6-7/8-8/8-1/AI Core | Hiện chưa cập nhật/không hỗ trợ; không đưa số0 bịa vào nhận xét hoặc tiến độ |

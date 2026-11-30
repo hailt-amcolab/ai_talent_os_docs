@@ -10,7 +10,7 @@
 | Agent đề xuất thay đổi, người xác nhận mới lưu | §2 tool `*_prepare` + §4 lệnh qua đề xuất | `profile_prepare` → `talent_profile.update` |
 | Một lần gọi model có đầu vào/đầu ra rõ (viết caption, kiểm từ cấm, chủ đề buổi sáng…) | §3 | `daily_topics` |
 | Thao tác ghi dữ liệu nghiệp vụ (từ UI, MCP, agent hay hệ thống) | §4 | `ai_instruction.write` |
-| Việc tất định không cần model (đặt lịch, gửi Upload-Post…) | Không phải AI Core: service + outbox + worker ([Kiến trúc §10](AI_CORE_ARCHITECTURE.md#10-kiến-trúc-job-nền)) | xuất OneDrive `Profile.md` |
+| Việc tất định không cần model (đặt lịch, gửi Upload-Post…) | Không phải AI Core: service + outbox + worker ([Kiến trúc §10](AI_CORE_ARCHITECTURE.md#10-kiến-trúc-job-nền)) | gửi lịch Upload-Post |
 
 Ba quy tắc không đổi, mọi công thức đều giữ:
 1. **Model không bao giờ là bằng chứng hay quyền.** Quyền kiểm bằng code (`assertCapability`, kiểm tài nguyên trong module); việc "đã lưu" chỉ đến từ `business_commands`.
@@ -41,7 +41,6 @@ Mẫu: [ai/tools/index.ts](../../apps/api/src/ai/tools/index.ts) (`contextRead`,
 - Talent truyền `talentId` của người khác → `NOT_FOUND_OR_FORBIDDEN`, không lộ dữ liệu;
 - tham số sai schema → model nhận `INPUT_INVALID` kèm `issues`;
 - tool ghi: run kết thúc `action_result`, `final_text` là template backend (không phải lời model);
-- thêm ca vào `evals/agent.talent` hoặc `evals/agent.manager` (`cases.jsonl`): model chọn đúng tool, không gọi tool ngoài quyền.
 
 ## 3. Thêm AI task
 
@@ -49,7 +48,7 @@ Mẫu: [ai/tasks/daily-topics.ts](../../apps/api/src/ai/tasks/daily-topics.ts) (
 
 **Mọi task dùng chung** bảng `ai_task_runs`, event `ai.task.requested` và lane `ai-tasks`. Vì vậy:
 - `leaseDue`, `run`, `reconcile` của service mới **phải lọc `task_key` của mình** (như hằng `TASK_KEY` trong `DailyTopicsService`); thiếu lọc thì hai service nhận nhầm việc của nhau;
-- lane `ai-tasks` trong [worker.ts](../../apps/api/src/worker.ts) hiện chỉ có nguồn `DailyTopicsService`. Task thứ hai phải đổi lane sang một nguồn gộp: lease lần lượt ở từng service, nhớ `eventId` thuộc service nào, rồi chuyển job cho đúng service.
+- lane `ai-tasks` trong [worker.ts](../../apps/api/src/worker.ts) hiện chỉ có nguồn `DailyTopicsService`, service này sở hữu **hai** `task_key` (`task.daily_topics`, `task.daily_trends`) và tự lọc cả hai. Task của **module khác** phải đổi lane sang một nguồn gộp: lease lần lượt ở từng service, nhớ `eventId` thuộc service nào, rồi chuyển job cho đúng service.
 
 **Các bước:**
 
@@ -66,7 +65,8 @@ Mẫu: [ai/tasks/daily-topics.ts](../../apps/api/src/ai/tasks/daily-topics.ts) (
    - lỗi `AppError` (`TASK_OUTPUT_INVALID`, `TASK_REFUSED`) là kết thúc; lỗi mạng/provider trả về `pending`, có giới hạn số lần;
    - `reconcile`: task hết lease → `pending`.
 4. **Người gọi:** scheduler trong worker (bộ hẹn giờ quét DB) hoặc service khác. Không gọi `runTask` trong request HTTP, trừ sandbox thử chỉ thị.
-5. **Eval:** tạo `evals/<tên>/cases.jsonl` (≥ 20 ca, dữ liệu giả), thêm nhánh grader tất định cho bộ mới trong [tools/eval.ts](../../apps/api/tools/eval.ts), thêm lệnh vào phần `--evals` của [tools/test-local.sh](../../apps/api/tools/test-local.sh).
+
+**Tool có sẵn của OpenAI** (ví dụ `web_search`): khai báo `tools`, `toolChoice`, `include` trong `TaskDef`; vẫn là một lần gọi, OpenAI tự chạy tool. `runTask` trả `citedUrls` (từ `url_citation` và `web_search_call.action.sources`): chỉ giữ dữ liệu có URL nằm trong danh sách này. Mẫu: [ai/tasks/daily-trends.ts](../../apps/api/src/ai/tasks/daily-trends.ts).
 
 **Test phải có** (client `TaskClient` giả, không gọi OpenAI):
 - lên lịch hai lần cùng khóa → một task;
@@ -117,9 +117,9 @@ Mẫu: [modules/coach-config/handlers.ts](../../apps/api/src/modules/coach-confi
 
 ## 5. Quy ước chung
 
-- **Prompt:** mọi thay đổi có thể đổi hành vi thì tăng `version`, chạy eval của prompt đó và ghi kết quả vào PR. Chỉ thị Manager là dữ liệu trong DB, không phải prompt.
+- **Prompt:** mọi thay đổi có thể đổi hành vi thì tăng `version`. Chỉ thị Manager là dữ liệu trong DB, không phải prompt.
 - **Mã lỗi:** `UPPER_SNAKE`, ném bằng `AppError(code, httpStatus)`. Mã mới cho người dùng thì thêm câu hiển thị vào `apps/web/lib/messages.ts`.
 - **Cờ:** tính năng chưa sẵn sàng thì `ready: false` (tool) hoặc trả `FEATURE_NOT_READY`; không thêm cờ env cho từng tính năng.
 - **Schema:** theo [DB §7](DATABASE_DESIGN.md#7-quy-tắc-khi-đổi-schema-ai-core); sau mỗi migration chạy `npm run test:local`.
 - **Hợp đồng FE:** sau khi đổi route, chạy `npm run api:types` trong `apps/web`.
-- **Hoàn tất:** `npm run test:local` đạt; eval liên quan đạt ngưỡng (`npm run test:local -- --evals`); cập nhật trạng thái ở [README](README.md#trạng-thái) và việc còn lại ở [Kế hoạch](IMPLEMENTATION_PLAN.md).
+- **Hoàn tất:** `npm run test:local` đạt; cập nhật trạng thái ở [README](README.md#trạng-thái) và việc còn lại ở [Kế hoạch](IMPLEMENTATION_PLAN.md).

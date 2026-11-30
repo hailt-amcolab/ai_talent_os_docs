@@ -127,7 +127,7 @@ Cùng schema zod với tool agent (registry chung), chỉ những tool có kênh
 | `instruction_prepare` | như tool agent | như trên | |
 | `proposal_status` | `{proposalId}` | `{state, receipt?}` | Chỉ đề xuất do chính grant/Manager tạo |
 
-Không có tool confirm/reject trong MCP. `confirmUrl` mở trang PWA `/pwa/confirm/{proposalId}` (FE chưa có khu `/admin`) yêu cầu phiên Manager AAL2; trang gọi `POST /api/v1/admin/proposals/{id}/confirm`. Lỗi nghiệp vụ trả trong tool result với `isError: true` và `{code, message}`; lỗi token trả HTTP 401.
+Không có tool confirm/reject trong MCP. Không có tool đọc Supabase trong `/mcp` (ADR-18: chỉ trợ lý Manager nối thẳng Supabase MCP, ChatGPT chưa nối). `confirmUrl` mở trang PWA `/pwa/confirm/{proposalId}` (FE chưa có khu `/admin`) yêu cầu phiên Manager AAL2; trang gọi `POST /api/v1/admin/proposals/{id}/confirm`. Lỗi nghiệp vụ trả trong tool result với `isError: true` và `{code, message}`; lỗi token trả HTTP 401.
 
 ### 6.3. Trình tự
 

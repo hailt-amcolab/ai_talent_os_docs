@@ -8,7 +8,7 @@ import { agentApi, type AgentMessage, type AgentRole, type AgentRun, type Propos
 import { t } from '@/lib/messages'
 
 // Agent demo (agent_spec/ai-core/API_DESIGN.md §2–§3): POST saves the message and returns at once; the worker runs the AI. The page
-// polls while a run is pending/running. The Manager's 保存 button is the ONLY way a proposal is saved: the confirm IS the save.
+// streams (SSE, falls back to polling) while a run is pending/running. The Manager's 保存 button is the ONLY way a proposal is saved: the confirm IS the save.
 const OPEN = new Set(['pending', 'running'])
 const stored = (role: AgentRole) => `agent-conversation-${role}`
 
@@ -22,6 +22,7 @@ function Content() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [slow, setSlow] = useState(false)
+  const [live, setLive] = useState('') // preview of the answer being written (SSE deltas); replaced by the DB text at the end
   const pendingKey = useRef<string | null>(null) // same key if the user retries the same send after a network error
   const actionKey = useRef<string | null>(null) // same key if a 保存/取消 click is retried (idempotent at the server)
 
@@ -44,14 +45,21 @@ function Content() {
 
   const latest = runs[0]
   const waiting = !!latest && OPEN.has(latest.state)
+  const openRun = waiting ? latest.id : null
+  // SSE first (ADR-15): live text while the AI writes; `state`/`end` → reload from the DB. The stream failing or closing
+  // before the run is seen finished (no Redis, proxy, network) → the old polling loop takes over; this effect ends when it is.
   useEffect(() => {
-    if (!waiting) return
-    let delay = 1000, stopped = false, timer: ReturnType<typeof setTimeout>
-    const started = Date.now()
-    const tick = () => { timer = setTimeout(async () => { await load(); if (Date.now() - started > 30_000) setSlow(true); delay = Math.min(delay * 1.5, 5000); if (!stopped) tick() }, delay) }
-    tick()
-    return () => { stopped = true; clearTimeout(timer); setSlow(false) }
-  }, [waiting, load])
+    if (!openRun) return
+    const ctl = new AbortController()
+    let delay = 1000, stopped = false, timer: ReturnType<typeof setTimeout> | undefined
+    const slowTimer = setTimeout(() => setSlow(true), 30_000)
+    const poll = () => { timer = setTimeout(async () => { await load(); delay = Math.min(delay * 1.5, 5000); if (!stopped) poll() }, delay) }
+    token().then(tk => agentApi.stream(tk, role, openRun, e => {
+      if (e.event === 'delta') setLive(s => s + e.text)
+      else void load()
+    }, ctl.signal)).catch(() => undefined).finally(() => { if (!stopped) poll() }) // still open after the stream (closed early, failed, or a reload failed) → poll
+    return () => { stopped = true; ctl.abort(); clearTimeout(timer); clearTimeout(slowTimer); setSlow(false); setLive('') }
+  }, [openRun, role, load])
 
   const act = async (fn: (tk: string) => Promise<unknown>) => {
     setBusy(true); setError('')
@@ -67,7 +75,7 @@ function Content() {
   }
 
   return <main><DemoHeader />
-    <div className="notification-toolbar"><h1>{t.agent.title}</h1><Link href="/pwa/home">{t.onedrive.back}</Link></div>
+    <div className="notification-toolbar"><h1>{t.agent.title}</h1><Link href="/pwa/home">{t.common.back}</Link></div>
     <section className="card"><p>{t.agent.help}</p>
       <p>
         <label><input type="radio" checked={role === 'talent'} onChange={() => setRole('talent')} /> {t.agent.asTalent}</label>{' '}
@@ -79,6 +87,10 @@ function Content() {
       <p className="muted">{m.role === 'user' ? t.agent.you : t.agent.ai}</p>
       <p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>
     </section>)}
+    {waiting && live && <section className="card" aria-live="polite">
+      <p className="muted">{t.agent.ai}</p>
+      <p style={{ whiteSpace: 'pre-wrap' }}>{live}</p>
+    </section>}
     {latest && latest.state !== 'succeeded' && <section className="card" role="status">
       <p className="muted">{t.agent.state[latest.state]}{latest.errorCode ? ` ${t.agent.errorCode(latest.errorCode)}` : ''}</p>
       {OPEN.has(latest.state) && <button disabled={busy} onClick={() => { void act(tk => agentApi.cancel(tk, role, latest.id, actionKey.current!)) }}>{t.agent.cancel}</button>}

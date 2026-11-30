@@ -32,7 +32,7 @@ function Content() {
   }
   const accounts = ORDER.map(p => data?.accounts.find(a => a.platform === p) ?? { platform: p, status: 'not_connected' as const })
   return <main><DemoHeader />
-    <div className="notification-toolbar"><h1>{t.sns.title}</h1><Link href="/pwa/home">{t.onedrive.back}</Link></div>
+    <div className="notification-toolbar"><h1>{t.sns.title}</h1><Link href="/pwa/home">{t.common.back}</Link></div>
     <section className="card"><p>{t.sns.help}</p><p className="muted">{t.sns.returnHint}</p></section>
     {accounts.map(a => <section className="card" key={a.platform}>
       <h2>{t.sns.names[a.platform]}</h2>

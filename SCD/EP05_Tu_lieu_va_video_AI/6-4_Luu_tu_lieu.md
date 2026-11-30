@@ -1,4 +1,6 @@
 <!-- QA26112026 -->
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 
 Áp dụng các trả lời và phần chấp thuận được nêu dưới đây theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Phần lịch sử chỉ còn hiệu lực ở chủ đề không bị thay. Mã màn trong trả lời25–26/11 theo YK3 bản0.3, không đổi mã SD18/SD19.
@@ -53,7 +55,7 @@ Căn cứ: QA `Q&A!A38:J38 (No.37); Q&A!A100:J100 (No.100)`; `EV-1351` / `DEC-00
 
 ## Đối chiếu nguồn hiện hành — 20/11/2026
 
-Dùng lại ảnh/video đã gửi; OneDrive vẫn là kho hồ sơ/chỉ thị. GJ19§14 cho phép cân nhắc kho ảnh/video khác nếu không thêm chi phí.
+Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). OneDrive không chứa media.
 
 Không tự chuyển kho lưu. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19.
 
@@ -72,17 +74,17 @@ Căn cứ: `T19:19;BF19:11,18;GJ19:14` (T19=SD-T19, M19=SD-M19; số sau dấu h
 
 | R1 | R2 | R3 | R4 | R5 | R6 | R7 | R8 | R9 |
 |---|---|---|---|---|---|---|---|---|
-| ✅ | ⚠ B4 | ⚠ đội đề xuất | ⚠ thời gian giữ bản tạm | ⚠ đội đề xuất | ✅ | ⚠ S02-02 | ⚠ đội đề xuất | ⚠ 6-3, 2-2 |
+| ✅ | ⚠ B4 | ⚠ đội đề xuất | ⚠ chính sách xóa media cũ | ⚠ đội đề xuất | ✅ | ⚠ S02-02 | ⚠ đội đề xuất | ⚠ 6-3, 2-2 |
 
 ## Mục đích
 
-Lưu ảnh, video đã gửi vào thư mục OneDrive của tài năng. Tài năng xem danh sách trong ứng dụng và dùng lại về sau. Video tự làm được lưu thì mỗi ngày lấy một cái, theo thứ tự lưu, làm thành bản nháp (§6-7 chức năng 6-4).
+Lưu ảnh, video đã gửi vào Supabase Storage private, theo tài năng (quyết định người dùng 30/11/2026); [YK2] §6-7 6-4 ghi OneDrive, cần báo khách. Tài năng xem danh sách trong ứng dụng và dùng lại về sau. Video tự làm được lưu thì mỗi ngày lấy một cái, theo thứ tự lưu, làm thành bản nháp (§6-7 chức năng 6-4).
 
 ## Luồng chính
 
 **A. Lưu**
-1. Nhận việc từ 6-3 (và từ 5-1 với video AI). Chép tệp từ Supabase Storage sang `素材/` trong thư mục tài năng (2-2), tên theo ngày và mã tư liệu.
-2. Tạo ảnh thu nhỏ cho danh sách. Ghi `onedrive_item_id`.
+1. Nhận việc từ 6-3 (và từ 5-1 với video AI). Tệp đã nằm trong Supabase Storage (`talent-media/talents/<talent_id>/assets/<asset_id>/…`, khóa do máy chủ sinh); kiểm kích thước, loại, hash rồi đánh dấu tư liệu sẵn sàng. Không chép sang OneDrive.
+2. Tạo ảnh thu nhỏ cho danh sách, lưu cùng bucket. Ghi khóa object và hash.
 
 **B. Dùng lại**
 3. Thẻ 送ったもの ở T-10 liệt kê tư liệu mới nhất trước, có nhãn "AI" cho video AI và "自作" cho video tự làm.
@@ -96,10 +98,10 @@ Lưu ảnh, video đã gửi vào thư mục OneDrive của tài năng. Tài nă
 
 | Tình huống | Xử lý | Nguồn |
 |---|---|---|
-| Chép sang OneDrive lỗi | Thử lại qua hàng đợi; trong lúc đó dùng bản trên Supabase | §9-3 |
-| Bản tạm trên Supabase | Xóa sau khi đã lưu OneDrive và bài **cuối cùng** dùng nó đã đăng xong 7 ngày; tư liệu của khoảng 自動投稿 chưa hết thì không xóa | S05-03, C2, [KS] 確認25 |
-| Dùng lại tư liệu đã lâu, bản tạm đã xóa | Lấy lại từ OneDrive về Supabase khi cần đăng | [Đề xuất nội bộ] |
-| Tài năng muốn xóa tư liệu | Không có trong ứng dụng; quản lý xóa trong OneDrive (S05-02) | S05-02 |
+| Supabase Storage lỗi | Tạm ngưng tải lên/đăng cần tệp, báo lỗi, thử lại qua hàng đợi; không chuyển sang kho khác | §9-3 |
+| Tệp tải dở hoặc không gắn bản ghi | Dọn sau khoảng chờ, chỉ khi không còn việc nào dùng | [Đề xuất nội bộ] |
+| Media cũ chiếm dung lượng | Không xóa chỉ vì bài đã đăng. Chính sách xóa media cũ còn mở (thay S05-03, C2 cũ); tư liệu của khoảng 自動投稿 chưa hết hoặc còn lịch thì không xóa | [GJ] việc 9, [KS] 確認25 |
+| Tài năng muốn xóa tư liệu | Không có trong ứng dụng; cách quản lý xóa trên Supabase cần thiết kế (S05-02 cũ ghi xóa trong OneDrive) | S05-02 |
 | Video tự làm trong hàng chờ bị dùng tay trước | Bỏ khỏi hàng chờ | [Đề xuất nội bộ] |
 | Hết video tự làm | Không tạo bản nháp thêm; chỉ 3 chủ đề | B4 |
 
@@ -107,15 +109,15 @@ Lưu ảnh, video đã gửi vào thư mục OneDrive của tài năng. Tài nă
 
 | Quy tắc | Giá trị | Loại | Nguồn |
 |---|---|---|---|
-| Nơi lưu chính thức | OneDrive, thư mục tài năng | Chốt | §6-7, §7-2 |
+| Nơi lưu chính thức | Supabase Storage private, bản gốc lâu dài | Chốt (quyết định người dùng 30/11/2026) | [QA] No.8; [YK2] §6-7, §7-2 còn ghi OneDrive |
 | Ai xem được | Tài năng đó và quản lý | Chốt | §7-2 |
 | Video tự làm | 1 video mỗi ngày, theo thứ tự lưu | Giả định (確認32) | §6-7 |
-| Giữ bản tạm trên Supabase | 7 ngày sau khi bài cuối cùng dùng nó đăng xong | Tham số | S05-03, [KS] 確認25 |
-| Giữ tư liệu sau khi tài năng ngừng | 6 tháng rồi tự xóa, kể cả trên OneDrive, không khôi phục | Chốt | §7-3, [KS] 確認55 |
+| Xóa media cũ | Chưa chốt (không còn bản tạm 7 ngày) | Còn mở | [GJ] việc 9 |
+| Giữ tư liệu sau khi tài năng ngừng | 6 tháng rồi tự xóa trên Supabase Storage, không khôi phục | Chốt | §7-3, [KS] 確認55 |
 
 ## Dữ liệu [Đề xuất nội bộ]
 
-`media` (6-3) thêm `thumbnail_path`, `temp_deleted_at`. `self_made_queue`: `talent_id`, `media_id`, `saved_at`, `used_at`.
+`media` (6-3) thêm `thumbnail_path`, `sha256`; bỏ `onedrive_item_id` (P-24). `self_made_queue`: `talent_id`, `media_id`, `saved_at`, `used_at`.
 
 ## Màn hình
 
@@ -123,11 +125,11 @@ T-10 thẻ 送ったもの; T-07 nút 自分で作った動画を保存する; T
 
 ## Tích hợp
 
-Microsoft Graph (ghi tệp lớn bằng phiên tải lên nhiều phần). Worker tạo ảnh thu nhỏ.
+Supabase Storage (bucket private; video tải tiếp được bằng TUS). Worker tạo ảnh thu nhỏ.
 
 ## Tiêu chí chấp nhận [Đề xuất nội bộ]
 
-1. Cho ảnh vừa gửi, thì trong vài phút có tệp trong `素材/` của tài năng trên OneDrive.
+1. Cho ảnh vừa gửi, thì tệp nằm trong bucket private của Supabase Storage dưới đúng tài năng, bản ghi tư liệu ở trạng thái sẵn sàng, và không có tệp nào được tạo trên OneDrive.
 2. Cho chọn ảnh cũ ở 送ったもの, thì gắn vào bản nháp mà không tải lên lại.
 3. Cho 2 video tự làm đã lưu, thì sáng mai có bản nháp với video lưu trước, sáng kia với video lưu sau.
 4. Cho bản nháp từ video tự làm, thì không tăng số lần tạo video.

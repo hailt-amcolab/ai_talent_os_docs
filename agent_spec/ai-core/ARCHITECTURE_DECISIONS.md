@@ -29,7 +29,7 @@ Các ADR dưới đây là quyết định của AI Core **đang áp dụng**. B
 
 ### ADR-03 — Gọi Responses API trực tiếp cho AI Task Mode
 - **Trạng thái:** Chấp nhận.
-- **Quyết định:** Tác vụ có đầu vào/đầu ra rõ (chủ đề sáng, caption, kiểm từ cấm, phân tích media, tổng kết, giờ đăng) dùng `responses.create` với `text.format` json_schema strict, một lần gọi, không tool.
+- **Quyết định:** Tác vụ có đầu vào/đầu ra rõ (chủ đề sáng, caption, kiểm từ cấm, phân tích media, tổng kết, giờ đăng) dùng Responses API qua `responses.parse` (thư viện `openai`; đầu ra json_schema strict, kiểm lại bằng zod), một lần gọi, không tool.
 - **Lý do:** Không cần vòng agent; một lần gọi rẻ hơn, nhanh hơn, dễ eval, dễ idempotent.
 - **Phương án khác:** Chạy mọi thứ qua agent (tốn lượt, khó đoán); Batch API cho mọi task (24 giờ, không hợp khung giờ sáng).
 - **Đánh đổi:** Hai cách gọi model trong code (agent và task), mỗi cách có một hàm bao duy nhất.
@@ -37,7 +37,7 @@ Các ADR dưới đây là quyết định của AI Core **đang áp dụng**. B
 
 ### ADR-04 — Xác nhận của con người qua Control Plane, xác nhận là lệnh đồng bộ
 - **Trạng thái:** Chấp nhận (Tech Lead duyệt 26/11/2026).
-- **Quyết định:** Tool `*_prepare` tạo proposal bất biến (diff, base version, hash, hạn) và run agent kết thúc bình thường. `POST /admin/proposals/{id}/confirm` thực hiện lệnh ghi trong **một transaction** (kiểm actor AAL2, hash, hạn, CAS, ghi, receipt, audit, outbox, thêm item receipt vào session). Không dùng `needsApproval`/RunState cho xác nhận nghiệp vụ. Bỏ `waiting_confirmation`, wake, resume, `change_commit`.
+- **Quyết định:** Tool `*_prepare` tạo proposal bất biến (diff, base version, hash, hạn) và run agent kết thúc bình thường. `POST /admin/proposals/{id}/confirm` thực hiện lệnh ghi trong **một transaction** (kiểm actor AAL2, hash, hạn, CAS, ghi, receipt, audit, outbox, thêm item receipt vào session). Không dùng `needsApproval`/RunState cho xác nhận nghiệp vụ. Bỏ `waiting_confirmation`, wake, resume, `change_commit`. **Phạm vi (27/11/2026):** áp dụng cho tool mức 3 "ghi cần cấp phép"; tool mức 2 (việc của chính người đang chat) ghi thẳng qua `commands.execute`, không qua proposal ([Runtime §2.4](AI_RUNTIME_DESIGN.md#24-danh-mục-tool)).
 - **Lý do:** (1) Yêu cầu "lệnh đã xác nhận phải chạy được độc lập với model" — confirm đồng bộ đáp ứng trực tiếp. (2) Xác nhận phải gắn đúng người, AAL2, hash nội dung, version, hạn, kênh (M-17, Dashboard, ChatGPT/MCP); MCP không có run nội bộ để resume. Approval của SDK gắn với một run đang tạm dừng và với RunState, tài liệu SDK còn lưu ý không tin snapshot từ client. (3) Bỏ được phần phức tạp nhất của code demo.
 - **Phương án khác:** `needsApproval` + lưu RunState ở server + resume sau xác nhận (giữ hai cơ chế cho M-17 và MCP; commit lại phụ thuộc runtime AI); giữ thiết kế của code demo.
 - **Đánh đổi:** Model không "thấy" kết quả xác nhận trong cùng run; nó thấy ở lượt sau qua item receipt trong session. Chấp nhận: UI hiển thị receipt ngay.
@@ -72,10 +72,10 @@ Các ADR dưới đây là quyết định của AI Core **đang áp dụng**. B
 - **Quyết định:** Prompt là file TypeScript có `key` và `version`, review qua PR, ghi `key@version` vào mọi execution. Không dùng prompt object của OpenAI.
 - **Lý do:** OpenAI đang khai tử prompt object, `v1/prompts` tắt ngày 30/11/2026; tài liệu OpenAI khuyên quản lý prompt trong code. Prompt cần đi cùng code và eval.
 - **Phương án khác:** Lưu prompt trong DB để sửa không cần deploy (thêm UI, quyền, version; chưa có yêu cầu: chỉ thị Manager đã là phần có thể sửa).
-- **Kiểm chứng:** Mỗi execution có `prompt_version`; PR đổi prompt kèm kết quả eval.
+- **Kiểm chứng:** Mỗi execution có `prompt_version`.
 
 ### ADR-09 — Đánh giá chất lượng AI chạy trong repo
-- **Trạng thái:** Chấp nhận.
+- **Trạng thái:** Bỏ (30/11/2026): đã xóa `evals/` và `npm run eval` vì tốn token và khách không yêu cầu. Nội dung dưới giữ để truy vết.
 - **Quyết định:** Bộ dữ liệu JSONL giả + grader tất định + grader model theo rubric, chạy bằng `npm run eval`, artifact JSON trong CI. Không dùng Evals API.
 - **Lý do:** Evals API tắt ngày 30/11/2026; eval cần chạy được trong CI và gắn với version prompt.
 - **Kiểm chứng:** Mỗi task/agent có ít nhất 20 mẫu; CI chặn PR đổi prompt/model khi dưới ngưỡng.
@@ -117,7 +117,7 @@ Các ADR dưới đây là quyết định của AI Core **đang áp dụng**. B
 ### ADR-15 — Polling trước, SSE sau
 - **Trạng thái:** Chấp nhận.
 - **Quyết định:** Lượt đầu dùng polling. Thêm `GET …/runs/{id}/stream` (SSE) đọc Redis pub/sub `run:{id}`; mất kết nối thì quay về polling. Trạng thái cuối luôn từ DB.
-- **Hiện trạng:** SSE đã có ở BE (có test, AIC-T37); FE `/pwa/coach` vẫn polling.
+- **Hiện trạng:** SSE có ở BE (có test, AIC-T37) và FE `/pwa/coach` (27/11); stream lỗi hoặc đóng sớm thì FE quay về polling.
 - **Lý do:** Agent chạy ở worker; pub/sub là cách nhẹ nhất để đưa delta về tiến trình HTTP.
 - **Kiểm chứng:** Ngắt SSE giữa chừng không ảnh hưởng run; reverse proxy không đệm SSE.
 
@@ -132,3 +132,13 @@ Các ADR dưới đây là quyết định của AI Core **đang áp dụng**. B
 - **Trạng thái:** Chấp nhận (quyết định nội bộ 26/11/2026, [hồ sơ](../../database-design/vector-decision-2026-11-26.json)).
 - **Quyết định:** Context lấy bằng SQL theo quyền và version; memory là dữ liệu có cấu trúc.
 - **Kiểm chứng:** Không có bảng/chỉ mục vector; context manifest liệt kê nguồn.
+
+### ADR-18 — Agent của Manager kết nối thẳng MCP chính thức của Supabase, chỉ đọc
+- **Trạng thái:** Đề xuất (30/11/2026), theo yêu cầu của khách truyền đạt qua team ngày 30/11/2026, **chưa ghi trong Q&A表** (cần ghi và chốt Q-AI-04…07). Căn cứ gần nhất: 御見積書 (bản báo giá) A4 (Manager dùng ChatGPT qua MCP) và trả lời 24/11 (agent đọc/ghi thẳng DB của hệ thống). **Code demo 30/11:** `src/ai/mcp/supabase.ts` (kết nối, `toolFilter`, guardrail), `agentFor` chỉ gắn cho `manager_ui`, worker mở/đóng kết nối, prompt `agent.manager@3`, migration `20261130000000_db_read_logs` (chưa áp Supabase dev), unit test `src/ai/mcp/supabase.test.ts`. Chưa chạy với Supabase MCP thật (chưa có token).
+- **Quyết định:** Trợ lý của Manager (kênh `manager_ui`) kết nối **thẳng** MCP server chính thức của Supabase `https://mcp.supabase.com/mcp?project_ref=<ref>&read_only=true&features=database`, từ worker của mình bằng `MCPServerStreamableHttp` của Agents SDK (`mcpServers` trên agent `manager_assistant`), xác thực bằng personal access token của Supabase giới hạn theo project (`SUPABASE_MCP_TOKEN`, chỉ ở env). `toolFilter` chỉ cho `list_tables`, `execute_sql`. `toolInputGuardrails` từ chối câu SQL chạm schema `auth`, `storage`, `vault` và bảng bí mật (`app_private.auth_*`, `idempotency_requests`, `mcp_grants`); mỗi lần gọi ghi `app_private.db_read_logs` kèm Manager. Coach của Talent **không** có. ChatGPT **không** nối connector Supabase trong giai đoạn này (Q-AI-07). Ghi không đổi (ADR-04).
+- **Chỉ Manager gọi được — bốn lớp, đều do code, không do prompt:** (1) kênh do máy chủ quyết định từ phiên: `/api/v1/admin/agent/*` chỉ nhận Manager đang hoạt động + `aal2`, lượt chạy lưu kênh và actor trong DB, worker đọc từ DB; (2) `agentFor(channel)` chỉ gắn `mcpServers: [supabaseMcp]` cho kênh `manager_ui`, `talent_coach` không được nối nên model không thấy `list_tables`/`execute_sql`; (3) guardrail từ chối nếu `actor.kind !== 'manager'` hoặc kênh khác `manager_ui` (phòng code gắn nhầm); (4) `SUPABASE_MCP_TOKEN` chỉ ở env worker, cổng `/mcp` của ChatGPT không đăng ký công cụ Supabase. Prompt không dùng để phân quyền.
+- **Lý do:** khách yêu cầu kết nối thẳng Supabase để hỏi tự do; Manager xem mọi Talent (QA88); Supabase đã có `read_only` (mọi câu chạy bằng user Postgres chỉ đọc), `project_ref` (một project), `features` (chỉ nhóm công cụ database); không phải tự dựng và bảo trì MCP server.
+- **Giới hạn đã biết** (tài liệu Supabase MCP, đọc 27/11/2026): không có tùy chọn chặn schema/bảng/cột; chạy bằng user chỉ đọc của Supabase, mình không cấp/thu quyền được; quyền theo tài khoản developer, Supabase không biết Manager nào hỏi; tài liệu không nói RLS có áp dụng hay không; Supabase cảnh báo "Connecting an LLM to your Supabase projects carries security risks", khuyên không đưa cho người dùng cuối và cẩn trọng với project có dữ liệu thật. Vì vậy guardrail SQL ở phía mình chỉ là **lớp chặn theo chữ, không phải ranh giới bảo mật**: câu SQL viết vòng vẫn có thể đọc được bảng nằm ngoài danh sách chặn.
+- **Phương án khác:** (1) MCP server đọc Postgres tự dựng với role `agent_reader` (chặn được bảng/cột, nhật ký theo Manager) — không chọn vì khách yêu cầu kết nối thẳng Supabase; giữ làm phương án dự phòng nếu khách đổi ý sau khi biết giới hạn. (2) `hostedMcpTool` (OpenAI gọi thẳng Supabase): không chọn, vì dữ liệu đi thẳng OpenAI ↔ Supabase, worker không lọc hay ghi nhật ký được.
+- **Đánh đổi:** dữ liệu ngoài phạm vi nghiệp vụ (ví dụ `auth.users` có email, hash mật khẩu) có thể bị đọc và gửi sang OpenAI nếu guardrail bị vượt; model viết SQL sai → trả lời sai (bắt buộc nêu câu SQL); tải trên DB dùng chung; phụ thuộc dịch vụ MCP của Supabase (lỗi thì chỉ tắt tính năng hỏi tự do). Thay nguyên tắc "model không nhận SQL" của `database-design/09` §2 mục 2 cho riêng trợ lý Manager.
+- **Kiểm chứng (trên project dev trước):** câu ghi bị từ chối (read_only); `apply_migration` không dùng được; guardrail chặn `auth.*`, `storage.*`, `vault.*`, bảng bí mật; thử xem RLS có áp dụng không; lượt `talent` không có `list_tables`/`execute_sql` trong danh sách tool, lượt `manager_ui` có; gắn nhầm Supabase MCP cho agent Talent → guardrail chặn; ChatGPT qua `/mcp` không thấy tool Supabase; mỗi lần gọi có một dòng `db_read_logs`; token sai/thu hồi → tool lỗi, chat vẫn chạy.

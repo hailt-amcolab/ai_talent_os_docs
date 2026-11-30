@@ -50,7 +50,7 @@ Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên d
 
 G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ thị, khen, đề xuất và ghi tiến độ Challenge, nhập chỉ thị qua hội thoại M-17 trong phạm vi; dữ liệu trong DB có backup; Adesso trả token và chỉnh prompt; không bảo đảm phán đoán đúng. J101 là phân vai NỘI BỘ25/11: OS nhập dữ liệu dịch vụ ngoài; agent quyết định giờ rồi ghi lịch để OS thực thi.
 
-**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Vị trí byte media và vai trò OneDrive chưa chốt lại toàn bộ. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
+**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); OneDrive không chứa media, chỉ còn bản xuất hồ sơ/chỉ thị/số liệu. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
 
 ### Cổng thanh toán
 
@@ -74,7 +74,7 @@ Phần dưới cập nhật hiệu lực theo nguồn mới; các mã [AG]/SD18 
 
 - **8-2** — Mở màn login/cho phép của từng SNS, không mở giao diện dịch vụ đăng; quay về T-07. Một tài khoản mỗi SNS; business/creator Instagram; không cần nối đủ 3 SNS. Còn mở: Luồng nhà cung cấp/48 h là thiết kế tích hợp phải kiểm, không hỏi khách chọn API hoặc khẳng định đã kiểm tài khoản thật. Căn cứ: `T19:10,26;BF19:5`.
 - **1-1** — Phí tháng cộng phí video; giá AI video từ lượt đầu; tạo lại tính thêm, lỗi dịch vụ không tính. Không lưu thẻ; đổi thanh toán/lịch sử qua nhà cung cấp. Còn mở: Chưa chốt trả trước/sau, ngày bắt đầu tính phí, cổng chính thức; Square ở H105 là nhận định cần provider kiểm, không tự chọn GMO hay Square/thu ngay/ngày 1/thử lại 3 ngày. Căn cứ: `T19:9,20,21,25,26;M19:15;BF19:15;KS:20261120:23,24,25,26`.
-- **6-4** — Dùng lại ảnh/video đã gửi; OneDrive vẫn là kho hồ sơ/chỉ thị. GJ19§14 cho phép cân nhắc kho ảnh/video khác nếu không thêm chi phí. Còn mở: Không tự chuyển kho lưu. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
+- **6-4** — Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). OneDrive không chứa media. Còn mở: dung lượng/chi phí Storage và chính sách xóa media cũ. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
 
 Chi tiết từng finding/Q&A và hiệu lực gate: [báo cáo đối chiếu hiện hành](../docs/requirement-review/corrections-2026-11-19/NEW_DELIVERY_IMPACT.md). Không dùng các giả định mâu thuẫn bên dưới làm kết luận hiện hành.
 
@@ -139,7 +139,7 @@ flowchart LR
 | 1 | Upload-Post | Đăng bài hẹn giờ lên các mạng đã kết nối, hủy lịch, lấy số liệu và số người theo dõi, cho tài năng tự kết nối tài khoản | Hai chiều | API (xác nhận) | Có | [YK2] 8, UC-08 前提, [SM] tr.39–40 |
 | 2 | OpenAI API | Huấn luyện viên AI, bản nháp, nhận xét, kiểm tra từ cấm | Hệ thống gọi, nhận kết quả | API (giả định, [SM] tr.38) | Có | [YK2] 8, 10-2 |
 | 3 | ChatGPT | Quản lý tạo một project cho mỗi tài năng, nhập hồ sơ | ChatGPT ghi vào OneDrive | ⚠ Chưa thiết kế | Có | [YK2] 8, 6-4 (2-3), UC-01 前提 |
-| 4 | Microsoft 365 / OneDrive | Lưu hồ sơ, kinh nghiệm đăng bài, số liệu, ảnh, video | Hai chiều | ⚠ Chưa nêu | Có | [YK2] 8, 7-2 |
+| 4 | Microsoft 365 / OneDrive | Lưu hồ sơ, kinh nghiệm đăng bài, số liệu (ảnh, video ở Supabase Storage từ 30/11/2026) | Hai chiều | ⚠ Chưa nêu | Có | [YK2] 8, 7-2 |
 | 5 | fal.ai (Kling) | Tạo video từ ảnh | Hệ thống gửi yêu cầu, nhận video | API ([SM] tr.9) | Có | [YK2] 8, 6-8 |
 | 6 | Cổng thanh toán (GMO Payment Gateway) | Đăng ký phương thức thanh toán, thu tiền hằng tháng, lịch sử hóa đơn | Hai chiều | ⚠ Chưa nêu | Có | [YK2] 8, 6-3 |
 | 7 | Dịch vụ thông báo đẩy | Gửi thông báo tới điện thoại tài năng | Hệ thống gửi đi | "今後検討" (sẽ xem xét sau) | Có, chưa chọn | [YK2] 8, 6-12 (6-1) |
@@ -193,7 +193,7 @@ Upload-Post là tích hợp quan trọng nhất: mọi bài đăng và mọi s�
 
 | Hạng mục | Nội dung |
 | --- | --- |
-| Đã chốt | Lưu ảnh, video (CR-10); dịch vụ ngoài lấy tệp từ bản tạm trên Supabase Storage (phương án B của Q&A No.8). Kết nối và quyền: `agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` |
+| Đã chốt | Lưu ảnh, video (CR-10) ở Supabase Storage private, bản gốc lâu dài (quyết định người dùng 30/11/2026); dịch vụ ngoài lấy tệp bằng signed URL có hạn. Không chép sang OneDrive. Kết nối và quyền: `agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` |
 | Mục đích | Xác nhận: lưu hồ sơ, mục tiêu, kinh nghiệm đăng bài, số liệu, ảnh và video. Dùng gói Microsoft 365 mà アデッソ đang có (8, 7-2) |
 | Dữ liệu gửi đi | Xác nhận: tạo thư mục khi tài năng thanh toán xong, hoặc khi quản lý tạo tài khoản công ty (2-2). Ghi số liệu (8-8), ghi file bộ nhớ của AI (3-2), lưu ảnh và video (6-4) |
 | Dữ liệu nhận về | Xác nhận: mỗi sáng đọc thư mục tài năng và thư mục chung (2-1). Hiển thị ảnh và video trong ứng dụng (6-4) |

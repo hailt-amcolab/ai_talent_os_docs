@@ -1,26 +1,29 @@
-# Kiến trúc lưu trữ: dữ liệu agent, OneDrive và Supabase
+# Kiến trúc lưu trữ: Postgres và Supabase Storage
 
-**Bản1.1 —25/11/2026.** Thiết kế nội bộ, cập nhật theo QA No.101 ghi xác nhận24/11; chưa triển khai hoặc duyệt baseline. Phần hiện hành dưới đây thay mặc định dữ liệu AI trên OneDrive của bản1.0; chi tiết adapter cũ giữ ở phần lịch sử.
+**Bản 1.3 — 30/11/2026.** Hệ thống chỉ dùng hai kho: **Supabase Postgres** cho mọi dữ liệu có cấu trúc (kể cả chỉ thị và kiến thức của agent) và **Supabase Storage** cho ảnh, video. **OneDrive đã bỏ hẳn** (quyết định người dùng 30/11/2026): không đọc, không ghi, không xuất bản sao. Migration `20261130000100_drop_onedrive` xóa các bảng và cột OneDrive.
 
-## Phân chia hiện hành theo nguồn
-
-**DB của hệ thống là nơi lưu dữ liệu nghiệp vụ agent và phải có backup.** QA `Q&A!G101:H101` xác nhận AI Coach là agent đọc/ghi Supabase, gồm chỉ thị hội thoại, lời khen, đề xuất/tiến độ Challenge và nhập chỉ thị M-17; Adesso chịu token, tự chỉnh prompt, không bảo đảm phán đoán đúng. `J101` là phân vai nội bộ25/11: OS nhập dữ liệu bên ngoài vào DB; agent quyết định rồi ghi lịch, OS thực hiện lịch đã lưu.
-
-| Loại dữ liệu | Cách áp dụng | Tính chất và phần chưa quyết |
+| Dữ liệu | Kho | Ghi chú |
 |---|---|---|
-| Hồ sơ, mục tiêu, chỉ thị, điều agent học, thực tích, hội thoại, Challenge/tiến độ | Lưu DB hệ thống; agent đọc/ghi trong phạm vi được phân quyền | Theo QA101. YK3 §2-5 còn ghi OneDrive, cần đội phản ánh vào bản yêu cầu cuối; không dùng bản0.3 để buộc agent chỉ dùng tệp. |
-| Lịch đăng và trạng thái dịch vụ | OS lưu dữ liệu lấy từ Upload-Post/SNS/cổng/video; agent ghi giờ dự kiến, OS đặt lịch/đăng theo dữ liệu đã lưu | Phân vai J101 là nội bộ. Kiểm quyền, xác thực dữ liệu, chống trùng và guard trước tác động ngoài vẫn thuộc thiết kế đội; không cho model thực thi SQL tùy ý. |
-| OneDrive | Vai trò tài liệu/media tích hợp hoặc bản xuất phải được đội xác định lại theo QA101 | Không còn mặc định là nguồn gốc bắt buộc cho profile/chỉ thị/bộ nhớ. Cây tệp bản1.0 bên dưới là phương án trước, không tự tạo/di chuyển/xóa dữ liệu. |
-| Byte ảnh/video | QA No.8 cho phép Supabase/OneDrive; YK3 §2-4-4 và §2-5 vẫn ghi OneDrive | QA101 chốt dữ liệu trong DB không tự quyết byte media. Supabase Storage private vẫn là đề xuất kỹ thuật; cần chốt chính sách lưu, dung lượng và chi phí trước áp dụng. Không lưu byte video vào Postgres theo suy luận. |
-| Backup | Bắt buộc có backup dữ liệu DB theo QA101 | Tần suất, retention, RPO/RTO, kiểm phục hồi và quan hệ với media/OneDrive do đội thiết kế; chưa có kết quả kiểm phục hồi. |
-| Đồng ý phụ huynh | Không xây kho đồng ý trong app | KS `20261122!G18:H18`: Adesso đã lấy khi ký với Talent. Không phục hồi đề nghị lưu hồ sơ ở báo cáo22/11. |
+| System prompt của agent (vai trò, luật an toàn, cách dùng công cụ) | Code: `apps/api/src/ai/prompts/registry.ts`, có phiên bản | Đội kỹ thuật sửa qua PR |
+| Chỉ thị AI chung, theo nhóm, riêng từng tài năng (kể cả kiến thức nghề, mẹo thuật toán) | Postgres: `ai_instructions` (`scope_kind` = `global` / `category` / `talent`, theo `situation`) + `ai_instruction_versions` | Manager sửa ở màn quản trị, chat (đề xuất → bấm lưu) hoặc ChatGPT (MCP); mọi đường đều qua lệnh ghi của Control Plane |
+| Hồ sơ tài năng | Postgres: `talent_profiles` + `talent_profile_versions` | Như trên |
+| Điều AI học được | Postgres: bảng mới `talent_memories` (cần migration) | Agent ghi qua lệnh ghi của Control Plane |
+| Mục tiêu, số liệu, bài đăng, Challenge, lịch, hội thoại, thông báo, nhật ký | Postgres: các bảng nghiệp vụ | Agent đọc qua công cụ; quản lý xem ở màn quản trị, số liệu tải CSV |
+| Ảnh, video (Talent tải lên, Manager gửi thay, video AI, ảnh thu nhỏ) | Supabase Storage, bucket private, bản gốc lâu dài | Upload-Post, fal.ai lấy tệp bằng signed URL có hạn |
+| Mật khẩu, token, secret | Supabase Auth / kho bí mật của nơi triển khai | Không vào DB nghiệp vụ, Storage, log hay context của AI |
 
-Các yêu cầu không bảo đảm phán đoán của agent không loại trách nhiệm lưu dữ liệu đúng, kiểm quyền hay thực thi chức năng theo đặc tả. Bản này không thay schema, bucket hoặc cấu hình live. Giới hạn xóa tự động/tạm dừng thuộc CR-08 còn chờ quyết định; không lấy mô tả0.3 làm duyệt thương mại.
+**Sao lưu:** bản sao lưu DB của Supabase gồm chỉ thị, hồ sơ và lịch sử phiên bản. Byte trong Storage không nằm trong bản sao lưu DB, cần phương án sao lưu riêng.
 
-[Báo cáo đợt24/11 và bằng chứng](../docs/requirement-review/corrections-2026-11-19/DELIVERY_24112026_REVIEW.md), [kiểm kê23nguồn](../docs/requirement-review/source-inventory-current.json). G1 BLOCKED, G2–G4 STALE phần phụ thuộc, G5/G6 BLOCKED; chưa G7/G8 PASS.
+**Xóa khi 退会:** sau 6 tháng xóa dữ liệu trong DB và ảnh, video trên Storage, không khôi phục ([KS] 確認55/56).
+
+**Còn khác với tài liệu khách:** [YK2] §6-4 (2-1…2-4), §6-7 (6-4), §6-11 (8-8), §7-2 và YK3 §2-5 vẫn mô tả thư mục OneDrive cho từng tài năng. Căn cứ để bỏ: QA No.101 (agent đọc/ghi Supabase), QA No.8 (ảnh/video có thể lưu ở Supabase). Cần báo khách.
+
+**Còn mở:** gói Supabase và dung lượng/egress theo số video; giới hạn kích thước/định dạng; chính sách xóa media cũ; sao lưu Storage; migration P-24 (tham chiếu Storage cho `media_assets`).
 
 <details>
 <summary>Bản1.0 ngày23/11 — thiết kế trước QA101; chỉ tham chiếu chi tiết kỹ thuật sau khi đối chiếu phần hiện hành</summary>
+
+> **Từ 30/11/2026:** OneDrive đã bỏ hẳn; mọi phần dưới nói về OneDrive (tài liệu AI trên OneDrive, adapter Graph, cây thư mục §5.1, §6.2, §6.4, quyền OneDrive ở §8) hết hiệu lực. Các phần dưới nói về media trên OneDrive (`素材/` §5.1, "media chỉ trên OneDrive" §6.3, archive/chuyển OneDrive ↔ Supabase §6.4, dòng "OneDrive chỉ khi chọn archive" ở §3) không còn áp dụng. Phần Supabase Storage (§5.2, §6.1, §6.3 signed URL, §8, §9) vẫn là thiết kế tham chiếu.
 
 # Kiến trúc lưu trữ file: OneDrive và Supabase
 

@@ -1,4 +1,6 @@
 <!-- DELIVERY24112026 -->
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+
 ## Cập nhật nguồn24/11 — đối chiếu25/11/2026
 
 Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên dưới; giữ nội dung trước để truy vết. [Báo cáo và hash](../../docs/requirement-review/corrections-2026-11-19/DELIVERY_24112026_REVIEW.md). Chưa là baseline/AC đã duyệt.
@@ -50,7 +52,7 @@ Tài năng chọn ảnh, video trong máy hoặc chụp ngay rồi gửi. Quá d
 1. Từ T-09 (nút 写真・動画を送る), T-08 hoặc menu dưới (nút 送る), mở T-10 với ba thẻ: 端末から選ぶ (chọn trong máy), 撮影する (chụp ngay), 送ったもの (đã gửi, xem 6-4).
 2. Chọn một hoặc nhiều tệp (ảnh cho bài nhiều ảnh, hoặc một video). Kiểm tra định dạng, dung lượng, độ dài **ngay trên máy** trước khi gửi.
 3. Xin máy chủ đường dẫn tải lên có ký (signed URL); điện thoại tải **thẳng** lên Supabase Storage, video dùng kiểu tải tiếp được khi đứt mạng (C2, file 18 mục 4).
-4. Tải xong: tạo bản ghi tư liệu, gắn vào bản nháp đang mở; đưa việc "lưu sang OneDrive" vào hàng đợi (6-4).
+4. Tải xong: máy chủ kiểm tệp (kích thước, loại, hash), tạo bản ghi tư liệu, gắn vào bản nháp đang mở. Không chép sang OneDrive (6-4, quyết định người dùng 30/11/2026).
 5. Ô "自分で作った動画として保存する" (lưu làm video tự làm): đánh dấu video vào hàng chờ của 6-4, không gắn vào bản nháp hôm nay.
 6. Xong thì về T-09.
 
@@ -81,7 +83,7 @@ Tài năng chọn ảnh, video trong máy hoặc chụp ngay rồi gửi. Quá d
 
 ## Dữ liệu [Đề xuất nội bộ]
 
-`media`: `id`, `talent_id`, `kind` (`photo`, `video`), `source` (`upload`, `camera`, `ai_generated`, `self_made`), `storage_path` (Supabase), `onedrive_item_id`, `width`, `height`, `duration_sec`, `size_bytes`, `uploaded_by` (tài năng hoặc quản lý), `created_at`. `draft_media`: `draft_id`, `media_id`, `order`.
+`media`: `id`, `talent_id`, `kind` (`photo`, `video`), `source` (`upload`, `camera`, `ai_generated`, `self_made`), `storage_path` (Supabase, bản gốc lâu dài), ~~`onedrive_item_id`~~ (bỏ từ 30/11/2026), `width`, `height`, `duration_sec`, `size_bytes`, `uploaded_by` (tài năng hoặc quản lý), `created_at`. `draft_media`: `draft_id`, `media_id`, `order`.
 
 ## Màn hình
 
@@ -127,4 +129,4 @@ Câu hỏi gửi khách, đề xuất và kiểm tra phạm vi của cả EP05: 
 ## Quyết định từ Q&A (bản ngày 15/11/2026)
 
 - Quyền làm thay theo GJ xác nhận27/QA No.43 chỉ dành tài khoản công ty. CR-09 cũ không còn là căn cứ cho Manager gửi thay Talent thường; thao tác office từ quản trị hay app còn No.66, không chốt hộ màn từ CR cũ.
-- Q&A No.8, CR-10 (đã chốt): ảnh, video lưu ở OneDrive. Thiết kế tải lên Supabase Storage rồi chuyển sang OneDrive, fal.ai và Upload-Post lấy tệp từ bản tạm, chính là phương án B của CR-10. Không cần liên kết công khai của OneDrive.
+- Q&A No.8 (19/11: Supabase hoặc OneDrive), CR-10: từ 30/11/2026 ảnh, video lưu lâu dài ở Supabase Storage private (quyết định người dùng); không chuyển sang OneDrive. fal.ai và Upload-Post lấy tệp bằng signed URL có hạn. Không cần liên kết công khai của OneDrive. [YK2] §6-7 6-4 còn ghi OneDrive, cần báo khách.
