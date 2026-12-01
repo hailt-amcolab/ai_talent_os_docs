@@ -1,6 +1,6 @@
 # AI Core — bộ tài liệu
 
-**Bản 1.1 · 26/11/2026.** AI Core là phần AI của AI育成OS (hệ điều hành đào tạo tài năng bằng AI) trong `apps/api`: agent hội thoại (Agents SDK), tác vụ AI một lần gọi (Responses API), Business Control Plane (mọi lệnh ghi nghiệp vụ) và MCP cho Manager. Bộ tài liệu mô tả **hệ thống đang chạy**; khi tài liệu và code/SQL khác nhau, code đúng và tài liệu phải sửa. Trạng thái chỉ ghi ở mục [Trạng thái](#trạng-thái) dưới đây; các file khác trỏ về đây.
+**Bản 1.2 · 01/12/2026.** AI Core là phần AI của AI育成OS (hệ điều hành đào tạo tài năng bằng AI) trong `apps/api`: agent hội thoại (Agents SDK), tác vụ AI một lần gọi (Responses API), Business Control Plane (mọi lệnh ghi nghiệp vụ) và MCP cho Manager. Bộ tài liệu mô tả **hệ thống đang chạy**; khi tài liệu và code/SQL khác nhau, code đúng và tài liệu phải sửa. Trạng thái chỉ ghi ở mục [Trạng thái](#trạng-thái) dưới đây; các file khác trỏ về đây.
 
 ## Đọc theo thứ tự
 
@@ -30,7 +30,7 @@
 
 ## Trạng thái
 
-Cập nhật 26/11/2026. Lịch sử từng giai đoạn: [LICH_SU_TRIEN_KHAI.md](LICH_SU_TRIEN_KHAI.md).
+Cập nhật 01/12/2026. Lịch sử từng giai đoạn: [LICH_SU_TRIEN_KHAI.md](LICH_SU_TRIEN_KHAI.md).
 
 | Phần | Trạng thái | Ghi chú |
 |---|---|---|
@@ -39,11 +39,11 @@ Cập nhật 26/11/2026. Lịch sử từng giai đoạn: [LICH_SU_TRIEN_KHAI.md
 | AI Task Mode: `daily_topics` | **Chạy** | Một khung buổi sáng (06:00–08:00 JST); từ 27/11 (`task.daily_topics@2`) có thứ trong tuần và tin tức trong ngày, mỗi chủ đề có `sourceUrl` (chỉ giữ link có trong tin); khung sáng/trưa/tối theo chỉ thị là việc sau |
 | Trợ lý Manager kết nối thẳng Supabase MCP (chính thức, `read_only`) | **Code demo** (30/11, ADR-18), chưa chạy với Supabase MCP thật | Theo yêu cầu khách truyền đạt qua team 30/11, chưa ghi trong Q&A表; `src/ai/mcp/supabase.ts`, prompt `agent.manager@3`; migration `20261130000000_db_read_logs` (P-27) đã kiểm trên DB tạm, **chưa áp Supabase dev**; bật bằng `SUPABASE_MCP_TOKEN` + `SUPABASE_PROJECT_REF`; giới hạn của Supabase MCP và câu hỏi Q-AI-04…07 ở Bảo mật; kiến trúc và hướng dẫn setup: [KIEN_TRUC_AI_CORE.html](KIEN_TRUC_AI_CORE.html); việc T8.1–T8.4 |
 | AI Task Mode: `daily_trends` | **Chạy** (27/11, `task.daily_trends@2`) | Web search một lần/ngày JST từ 05:00, dùng chung mọi Talent, chỉ giữ tin có URL được trích dẫn; kết quả trong `ai_task_runs.output`. Chạy thật 27/11 với `gpt-6-luna`: `web_search` + khuôn JSON strict dùng được cùng nhau; ~10 giây, ~12.800 token vào / ~900 ra, 7 tin đều có URL được trích dẫn; chủ đề @2 dùng tin đúng link. Bản @1 hỏng vì model suy luận dùng hết 1.500 token đầu ra cho suy luận → thêm `reasoning.effort:low`, 4.000 token, tối đa 2 lần tìm |
-| Coach Configuration (profile, chỉ thị) | **Chạy** | Category bị chặn (`FEATURE_NOT_READY`) tới khi có bảng category |
+| Coach Configuration (profile, chỉ thị) | **Chạy** | Postgres là nơi lưu duy nhất, không xuất OneDrive (bỏ 30/11). Category bị chặn (`FEATURE_NOT_READY`) tới khi có bảng category |
 | MCP cho Manager | **Chạy với token dev** | OAuth thật với ChatGPT chờ VT-08 |
 | SSE | **Chạy** BE + FE `/pwa/coach` | FE đọc stream bằng `fetch`, lỗi/đóng sớm thì quay về polling |
 | Sandbox thử chỉ thị | **Chạy** | |
-| DB | **Đã áp Supabase dev** (27/11) | 15/15 migration (thêm `20261127000000_daily_trends`, chỉ mở rộng CHECK `ai_task_runs.task_key`); `db:diff` "No difference detected" |
+| DB | **Áp Supabase dev 15/17** | 15 migration đã áp 27/11 (`db:diff` lúc đó "No difference detected"). **Chưa áp:** `20261130000000_db_read_logs` (P-27, Supabase MCP) và `20261130000100_drop_onedrive` (xóa bảng, cột OneDrive); đã viết, cần `npm run db:migrate` lên Supabase dev |
 | Kiểm tự động | **Đạt** (27/11, sau khi thêm tin tức) | `test:local`: tích hợp 41/41, owner 47/0 lỗi, unit 26 (có kiểm hướng import AIC-T38), typecheck; smoke đạt lần chạy 26/11. Bộ eval AI đã bỏ 30/11 |
 | CI | **Đã có** `.github/workflows/ci.yml` | API: `test:local`; web: lint, test, build. Không gọi model thật. Chưa chạy trên GitHub |
 | Limiter hàng đợi | **Có, mặc định tắt** | `AGENT_JOBS_PER_MINUTE`, `AI_TASK_JOBS_PER_MINUTE` (số job/phút); giới hạn chi tiêu đặt ở trang OpenAI |

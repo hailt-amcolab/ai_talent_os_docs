@@ -75,7 +75,7 @@ Cách đánh dấu trong tài liệu:
 2. **Mỗi loại việc chạy đúng chỗ của nó:**
    - Vercel: giao diện và các lệnh gọi ngắn.
    - Supabase: dữ liệu, đăng nhập, lưu file tạm, hàng đợi việc.
-   - VPS: các việc chạy lâu hoặc chạy theo lịch, như lô buổi sáng, chờ video, lấy kết quả, xuất tài liệu sang OneDrive (không chép media).
+   - VPS: các việc chạy lâu hoặc chạy theo lịch, như lô buổi sáng, chờ video, lấy kết quả.
 3. **Không thêm dịch vụ khi dịch vụ đã có làm được.** Hàng đợi và lịch chạy dùng ngay Postgres của Supabase, không thêm Redis hay một trình lập lịch riêng. Thông báo đẩy dùng chuẩn Web Push tự gửi, không thuê dịch vụ ngoài. Có thể thay nếu khách chọn khác ở C6.
 4. **Đặt tại Nhật:** Supabase ở vùng Tokyo, hàm của Vercel chạy ở Tokyo, Xserver VPS vốn đặt tại Nhật. Lý do là người dùng ở Nhật và dữ liệu cá nhân nên nằm trong nước. Khách cần đồng ý điểm này (câu I7).
 
@@ -100,7 +100,7 @@ flowchart TB
   end
 
   subgraph VPS["Xserver VPS – container riêng"]
-    WK["Worker: lô buổi sáng, gửi đăng bài,<br/>chờ video, lấy kết quả,<br/>xuất tài liệu OneDrive, gửi thông báo đẩy"]
+    WK["Worker: lô buổi sáng, gửi đăng bài,<br/>chờ video, lấy kết quả,<br/>gửi thông báo đẩy"]
   end
 
   subgraph EXT["Dịch vụ ngoài (hợp đồng của アデッソ)"]
@@ -108,7 +108,6 @@ flowchart TB
     UP["Upload-Post → 3 mạng xã hội"]
     FAL["fal.ai (Kling)"]
     GMO["GMO Payment Gateway"]
-    MS["Microsoft Graph → OneDrive"]
     MAIL["Dịch vụ gửi thư (C1)"]
     WP["Máy chủ Web Push của Apple, Google"]
   end
@@ -126,7 +125,6 @@ flowchart TB
   WK <--> OAI
   WK <--> UP
   WK <--> FAL
-  WK <--> MS
   WK --> WP --> T
   WK --> MAIL
   AUTH --> MAIL
@@ -150,7 +148,7 @@ flowchart TB
 | Worker (tiến trình chạy nền) | Container Docker trên Xserver VPS | Việc chạy lâu (lô buổi sáng cho tới 1.000 người, chờ video vài phút) vượt giới hạn thời gian của hàm Vercel. VPS có địa chỉ IP cố định, dùng được nếu GMO hay Microsoft yêu cầu danh sách IP được phép (câu I5) | EP03, EP04, EP05, EP06, EP07 |
 | Thông báo đẩy | Chuẩn Web Push với khóa VAPID (khóa định danh máy chủ gửi), worker tự gửi | Không cần dịch vụ ngoài. iPhone cần iOS 16.4 trở lên và đã thêm ứng dụng vào màn hình chính (§9-1). Chờ câu C6 | EP09 |
 | Gửi thư | Dịch vụ gửi thư giao dịch, gửi từ tên miền của アデッソ, cấu hình làm SMTP riêng cho Supabase Auth | Thư mặc định của Supabase không dùng được cho môi trường thật. Chờ câu C1 | EP01 |
-| Tệp OneDrive | Microsoft Graph API, ứng dụng đăng ký trong Microsoft 365 của アデッソ | Đọc thông tin tài năng mỗi sáng, ghi kết quả (không lưu ảnh và video từ 30/11/2026). Cần quản trị viên của アデッソ cấp quyền, nên chỉ xin quyền tối thiểu (câu I3) | EP02, EP05, EP07 |
+| (Bỏ) Tệp OneDrive | — | Bỏ 30/11/2026 (quyết định người dùng, căn cứ QA No.101): hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ nằm trong Postgres; ảnh/video ở Supabase Storage. [YK2] §6-4, §6-11 8-8, §7-2 còn ghi OneDrive, cần báo khách | — |
 
 ## 5. Môi trường [Đề xuất]
 
@@ -160,7 +158,7 @@ flowchart TB
 | Thử (テスト用, §9-1; cũng dùng cho kiểm thử chấp nhận) | Dự án riêng hoặc môi trường xem trước | **Dự án Supabase riêng** | Container riêng (`stg`) | Môi trường thử của GMO; gói Upload-Post và tài khoản mạng xã hội thử (§12-4) |
 | Thật (本番用) | Dự án thật | **Dự án Supabase riêng** | Container riêng (`prod`) | Hợp đồng thật |
 
-Hai môi trường phải dùng khóa API riêng và thư mục OneDrive riêng, để môi trường thử không bao giờ đăng bài lên tài khoản thật của tài năng.
+Hai môi trường phải dùng khóa API riêng, project Supabase (DB và Storage) riêng, để môi trường thử không bao giờ đăng bài lên tài khoản thật của tài năng.
 
 ## 6. Việc chạy theo lịch và chạy nền [Đề xuất]
 
@@ -168,14 +166,14 @@ Mọi giờ trong bảng là giá trị mặc định, quản lý đổi đượ
 
 | Việc | Khi chạy | Chạy ở | Nội dung | Chức năng |
 |---|---|---|---|---|
-| Lô trước giờ nhắn | Trước mỗi khung sáng (mặc định 8:00), trưa, tối ([KS] 確認18). Lô khung sáng đề xuất bắt đầu khoảng 5:00 | Worker | Mỗi tài năng: đọc OneDrive và kết quả hôm qua → gọi OpenAI → lưu lời tổng kết và 3 chủ đề → 8:00 gửi thông báo. Chạy song song có giới hạn, lỗi thì thử lại từng người, không dừng cả lô | 2-1, 3-6, 4-1 |
+| Lô trước giờ nhắn | Trước mỗi khung sáng (mặc định 8:00), trưa, tối ([KS] 確認18). Lô khung sáng đề xuất bắt đầu khoảng 5:00 | Worker | Mỗi tài năng: đọc hồ sơ, chỉ thị (Postgres) và kết quả hôm qua → gọi OpenAI → lưu lời tổng kết và 3 chủ đề → 8:00 gửi thông báo. Chạy song song có giới hạn, lỗi thì thử lại từng người, không dừng cả lô | 2-1, 3-6, 4-1 |
 | Khoảng 自動投稿 | Hằng ngày trong khoảng tài năng đặt ([KS] 確認25) | Worker | Tự soạn bài từ chủ đề và tư liệu của khoảng, kiểm tra từ cấm, hẹn giờ qua Upload-Post. Nhịp đăng, duyệt, hết tư liệu: chưa rõ |
-| Xóa dữ liệu tài năng rời đi | Mỗi ngày | Worker | Tài năng 利用終了 đủ 6 tháng: xóa dữ liệu trong DB, Supabase Storage, thư mục OneDrive; không khôi phục ([KS] 確認55) |
+| Xóa dữ liệu tài năng rời đi | Mỗi ngày | Worker | Tài năng 利用終了 đủ 6 tháng: xóa dữ liệu trong DB và Supabase Storage; không khôi phục ([KS] 確認55) |
 | Nhắc trước giờ đăng | 2 giờ trước giờ đăng của từng bài | pg_cron → worker | Nhắc gửi tư liệu, chấp nhận bản nháp | 6-5 |
 | Hủy bài quá giờ chưa duyệt | Đến giờ đăng | pg_cron → worker | Không đăng, báo tài năng và quản lý | 7-7 |
 | Nhắc khi không đăng | Mỗi ngày | pg_cron → worker | 3 ngày không đăng thì AIコーチ nhắc tài năng; 7 ngày thì báo quản lý | 3-9 |
 | Tổng kết tuần | Thứ Hai | Worker | Tổng kết hằng tuần | 3-8 |
-| Lấy kết quả | Mỗi ngày một lần, đề xuất chạy trước lô buổi sáng (câu C5) | Worker | Lấy từ Upload-Post → lưu cơ sở dữ liệu → ghi vào OneDrive. Lỗi thì lấy lại lần sau | 8-7, 8-8, 3-10 |
+| Lấy kết quả | Mỗi ngày một lần, đề xuất chạy trước lô buổi sáng (câu C5) | Worker | Lấy từ Upload-Post → lưu cơ sở dữ liệu (quản lý xem ở màn quản trị, tải CSV). Lỗi thì lấy lại lần sau | 8-7, 8-8, 3-10 |
 | Gửi bài hẹn giờ | Khi tài năng chấp nhận bản nháp (và đã được duyệt nếu cần) | Hàng đợi → worker | Kiểm tra từ cấm → gửi lịch sang Upload-Post → lưu mã đặt lịch | 4-4, 8-3 |
 | Tạo video | Khi tài năng yêu cầu | Hàng đợi → worker, webhook của fal.ai | Gửi yêu cầu sang fal.ai → nhận webhook → lưu video → đếm số lần tính phí | 5-1, 5-4 |
 | Dừng đăng tự động | Khi quản lý bấm | Hàng đợi → worker | Hủy các bài đã hẹn giờ trên Upload-Post | 7-5 |
@@ -193,8 +191,8 @@ Mọi giờ trong bảng là giá trị mặc định, quản lý đổi đượ
 | Không lộ khóa API (§10-2) | Khóa để trong biến môi trường của Vercel và tệp bí mật của container trên VPS. Không ghi khóa vào nhật ký. Mỗi môi trường một bộ khóa |
 | Webhook giả mạo | Kiểm tra chữ ký hoặc mã bí mật của từng dịch vụ. Nhận lặp lại không bị xử lý hai lần |
 | Mã hóa (§10-2) | HTTPS ở mọi đầu. Supabase mã hóa dữ liệu lưu sẵn |
-| Chỉ gửi AI phần dữ liệu cần (§10-2) | Mỗi lần gọi OpenAI chỉ đọc thư mục của đúng tài năng đó. Tắt việc dùng dữ liệu để huấn luyện ở cài đặt tổ chức của OpenAI |
-| Quyền OneDrive | Xin quyền tối thiểu trên Microsoft Graph, giới hạn vào khu vực chứa thư mục tài năng, không xin quyền trên toàn bộ Microsoft 365 của công ty (câu I3). Tra lại 17/11: các trang endpoint chỉ ghi quyền toàn tenant; quyền Selected phải chứng minh bằng POC P02 (bộ OneDrive §4.2, rủi ro RT02) |
+| Chỉ gửi AI phần dữ liệu cần (§10-2) | Mỗi lần gọi OpenAI chỉ đọc dữ liệu của đúng tài năng đó. Tắt việc dùng dữ liệu để huấn luyện ở cài đặt tổ chức của OpenAI |
+| (Bỏ) Quyền OneDrive | Không còn: hệ thống không dùng OneDrive từ 30/11/2026 |
 | VPS | Chỉ mở cổng SSH, đăng nhập bằng khóa. Worker không mở cổng nào, chỉ gọi ra ngoài |
 
 ## 8. Sao lưu, theo dõi, nhật ký [Đề xuất]
@@ -203,7 +201,7 @@ Mọi giờ trong bảng là giá trị mặc định, quản lý đổi đượ
 
 - **Sao lưu:**
   - Cơ sở dữ liệu: dùng sao lưu hằng ngày có sẵn trong gói trả phí của Supabase. Có cần khôi phục về đúng thời điểm (PITR, gói bổ sung) không thì hỏi khách.
-  - OneDrive: theo chính sách lưu giữ của Microsoft 365 của アデッソ.
+  - Supabase Storage (ảnh, video): không nằm trong bản sao lưu DB, cần phương án sao lưu riêng (còn mở).
   - VPS: không giữ dữ liệu, chỉ chạy mã, hỏng thì triển khai lại.
 - **Nhật ký nghiệp vụ** (§9-4: lượt xem, thao tác, kết quả xử lý): ghi vào bảng trong Postgres, chỉ được thêm, không sửa, không xóa. Các bảng này cũng là nguồn để theo dõi lỗi, ví dụ "hôm nay có bao nhiêu bài đăng lỗi", không cần dựng thêm hệ thống theo dõi riêng.
 - **Nhật ký kỹ thuật:** dùng nhật ký có sẵn của Vercel và Supabase, cộng nhật ký container trên VPS. Thêm một dịch vụ báo lỗi ứng dụng (ví dụ Sentry) khi cần.
@@ -226,7 +224,7 @@ Các câu này đã có trong file 15 (mã I1–I8, module EP10) và có bản t
 |---|---|---|
 | I1 | Ứng dụng tin nhắn đang dùng chung tài khoản Vercel, Supabase, VPS nào? n8n chạy trên VPS này phải không? Có cấp cho đội phát triển tài khoản thành viên không? | Để tách hẳn hai hệ thống (§9-1). File 08 cũng ghi đây là điểm chưa rõ |
 | I2 | Hệ thống dùng tên miền nào (ví dụ tên miền con của アデッソ)? Ai quản lý DNS? | Cần cho PWA, màn hình quản trị và gửi thư (cấu hình SPF, DKIM để thư không vào hộp thư rác) |
-| I3 | Quản trị viên Microsoft 365 của アデッソ có đồng ý cấp quyền Microsoft Graph cho hệ thống không? Thư mục tài năng đặt trong OneDrive của tài khoản nào, hay trong một site SharePoint? | Thiếu quyền này thì không đọc ghi được dữ liệu tài năng. Vị trí thư mục quyết định có giới hạn được quyền hay không |
+| I3 | (Bỏ 30/11/2026: hệ thống không dùng OneDrive, không cần quyền Microsoft Graph) | — |
 | I4 | Cấu hình VPS hiện tại (CPU, bộ nhớ, hệ điều hành), có chạy được Docker không, có dư sức chạy thêm worker không, hay thuê VPS mới | Worker không được làm chậm ứng dụng tin nhắn (§9-1) |
 | I5 | GMO gửi thông báo kết quả về địa chỉ nào? Có yêu cầu địa chỉ IP cố định không? | Quyết định điểm nhận đặt ở Vercel hay ở VPS |
 | I6 | Môi trường thử có hợp đồng riêng không: môi trường thử của GMO, gói Upload-Post, khóa fal.ai và OpenAI riêng? | Để môi trường thử không đụng dữ liệu và tiền thật (§12-4) |
@@ -243,7 +241,7 @@ Các câu đã có trong file 15 cũng ảnh hưởng hạ tầng:
 
 1. Nhận quyền truy cập Vercel, Supabase, VPS (I1, I4) và tên miền (I2).
 2. Tạo dự án Supabase thử, dự án Vercel, khung Next.js, worker kèm tệp docker compose, quy trình tích hợp liên tục. Tức là phần lõi kỹ thuật của EP10.
-3. Kết nối Microsoft Graph (I3) và dịch vụ gửi thư (C1). EP01 và EP02 cần hai phần này.
+3. Kết nối dịch vụ gửi thư (C1) và tạo bucket Supabase Storage private. EP01 và EP02 cần phần này (Microsoft Graph bỏ cùng OneDrive 30/11/2026).
 4. Kết nối OpenAI, Upload-Post, fal.ai, GMO theo thứ tự module trong file 16 mục 4.
 5. Dựng môi trường thật trước kiểm thử chấp nhận (giữa tháng 1/2027, §14-1).
 
@@ -263,7 +261,7 @@ Mục này xác định các thành phần và điều kiện vận hành cần 
 | Dispatcher/scheduler/reconciler | Có thể cùng deployment worker để khởi đầu, tách vai trò khi tải tăng | Claim/lease bền vững, chống chạy trùng khi nhiều process; phục hồi backlog từ DB |
 | Redis dành cho BullMQ | Mạng riêng; persistence và volume bền vững; `noeviction` | Không mở cổng công khai; đủ RAM/headroom và disk; theo dõi enqueue lỗi, lag và queue backlog |
 | Supabase Postgres/Auth | Dịch vụ DB/xác thực bên ngoài application host | Pool connection được chia theo vai trò; backup và kiểm restore; quyền DB tối thiểu, không dùng role owner cho agent |
-| Media (Supabase Storage) / tài liệu (OneDrive) | Kho ngoài application host, truy cập qua adapter | Quyền theo asset/owner/version; URL truy cập có hạn phù hợp provider; backup/retention riêng khỏi DB |
+| Media (Supabase Storage) | Kho ngoài application host, truy cập qua adapter | Quyền theo asset/owner/version; URL truy cập có hạn phù hợp provider; backup/retention riêng khỏi DB |
 | OpenAI và dịch vụ ngoài | Gọi API qua mạng từ BE/worker | Credential ở backend, timeout/quota, request reference và đối soát; không cần GPU hoặc chạy model trên máy BE |
 | Giám sát và backup | Log/metric/alert cùng nơi lưu backup ngoài application host | Theo dõi lỗi, queue wait, run quá hạn, usage, RAM/disk; không ghi secret hoặc toàn hội thoại vào log kỹ thuật |
 
@@ -283,7 +281,7 @@ API trả operation ID; UI nhận tiến độ/kết quả qua polling hoặc st
 | Auth và quyền | Talent email/password, đổi mật khẩu tạm và reset qua email; Manager MFA/TOTP, enrollment/recovery và disable có kiểm phiên. Giá trị 8 ký tự, 5 lần/15 phút, 30 ngày Talent, 30 phút Manager trong YK3 là dự kiến theo P105, cần kiểm cấu hình Auth/support và quyết định thiết kế trước dùng làm AC. Không giả định Supabase mặc định khớp. DB runtime role tối thiểu, RLS/quyền query theo đường truy cập thực, tách credential fixture/production |
 | Dữ liệu/secret | TLS, mã hóa lưu trữ/backup và secret quản lý riêng; URL media ký ngắn hạn, scope theo asset/version, log redact. Model/tool không có secret hoặc generic SQL/HTTP. Nội dung user/media/news chống prompt injection bằng scope/schema/service, eval vượt quyền. Cấu hình sử dụng dữ liệu/retention của model/video provider phải kiểm theo hợp đồng thực; không hứa no-training/no-storage chỉ từ prompt |
 | Giới hạn và chi phí | File count/type/size, tổng quota, context/output budget và concurrency do team thiết kế/kiểm provider, UI/API đồng bộ; technical run limits không thành giới hạn số lần Talent nhờ viết lại. Usage theo call/model/Talent/month, media analysis/news/video theo loại riêng; ChatGPT subscription tách phí API, office và global/Manager allocations không gán Talent giả |
-| Backup/restore, retention và nhật ký | Chốt RPO/RTO, chu kỳ/retention và chủ vận hành; backup DB cùng quyền/schema, object media trên Supabase Storage (không nằm trong backup DB của Supabase), tài liệu OneDrive theo phạm vi, mapping provider và secret recovery an toàn. Redis không là bản lưu duy nhất. Thử restore staging với pending approvals/outbox/effect và deletion manifest. View logs bất biến với Manager; access log, action log, processing log và AI ledger có quyền/retention riêng, CR07 chưa chốt phần mở rộng |
+| Backup/restore, retention và nhật ký | Chốt RPO/RTO, chu kỳ/retention và chủ vận hành; backup DB cùng quyền/schema, object media trên Supabase Storage (không nằm trong backup DB của Supabase), mapping provider và secret recovery an toàn. Redis không là bản lưu duy nhất. Thử restore staging với pending approvals/outbox/effect và deletion manifest. View logs bất biến với Manager; access log, action log, processing log và AI ledger có quyền/retention riêng, CR07 chưa chốt phần mở rộng |
 | Môi trường và hệ thống đang chạy | Dev/test/prod tách DB/storage/Redis keys/provider users/OAuth redirect/secrets/webhooks; fixture giả, dữ liệu thật chỉ trong phạm vi chấp thuận bằng văn bản. Domain/network/resource tách ứng dụng Instagram DM, kiểm hồi quy OAuth/webhook/rate limit; không dùng chung user mapping hay đổi integration đang chạy khi chưa có thiết kế |
 | Thiết bị và bàn giao | Ma trận OS/browser được team chốt; test PWA install, reconnect callbacks, permission denied, notification mở đúng màn, đổi account và mobile Manager trên thiết bị thật. Asset/text/terms/pricing/NG/profile/goal/instruction/provider test credentials có checklist Adesso cung cấp. Test không tự thay phê duyệt thương mại hoặc quyền dùng dữ liệu thật |
 
