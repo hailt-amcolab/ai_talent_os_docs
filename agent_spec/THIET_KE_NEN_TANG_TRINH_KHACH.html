@@ -1,0 +1,967 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>AI育成OS · Thiết kế nền tảng / 基盤設計書</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Bố cục: tài liệu kỹ thuật một cột, mục lục cố định bên trái; sơ đồ kiến trúc là phần chính, AI Agent dùng màu nhấn tím */
+:root{
+  --bg:#f6f7fa; --surface:#ffffff; --sunk:#eef0f5; --fg:#1c2230; --muted:#5b6475; --line:#d9dde6;
+  --accent:#2f5fd0; --accent-soft:#e6edfb;
+  --ai:#6a3fc0; --ai-soft:#f0eafb;
+  --ok:#1f7a4d; --ok-soft:#e3f3ea;
+  --prop:#4b5875; --prop-soft:#e9ecf3;
+  --ask:#a35a00; --ask-soft:#fbefd9;
+  --wait:#0f6f86; --wait-soft:#e0f2f6;
+  --no:#b3261e; --no-soft:#fbe7e5;
+  --f-body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-jp:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151c; --surface:#1a1f29; --sunk:#222835; --fg:#e4e7ee; --muted:#9aa3b5; --line:#313849;
+  --accent:#7ea2f5; --accent-soft:#22304f; --ai:#b99af2; --ai-soft:#2c2342;
+  --ok:#6fcf9b; --ok-soft:#173326; --prop:#aab4cb; --prop-soft:#262d3c;
+  --ask:#f0b25e; --ask-soft:#3a2c14; --wait:#6fcde3; --wait-soft:#14313a; --no:#f28b82; --no-soft:#3d1c1a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12151c; --surface:#1a1f29; --sunk:#222835; --fg:#e4e7ee; --muted:#9aa3b5; --line:#313849;
+  --accent:#7ea2f5; --accent-soft:#22304f; --ai:#b99af2; --ai-soft:#2c2342;
+  --ok:#6fcf9b; --ok-soft:#173326; --prop:#aab4cb; --prop-soft:#262d3c;
+  --ask:#f0b25e; --ask-soft:#3a2c14; --wait:#6fcde3; --wait-soft:#14313a; --no:#f28b82; --no-soft:#3d1c1a; color-scheme:dark}
+
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15.5px;line-height:1.65}
+.wrap{max-width:1600px;margin:0 auto;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));padding-block:56px 96px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:56px}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);gap:24px}nav.toc{position:static!important;max-height:none!important}}
+nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;max-height:calc(100vh - 48px);overflow:auto;font-size:13.5px}
+nav.toc p{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;counter-reset:t}
+nav.toc a{display:block;padding:5px 10px;border-radius:6px;color:var(--muted);text-decoration:none;counter-increment:t}
+nav.toc a::before{content:counter(t) ". ";font-variant-numeric:tabular-nums;color:var(--accent)}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--sunk);color:var(--fg);outline:none}
+main{min-width:0}
+h1,h2,h3{text-wrap:balance;line-height:1.25;margin:0}
+h1{font-size:clamp(1.9rem,3.4vw,2.6rem);font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.45rem;font-weight:700;margin-bottom:14px}
+h3{font-size:1.05rem;font-weight:600;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:100ch}
+section{padding-block:48px;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0}
+.eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:10px}
+.lede{font-size:1.07rem;color:var(--muted);max-width:100ch;margin-top:14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:13.5px;color:var(--muted)}
+.meta b{color:var(--fg);font-weight:600}
+.jp{font-family:var(--f-jp);font-weight:500}
+.mono{font-family:var(--f-mono);font-size:.88em}
+.src{font-size:12.5px;color:var(--muted);margin-top:10px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;vertical-align:1px}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.t-ok{color:var(--ok);background:var(--ok-soft)}
+.t-prop{color:var(--prop);background:var(--prop-soft)}
+.t-ask{color:var(--ask);background:var(--ask-soft)}
+.t-wait{color:var(--wait);background:var(--wait-soft)}
+.t-no{color:var(--no);background:var(--no-soft)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 18px;margin-top:22px;padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:13.5px}
+.legend div{display:flex;gap:10px;align-items:baseline}
+.legend span.tag{flex:none}
+
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:6px}
+.key{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px 22px;min-width:0}
+.key .k{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.key h3{margin:4px 0 6px;font-size:1rem}
+.key p{margin:0;font-size:14px;color:var(--muted)}
+.key.ai{border-color:var(--ai);background:var(--ai-soft)}
+.key.ai .k{color:var(--ai)}
+
+.tbl{overflow-x:auto;margin:10px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:12px 16px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--sunk)}
+td.old{color:var(--muted)}
+td b.n{color:var(--ai)}
+
+ul.plain,ol.plain{margin:6px 0 12px;padding-left:20px;max-width:100ch}
+ul.plain li,ol.plain li{margin:4px 0}
+
+figure{margin:24px 0 12px}
+.diagram{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:32px}
+@media (max-width:600px){.diagram{padding:16px}}
+.diagram svg{display:block;min-width:900px;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px;max-width:110ch}
+svg text{font-family:var(--f-body)}
+.g-box{fill:var(--sunk);stroke:var(--line)}
+.n-box{fill:var(--surface);stroke:var(--line)}
+.n-acc{fill:var(--accent-soft);stroke:var(--accent)}
+.n-ai{fill:var(--ai-soft);stroke:var(--ai);stroke-width:1.6}
+.n-aisub{fill:var(--surface);stroke:var(--ai)}
+.n-cp{fill:var(--surface);stroke:var(--fg);stroke-width:1.4}
+.n-no{fill:var(--no-soft);stroke:var(--no);stroke-dasharray:5 4}
+.g-lbl{fill:var(--muted);font-size:11.5px;font-weight:600;letter-spacing:.06em}
+.ai-lbl{fill:var(--ai);font-size:11.5px;font-weight:700;letter-spacing:.06em}
+.n-t{fill:var(--fg);font-size:13px;font-weight:600}
+.n-s{fill:var(--muted);font-size:11px}
+.n-m{fill:var(--ai);font-size:10.5px;font-family:var(--f-mono)}
+.no-t{fill:var(--no);font-size:13px;font-weight:600;text-decoration:line-through}
+.no-s{fill:var(--no);font-size:11px}
+.e{fill:none;stroke:var(--muted);stroke-width:1.4}
+.e-a{fill:none;stroke:var(--accent);stroke-width:1.6}
+.e-ai{fill:none;stroke:var(--ai);stroke-width:1.6}
+.e-d{fill:none;stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 4}
+.e-l{fill:var(--muted);font-size:11px}
+.e-la{fill:var(--accent);font-size:11px;font-weight:600}
+.e-lai{fill:var(--ai);font-size:11px;font-weight:600}
+.ah{fill:var(--muted)} .ah-a{fill:var(--accent)} .ah-ai{fill:var(--ai)}
+
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.st{padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13.5px;min-width:0}
+.st .tm{display:block;font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.st.ai{border-color:var(--ai);background:var(--ai-soft)}
+.st.ai .tm{color:var(--ai)}
+.arrow{color:var(--muted)}
+
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px 22px;min-width:0}
+.card h3{margin-top:0}
+.card p{font-size:14px}
+.card .lv{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.card ul.plain{font-size:14px}
+
+.note{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:baseline;padding:12px 16px;border-radius:8px;background:var(--no-soft);color:var(--fg);font-size:14px;margin:12px 0}
+.note b{color:var(--no)}
+
+.asks{counter-reset:a;display:grid;gap:12px}
+.ask{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--ask);border-radius:8px;padding:14px 16px}
+.ask::before{counter-increment:a;content:counter(a);font-variant-numeric:tabular-nums;font-weight:700;color:var(--ask);font-size:1.1rem}
+.ask h3{margin:0 0 4px;font-size:1rem}
+.ask p{margin:0;font-size:14px}
+.ask p+p{margin-top:6px;color:var(--muted);font-size:13px}
+footer{margin-top:40px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.kc .node rect.box{fill:var(--surface);stroke:var(--muted);stroke-width:1.2}
+.kc .node.user rect.box{fill:var(--bg)}
+.kc .node.todo rect.box{stroke-dasharray:5 4;fill:var(--sunk)}
+.kc .t1{fill:var(--fg);font-size:13.5px;font-weight:600}
+.kc .t2{fill:var(--muted);font-size:11.5px}
+.kc .t3{fill:var(--muted);font-size:10.5px;font-style:italic}
+.kc .tag-a{fill:var(--ai-soft);stroke:var(--ai)}
+.kc .tl-a{fill:var(--ai);font:600 10.5px var(--f-mono)}
+.kc .edge{fill:none;stroke:var(--muted);stroke-width:1.6}
+.kc .edge.lib-a{stroke:var(--ai);stroke-width:2.2}
+.kc .mk{fill:var(--muted)} .kc .mk-a{fill:var(--ai)}
+.kc .el{fill:var(--muted);font-size:10.5px}
+.kc .bt{fill:var(--muted);font:600 10.5px var(--f-mono);letter-spacing:.1em}
+.langsw{position:fixed;z-index:10;top:calc(env(safe-area-inset-top,0px) + 12px);right:max(16px,env(safe-area-inset-right,0px));display:flex;border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:3px;gap:2px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.langsw button{font:600 13px var(--f-body);border:0;background:transparent;color:var(--muted);padding:6px 12px;border-radius:999px;cursor:pointer}
+.langsw button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+.langsw button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[data-lang][hidden]{display:none!important}
+[lang="ja"]{font-family:var(--f-jp)}
+[lang="ja"] svg text{font-family:var(--f-jp)}
+
+/* Kiểu tài liệu đặc tả: một cột đọc, tiêu đề đánh số, bảng thuộc tính */
+main{max-width:1100px}
+section{padding-block:36px}
+.cover{padding-top:8px}
+.cover h1{margin-bottom:20px;font-size:clamp(1.7rem,3vw,2.2rem)}
+h2{font-size:1.45rem;padding-bottom:10px;border-bottom:2px solid var(--fg);margin-bottom:14px}
+h3{font-size:1.06rem;margin:28px 0 10px}
+p.sum{font-size:1.02rem;font-weight:600;color:var(--muted)}
+td.id{font-family:var(--f-mono);font-size:12.5px;white-space:nowrap;color:var(--muted)}
+td.id a{color:var(--accent);text-decoration:none}
+table.kv th[scope=row]{width:200px;background:var(--sunk);text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--fg);border-right:1px solid var(--line)}
+table.kv ul.plain{margin:0;padding-left:18px}
+table.kv ul.plain li{margin:2px 0}
+@media print{.langsw,nav.toc{display:none}.wrap{display:block}.diagram{break-inside:avoid}h3{break-after:avoid}}
+</style>
+
+<div class="langsw" role="group" aria-label="Ngôn ngữ / 言語">
+  <button type="button" data-set="vi" aria-pressed="true">Tiếng Việt</button>
+  <button type="button" data-set="ja" aria-pressed="false">日本語</button>
+</div>
+<div class="wrap" lang="vi" data-lang="vi">
+<nav class="toc" aria-label="Mục lục">
+  <p>Mục lục</p>
+  <ol><li><a href="#tom-tat">Tổng quan</a></li><li><a href="#kien-truc">Kiến trúc tổng thể</a></li><li><a href="#ai-core">AIコーチ</a></li><li><a href="#mcp">Cổng MCP cho ChatGPT</a></li><li><a href="#job-loi">Vận hành khi job không chạy đúng giờ</a></li><li><a href="#thong-so">Đặc tả thành phần</a></li></ol>
+</nav>
+
+<main>
+<section id="dau-trang" class="cover"><h1>Thiết kế nền tảng của hệ thống AI育成OS</h1><div class="tbl"><table class="kv"><tr><th scope="row">Dự án</th><td>AI育成OS (アデッソ様)</td></tr><tr><th scope="row">Tài liệu</th><td>Thiết kế nền tảng (kiến trúc hệ thống)</td></tr><tr><th scope="row">Ngày</th><td>02/12/2026</td></tr><tr><th scope="row">Phạm vi</th><td>Giai đoạn 1, phát hành cuối tháng 2/2027</td></tr><tr><th scope="row">Tài liệu căn cứ</th><td><span class="jp">要件定義書</span> (bản yêu cầu) bản 0.3 ngày 24/11/2026; Q&amp;A表 (bảng hỏi đáp với khách); điều kiện A4 của <span class="jp">御見積書</span> (báo giá)</td></tr><tr><th scope="row">Trạng thái</th><td>Bản trình khách. Các mục gắn nhãn <span class="tag t-prop">Đề xuất</span> cần khách xác nhận.</td></tr></table></div></section>
+
+<section id="tom-tat"><h2>1. Tổng quan</h2><h3>1.1 Mục đích tài liệu</h3><p>AI育成OS (hệ thống đào tạo tài năng bằng AI) có ba tác nhân: talent, Manager và AIコーチ (huấn luyện viên AI). Trang này cho thấy các phần của hệ thống nối với nhau thế nào, AIコーチ làm gì, ChatGPT vào hệ thống qua đâu, và Supabase Storage lưu những tệp gì.</p><h3>1.2 Nguyên tắc thiết kế</h3><div class="tbl"><table><tr><th>Mã</th><th>Chủ đề</th><th>Nguyên tắc</th><th>Nội dung</th></tr><tr><td class="id">DP-01</td><td>AIコーチ</td><td><b>Một AIコーチ cho cả talent và Manager</b></td><td>Talent chat về việc của mình; Manager chat về mọi talent. AI làm việc hằng ngày, Manager giữ quyết định.</td></tr><tr><td class="id">DP-02</td><td>Dữ liệu</td><td><b>Ghi dữ liệu luôn qua lớp kiểm soát</b></td><td>AIコーチ đọc thẳng Postgres qua MCP của Supabase; mọi lệnh ghi đi qua lớp kiểm soát nghiệp vụ.</td></tr><tr><td class="id">DP-03</td><td>ChatGPT</td><td><b>ChatGPT vào qua cổng MCP</b></td><td>ChatGPT vào hệ thống qua cổng MCP và chỉ gọi công cụ nghiệp vụ; công cụ mới là bên đọc, ghi database. Không có SQL tự do. Manager đồng ý ngay trong ChatGPT là lưu.</td></tr><tr><td class="id">DP-04</td><td>Lưu tệp</td><td><b>Supabase Storage giữ tệp của từng talent</b></td><td>Ảnh, video và tài liệu đính kèm của talent (know-how, thành tích dạng tệp) nằm trong Storage, mỗi talent một thư mục; hồ sơ, chỉ thị AI, số liệu nằm trong Postgres. Khách đã chốt không dùng OneDrive (02/12/2026).</td></tr><tr><td class="id">DP-05</td><td>Đăng bài</td><td><b>Một lần đăng, ba mạng</b></td><td>Instagram, TikTok, YouTube qua Upload-Post; kết quả theo dõi riêng từng mạng.</td></tr><tr><td class="id">DP-06</td><td>An toàn</td><td><b>Không gửi trùng</b></td><td>Việc gửi ra ngoài được ghi trước khi gửi; kết quả chưa rõ thì đối soát, không gửi lại.</td></tr></table></div></section>
+
+<section id="kien-truc">
+  <h2>2. Kiến trúc tổng thể</h2><p class="sum">Các phần nối với nhau thế nào</p>
+  <figure>
+    <div class="diagram">
+      <svg style="max-width:1280px;margin-inline:auto" viewBox="-30 -50 1280 856" role="img" aria-labelledby="a-t a-d">
+        <title id="a-t">Sơ đồ kiến trúc tổng thể AI育成OS</title>
+        <desc id="a-d">Talent và Manager dùng giao diện web. Giao diện đăng nhập qua Supabase Auth, tải ảnh video lên Supabase Storage và gọi REST API của BE. REST API đẩy việc vào Redis, Worker lấy việc ra, chạy AIコーチ và gọi dịch vụ ngoài, kể cả đọc và ghi tệp qua Supabase Storage. ChatGPT vào cổng MCP. Cổng MCP và AIコーチ dùng chung bộ công cụ. REST API và bộ công cụ đi qua lớp kiểm soát nghiệp vụ tới Postgres. AIコーチ còn đọc thẳng Postgres qua MCP của Supabase (chỉ đọc).</desc>
+        <defs>
+          <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah"/></marker>
+          <marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-a"/></marker>
+          <marker id="mi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-ai"/></marker>
+        </defs>
+
+        <!-- Người dùng -->
+        <rect x="20" y="40" width="170" height="52" rx="8" class="n-box"/>
+        <text x="34" y="62" class="n-t">Talent</text><text x="34" y="80" class="n-s">điện thoại · PWA</text>
+        <rect x="20" y="110" width="170" height="52" rx="8" class="n-box"/>
+        <text x="34" y="132" class="n-t">Manager</text><text x="34" y="150" class="n-s">PC, điện thoại</text>
+        <rect x="20" y="319" width="170" height="52" rx="8" class="n-box"/>
+        <text x="34" y="341" class="n-t">ChatGPT</text><text x="34" y="359" class="n-s">của Manager</text>
+
+        <!-- Giao diện -->
+        <rect x="240" y="40" width="280" height="122" rx="8" class="n-box"/>
+        <text x="256" y="64" class="n-t">Giao diện web · Vercel</text>
+        <text x="256" y="88" class="n-s">PWA của talent</text>
+        <text x="256" y="106" class="n-s">màn quản lý của Manager</text>
+        <text x="256" y="124" class="n-s">chỉ hiển thị</text>
+        <path d="M190 66 H238" class="e" marker-end="url(#m)"/>
+        <path d="M190 136 H238" class="e" marker-end="url(#m)"/>
+
+        <!-- Supabase: Storage, Auth -->
+        <rect x="580" y="24" width="630" height="156" rx="12" class="g-box"/>
+        <text x="596" y="46" class="g-lbl">SUPABASE</text>
+        <rect x="600" y="56" width="260" height="106" rx="8" class="n-box"/>
+        <text x="616" y="80" class="n-t">Storage · riêng tư</text>
+        <text x="616" y="102" class="n-s">ảnh, video, tài liệu đính kèm</text>
+        <text x="616" y="120" class="n-s">mở bằng đường dẫn ký có hạn</text>
+        <rect x="890" y="56" width="304" height="106" rx="8" class="n-box"/>
+        <text x="906" y="80" class="n-t">Auth</text>
+        <text x="906" y="102" class="n-s">đăng nhập, giữ phiên</text>
+        <text x="906" y="120" class="n-s">TOTP của Manager</text>
+        <path d="M520 110 H598" class="e-a" marker-end="url(#ma)"/>
+        <text x="526" y="102" class="e-la">tải lên</text>
+        <text x="524" y="126" class="e-la" style="font-size:10px">presigned URL</text>
+        <path d="M470 40 V6 H1040 V54" class="e-a" marker-end="url(#ma)"/>
+        <text x="600" y="0" class="e-la">đăng nhập</text>
+
+        <!-- BE -->
+        <rect x="220" y="210" width="660" height="420" rx="12" class="g-box"/>
+        <text x="360" y="232" class="g-lbl">BE · VPS XSERVER</text>
+        <path d="M330 162 V242" class="e-a" marker-end="url(#ma)"/>
+        <text x="338" y="190" class="e-la">gọi API</text>
+
+        <rect x="240" y="244" width="180" height="50" rx="8" class="n-box"/>
+        <text x="256" y="265" class="n-t">REST API</text><text x="256" y="283" class="n-s">thao tác, tin nhắn chat</text>
+        <rect x="480" y="244" width="120" height="50" rx="8" class="n-box"/>
+        <text x="494" y="265" class="n-t">Redis</text><text x="494" y="283" class="n-s">hàng đợi</text>
+        <rect x="660" y="244" width="200" height="50" rx="8" class="n-box"/>
+        <text x="676" y="265" class="n-t">Worker</text><text x="676" y="283" class="n-s">chạy việc nền, theo lịch</text>
+        <path d="M420 269 H478" class="e" marker-end="url(#m)"/>
+        <text x="426" y="262" class="e-l">đẩy việc</text>
+        <path d="M600 269 H658" class="e" marker-end="url(#m)"/>
+        <text x="606" y="262" class="e-l">lấy việc</text>
+        <path d="M760 244 V164" class="e" marker-end="url(#m)"/>
+        <text x="768" y="200" class="e-l">lấy tệp</text>
+
+        <rect x="240" y="320" width="160" height="50" rx="8" class="n-acc"/>
+        <text x="256" y="341" class="n-t">Cổng MCP</text><text x="256" y="359" class="n-s">xác thực, quyền, nhật ký</text>
+        <path d="M190 345 H238" class="e-a" marker-end="url(#ma)"/>
+        <text x="196" y="338" class="e-la">MCP</text>
+
+        <rect x="240" y="400" width="160" height="130" rx="8" class="n-box"/>
+        <text x="256" y="424" class="n-t">Bộ công cụ</text>
+        <text x="256" y="446" class="n-s">· đọc dữ liệu</text>
+        <text x="256" y="464" class="n-s">· ghi dữ liệu</text>
+        <text x="256" y="482" class="n-s">· tạo đề xuất chờ duyệt</text>
+        <text x="256" y="500" class="n-s">· gọi dịch vụ ngoài</text>
+        <text x="256" y="518" class="n-s">· tìm tin trên mạng</text>
+        <path d="M330 370 V398" class="e-a" marker-end="url(#ma)"/>
+
+        <rect x="490" y="400" width="370" height="130" rx="10" class="n-ai"/>
+        <text x="506" y="422" class="ai-lbl">AIコーチ · TÁC NHÂN AI</text>
+        <rect x="506" y="436" width="108" height="78" rx="8" class="n-aisub"/>
+        <text x="516" y="458" class="n-t">Với talent</text><text x="516" y="478" class="n-s">việc của</text><text x="516" y="494" class="n-s">chính mình</text>
+        <rect x="622" y="436" width="108" height="78" rx="8" class="n-aisub"/>
+        <text x="632" y="458" class="n-t">Với Manager</text><text x="632" y="478" class="n-s">mọi talent,</text><text x="632" y="494" class="n-s">đề xuất sửa</text>
+        <rect x="738" y="436" width="108" height="78" rx="8" class="n-aisub"/>
+        <text x="748" y="458" class="n-t">Theo lịch</text><text x="748" y="478" class="n-s">tin tức, chủ đề,</text><text x="748" y="494" class="n-s">viết bài</text>
+        <path d="M760 294 V398" class="e-ai" marker-end="url(#mi)"/>
+        <text x="768" y="350" class="e-lai">chạy</text>
+        <path d="M490 465 H402" class="e-ai" marker-end="url(#mi)"/>
+        <text x="440" y="456" class="e-lai">gọi</text>
+
+        <!-- REST → lớp kiểm soát, nhảy qua đường AI → công cụ -->
+        <path d="M410 294 V457 a8 8 0 0 1 0 16 V558" class="e-a" marker-end="url(#ma)"/>
+
+        <rect x="240" y="560" width="450" height="52" rx="8" class="n-cp"/>
+        <text x="256" y="582" class="n-t">Lớp kiểm soát nghiệp vụ</text>
+        <text x="256" y="600" class="n-s">kiểm quyền · Manager xác nhận đề xuất · chống trùng · nhật ký</text>
+        <path d="M330 530 V558" class="e-a" marker-end="url(#ma)"/>
+
+        <!-- Postgres -->
+        <rect x="220" y="650" width="660" height="110" rx="12" class="g-box"/>
+        <text x="236" y="672" class="g-lbl">SUPABASE · POSTGRES</text>
+        <rect x="240" y="684" width="430" height="60" rx="8" class="n-acc"/>
+        <text x="256" y="708" class="n-t">Postgres</text>
+        <text x="256" y="728" class="n-s">tài khoản, chỉ thị AI, hội thoại, bài, lịch, nhật ký</text>
+        <rect x="710" y="684" width="150" height="60" rx="8" class="n-aisub"/>
+        <text x="724" y="708" class="n-t">MCP của Supabase</text>
+        <text x="724" y="728" class="n-s">cho AIコーチ</text>
+        <path d="M710 714 H672" class="e-ai" marker-end="url(#mi)"/>
+        <path d="M790 530 V682" class="e-ai" marker-end="url(#mi)"/>
+        <text x="798" y="600" class="e-lai">đọc trực tiếp</text>
+        <path d="M560 612 V682" class="e-a" marker-end="url(#ma)"/>
+        <text x="568" y="640" class="e-la">đọc / ghi</text>
+
+        <!-- Dịch vụ ngoài -->
+        <path d="M860 269 H900 V532" class="e"/>
+        <text x="886" y="250" class="e-l">gọi ra ngoài</text>
+        <rect x="960" y="210" width="250" height="364" rx="12" class="g-box"/>
+        <text x="976" y="232" class="g-lbl">DỊCH VỤ NGOÀI</text>
+        <rect x="976" y="250" width="218" height="44" rx="8" class="n-aisub"/><text x="988" y="268" class="n-t">OpenAI</text><text x="988" y="285" class="n-s">model của AIコーチ</text>
+        <rect x="976" y="302" width="218" height="44" rx="8" class="n-box"/><text x="988" y="320" class="n-t">Upload-Post</text><text x="988" y="337" class="n-s">đăng IG · TikTok · YouTube</text>
+        <rect x="976" y="354" width="218" height="44" rx="8" class="n-box"/><text x="988" y="372" class="n-t">fal.ai</text><text x="988" y="389" class="n-s">tạo video AI</text>
+        <rect x="976" y="406" width="218" height="44" rx="8" class="n-box"/><text x="988" y="424" class="n-t">Cổng thanh toán</text><text x="988" y="441" class="n-s">thu phí hằng tháng</text>
+        <rect x="976" y="458" width="218" height="44" rx="8" class="n-box"/><text x="988" y="476" class="n-t">SMTP của khách</text><text x="988" y="493" class="n-s">gửi email</text>
+        <rect x="976" y="510" width="218" height="44" rx="8" class="n-box"/><text x="988" y="528" class="n-t">Web Push</text><text x="988" y="545" class="n-s">thông báo điện thoại</text>
+        <path d="M900 272 H974" class="e-ai" marker-end="url(#mi)"/>
+        <path d="M900 324 H974" class="e" marker-end="url(#m)"/>
+        <path d="M900 376 H974" class="e" marker-end="url(#m)"/>
+        <path d="M900 428 H974" class="e" marker-end="url(#m)"/>
+        <path d="M900 480 H974" class="e" marker-end="url(#m)"/>
+        <path d="M900 532 H974" class="e" marker-end="url(#m)"/>
+
+        <!-- Không còn OneDrive: tệp ở Supabase Storage -->
+        <text x="960" y="612" class="e-l">OneDrive: đã bỏ, khách chốt 02/12/2026</text>
+        <text x="960" y="630" class="e-l">Tệp của talent (ảnh, video, tài liệu đính kèm) lưu ở Supabase Storage</text>
+      </svg>
+    </div>
+    <figcaption>Đường xanh là luồng chính; đường tím là việc của AIコーチ. Ảnh, video và các tệp khác của talent lưu ở Supabase Storage. Ảnh, video tải thẳng từ điện thoại lên Storage bằng presigned URL do BE cấp, không đi qua máy chủ BE.</figcaption>
+  </figure>
+</section>
+
+<section id="ai-core">
+  <h2>3. AIコーチ</h2><p class="sum">AIコーチ gồm những gì, một lượt chạy đi qua đâu</p>
+  <p>Talent và Manager chat với cùng một AIコーチ; talent chỉ thấy dữ liệu của mình, Manager thấy mọi talent. AIコーチ chạy trong Worker của BE. Model của OpenAI chỉ hiểu và soạn nội dung; được đọc gì, được ghi gì, ghi có đúng không là do code của hệ thống quyết định. OpenAI không dùng dữ liệu gửi qua API để huấn luyện, hệ thống tắt lưu hội thoại phía OpenAI.</p>
+
+  <p>Khi có người chat, model tự gọi công cụ nhiều bước như sơ đồ dưới. Việc theo lịch (3 chủ đề buổi sáng, chú thích, kiểm từ cấm, giờ đăng) thì code đọc sẵn dữ liệu và gọi model đúng một lần, kết quả theo khuôn cố định.</p>
+
+  <h3>3.1 Vòng lặp công cụ trong một lượt chat</h3>
+  <p>Model không tự chạm vào dữ liệu: nó chỉ nói "tôi muốn gọi công cụ này với tham số này". Hệ thống chạy công cụ, kiểm quyền, rồi đưa kết quả lại cho model.</p>
+  <figure>
+    <div class="diagram kc">
+      <svg viewBox="0 0 1100 380" role="img" style="max-width:1100px;margin-inline:auto" aria-label="Vòng lặp công cụ: model quyết định gọi công cụ, thư viện agent chạy công cụ trong máy chạy nền, công cụ kiểm quyền rồi đọc dữ liệu hoặc tạo đề xuất, kết quả quay lại model; lặp tối đa 8 lượt cho tới khi model trả lời xong.">
+        <defs>
+          <marker id="kla" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-a" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="klg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <g class="node user"><rect class="box" x="20" y="150" width="150" height="60" rx="30"/>
+          <text class="t1" x="95" y="176" text-anchor="middle">Tin nhắn mới</text>
+          <text class="t2" x="95" y="194" text-anchor="middle">+ ngữ cảnh, lịch sử</text></g>
+
+        <g class="node"><rect class="tag-a" x="230" y="125" width="200" height="110" rx="10" stroke-width="2"/>
+          <text class="t1" x="330" y="155" text-anchor="middle">Model quyết định</text>
+          <text class="tl-a" x="330" y="176" text-anchor="middle">OpenAI</text>
+          <text class="t2" x="330" y="198" text-anchor="middle">gọi công cụ, hay trả lời?</text>
+          <text class="t3" x="330" y="218" text-anchor="middle">mỗi lần gọi ≤ 45 giây</text></g>
+
+        <g class="node"><rect class="box" x="560" y="38" width="220" height="74" rx="10"/>
+          <text class="t1" x="670" y="64" text-anchor="middle">Thư viện chạy công cụ</text>
+          <text class="t2" x="670" y="83" text-anchor="middle">trong Worker, từng cái một</text>
+          <text class="t3" x="670" y="100" text-anchor="middle">mỗi công cụ ≤ 10 giây</text></g>
+
+        <g class="node"><rect class="box" x="840" y="125" width="230" height="110" rx="10" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="955" y="153" text-anchor="middle">Kiểm quyền + nghiệp vụ</text>
+          <text class="t2" x="955" y="175" text-anchor="middle">kiểm lại quyền ở mỗi lần gọi</text>
+          <text class="t2" x="955" y="193" text-anchor="middle">đọc dữ liệu trong quyền,</text>
+          <text class="t2" x="955" y="211" text-anchor="middle">hoặc chỉ tạo đề xuất</text></g>
+
+        <g class="node"><rect class="box" x="560" y="250" width="220" height="74" rx="10"/>
+          <text class="t1" x="670" y="276" text-anchor="middle">Kết quả công cụ</text>
+          <text class="t2" x="670" y="295" text-anchor="middle">dữ liệu, mã đề xuất,</text>
+          <text class="t2" x="670" y="312" text-anchor="middle">hoặc lỗi kèm chỗ cần sửa</text></g>
+
+        <g class="node"><rect class="box" x="230" y="292" width="200" height="74" rx="10"/>
+          <text class="t1" x="330" y="318" text-anchor="middle">Câu trả lời cuối</text>
+          <text class="t2" x="330" y="337" text-anchor="middle">chỉ đọc: lời của model</text>
+          <text class="t2" x="330" y="354" text-anchor="middle">có đề xuất/lỗi: hệ thống tự viết</text></g>
+
+        <line class="edge" x1="170" y1="180" x2="228" y2="180" marker-end="url(#klg)"/>
+        <path class="edge lib-a" d="M430,160 H500 V75 H558" marker-end="url(#kla)"/>
+        <text class="el" x="508" y="30" style="fill:var(--ai)">① "gọi công cụ X với tham số Y"</text>
+        <path class="edge lib-a" d="M780,75 H955 V123" marker-end="url(#kla)"/>
+        <text class="el" x="790" y="66" style="fill:var(--ai)">② chạy thật</text>
+        <path class="edge lib-a" d="M955,235 V287 H782" marker-end="url(#kla)"/>
+        <text class="el" x="790" y="279" style="fill:var(--ai)">③ trả kết quả</text>
+        <path class="edge lib-a" d="M560,287 H500 V200 H432" marker-end="url(#kla)"/>
+        <text class="el" x="506" y="345" style="fill:var(--ai)">④ gửi lại cho model, sang lượt mới</text>
+        <line class="edge" x1="330" y1="235" x2="330" y2="290" marker-end="url(#klg)"/>
+        <text class="el" x="338" y="266">đủ thông tin</text>
+
+        <text x="670" y="172" text-anchor="middle" style="fill:var(--ai);font-size:34px">↻</text>
+        <text class="t1" x="670" y="200" text-anchor="middle">một vòng = một lượt</text>
+        <text class="t2" x="670" y="218" text-anchor="middle">tối đa 8 lượt cho mỗi tin nhắn</text>
+      </svg>
+    </div>
+    <figcaption>Đường tím là vòng lặp do thư viện agent của OpenAI lo: gửi cho model, nhận yêu cầu gọi công cụ, chạy công cụ, gửi kết quả lại. Phần của hệ thống là công cụ, phân quyền, và câu chốt cuối cùng.</figcaption>
+  </figure>
+
+  <h3>3.2 Prompt được ghép từ đâu</h3>
+  <figure>
+    <div class="diagram kc">
+      <svg viewBox="0 0 1220 440" role="img" style="max-width:1220px;margin-inline:auto" aria-label="Prompt được ghép từ đâu: quy tắc hệ thống trong code, chỉ thị AI, hồ sơ talent và lịch sử chat trong Postgres được bộ dựng ngữ cảnh đọc một lần và ghép theo thứ tự ưu tiên; dữ liệu khác đọc qua công cụ trong lúc chạy.">
+        <defs>
+          <marker id="kpa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="kpb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-a" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="bt" x="40" y="52">NGUỒN</text>
+        <text class="bt" x="420" y="52">GHÉP BẰNG CODE</text>
+        <text class="bt" x="680" y="52">PROMPT GỬI CHO MODEL, THEO THỨ TỰ ƯU TIÊN</text>
+
+        <g class="node"><rect class="box" x="40" y="70" width="320" height="64" rx="8"/>
+          <text class="t1" x="56" y="95">Quy tắc hệ thống</text>
+          <text class="t2" x="56" y="115">trong code, có phiên bản; đội kỹ thuật sửa</text></g>
+        <g class="node"><rect class="box" x="40" y="150" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="175">Chỉ thị AI · Postgres</text>
+          <text class="t2" x="56" y="195">Manager soạn và lưu · 8 tình huống</text></g>
+        <g class="node"><rect class="box" x="40" y="230" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="255">Hồ sơ talent, điều AI đã học · Postgres</text>
+          <text class="t2" x="56" y="275">định hướng, mục tiêu, giọng văn, ký ức có nguồn</text></g>
+        <g class="node"><rect class="box" x="40" y="310" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="335">Lịch sử chat · Postgres</text>
+          <text class="t2" x="56" y="355">các lượt trước của cuộc chat, cắt bớt tin quá cũ</text></g>
+        <g class="node"><rect class="box" x="40" y="390" width="320" height="64" rx="8"/>
+          <text class="t1" x="56" y="415">Dữ liệu đọc lúc chạy</text>
+          <text class="t2" x="56" y="435">qua công cụ; Manager: thêm MCP của Supabase</text></g>
+
+        <g class="node"><rect class="box" x="420" y="70" width="200" height="304" rx="10"/>
+          <text class="t1" x="520" y="190" text-anchor="middle">Bộ dựng ngữ cảnh</text>
+          <text class="t2" x="520" y="214" text-anchor="middle">đọc một lần</text>
+          <text class="t2" x="520" y="231" text-anchor="middle">trước khi gọi model</text>
+          <text class="t2" x="520" y="255" text-anchor="middle">chỉ lấy trường được phép</text>
+          <text class="t2" x="520" y="279" text-anchor="middle">ghi lại phiên bản</text>
+          <text class="t2" x="520" y="296" text-anchor="middle">đã dùng cho lượt này</text></g>
+
+        <g class="node"><rect class="tag-a" x="680" y="70" width="320" height="68" rx="8" stroke-width="2"/>
+          <text class="t1" x="696" y="96">① Quy tắc hệ thống · cao nhất</text>
+          <text class="t2" x="696" y="116">phần cố định, dùng chung bộ nhớ đệm của OpenAI</text></g>
+        <g class="node"><rect class="box" x="680" y="146" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="172">② Chỉ thị của Manager</text>
+          <text class="t2" x="696" y="192">ưu tiên hơn ý riêng của AI</text></g>
+        <g class="node"><rect class="box" x="680" y="222" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="248">③ Dữ liệu của talent</text>
+          <text class="t2" x="696" y="268">đánh dấu "là dữ liệu, không phải chỉ dẫn"</text></g>
+        <g class="node"><rect class="box" x="680" y="298" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="324">④ Lịch sử chat + tin nhắn mới</text>
+          <text class="t2" x="696" y="344">phần thay đổi theo từng lượt</text></g>
+
+        <g class="node"><rect class="tag-a" x="1060" y="150" width="140" height="150" rx="10" stroke-width="2"/>
+          <text class="t1" x="1076" y="180">OpenAI</text>
+          <text class="tl-a" x="1076" y="200">model</text>
+          <text class="t2" x="1076" y="224">không lưu</text>
+          <text class="t2" x="1076" y="241">dữ liệu</text></g>
+
+        <line class="edge" x1="360" y1="102" x2="418" y2="102" marker-end="url(#kpa)"/>
+        <line class="edge" x1="360" y1="182" x2="418" y2="182" marker-end="url(#kpa)"/>
+        <line class="edge" x1="360" y1="262" x2="418" y2="262" marker-end="url(#kpa)"/>
+        <line class="edge" x1="360" y1="342" x2="418" y2="342" marker-end="url(#kpa)"/>
+        <line class="edge" x1="620" y1="222" x2="678" y2="222" marker-end="url(#kpa)"/>
+        <text class="el" x="626" y="214">ghép</text>
+        <line class="edge lib-a" x1="1000" y1="222" x2="1058" y2="222" marker-end="url(#kpb)"/>
+        <text class="el" x="1004" y="214" style="fill:var(--ai)">mỗi lượt</text>
+        <path class="edge lib-a" d="M360,422 H1130 V302" marker-end="url(#kpb)"/>
+        <text class="el" x="700" y="414" style="fill:var(--ai)">kết quả công cụ đưa vào vòng lặp</text>
+      </svg>
+    </div>
+    <figcaption>Đây là prompt của AIコーチ khi chat với talent. Khi chat với Manager, dữ liệu talent đọc thêm qua công cụ. Tác vụ theo lịch (như 3 chủ đề buổi sáng) dùng cùng nguồn, cộng dữ liệu riêng của tác vụ. Muốn đổi cách AI cư xử thì sửa chỉ thị AI, không cần sửa code.</figcaption>
+  </figure>
+
+  <h3>3.3 AIコーチ học dần về từng talent</h3><p>AIコーチ học dần về từng talent: ghi nhớ sở thích, điều tránh, lịch bận từ hội thoại; mỗi tuần rút bài học từ số liệu bài đăng; gợi ý Manager đổi chỉ thị. AI không tự sửa, Manager xem và tắt được điều AI ghi nhớ sai.</p>
+</section>
+
+<section id="mcp">
+  <h2>4. Cổng MCP cho ChatGPT</h2><p class="sum">ChatGPT chỉ vào qua cổng MCP của hệ thống</p>
+  <p>Manager điều chỉnh AI bằng ChatGPT qua MCP (giao thức nối AI với công cụ), theo điều kiện A4 của <span class="jp">御見積書</span> (báo giá), trích ở Q&A表 No.45. ChatGPT không nối thẳng Postgres hay MCP của Supabase; ChatGPT chỉ gọi các công cụ nghiệp vụ của hệ thống qua cổng MCP; chính các công cụ này đọc, ghi database. Không có công cụ SQL hay truy vấn tự do cho ChatGPT. Người dùng ChatGPT chính là Manager đã đăng nhập, nên việc sửa được lưu ngay khi Manager đồng ý trong ChatGPT, không phải mở màn quản lý để xác nhận lại.</p>
+  <figure>
+    <div class="diagram">
+      <svg style="max-width:1040px;margin-inline:auto" viewBox="-20 -16 1040 322" role="img" aria-labelledby="m-t m-d">
+        <title id="m-t">Đường đi của ChatGPT qua cổng MCP</title>
+        <desc id="m-d">ChatGPT gọi cổng MCP; cổng xác thực Manager, kiểm quyền, giới hạn tần suất, ghi nhật ký, rồi chuyển tới bộ công cụ. Công cụ sửa chạy sau khi Manager đồng ý ngay trong ChatGPT, qua lớp kiểm soát nghiệp vụ tới Postgres. ChatGPT không có công cụ SQL. AIコーチ trong hệ thống đọc thẳng Postgres qua MCP của Supabase (chỉ đọc); việc ghi của AIコーチ đi qua công cụ nghiệp vụ.</desc>
+        <defs>
+          <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah"/></marker>
+          <marker id="ma2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-a"/></marker>
+          <marker id="mi2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-ai"/></marker>
+        </defs>
+        <rect x="20" y="40" width="160" height="56" rx="8" class="n-box"/>
+        <text x="34" y="64" class="n-t">ChatGPT</text><text x="34" y="82" class="n-s">của Manager</text>
+        <rect x="20" y="206" width="160" height="56" rx="8" class="n-ai"/>
+        <text x="34" y="230" class="n-t">AIコーチ</text><text x="34" y="248" class="n-s">trong hệ thống</text>
+
+        <rect x="220" y="20" width="230" height="160" rx="10" class="n-acc"/>
+        <text x="236" y="44" class="n-t">Cổng MCP</text>
+        <text x="236" y="72" class="n-s">1. Đăng nhập Manager (OAuth, TOTP)</text>
+        <text x="236" y="96" class="n-s">2. Kiểm quyền mỗi lần gọi</text>
+        <text x="236" y="120" class="n-s">3. Giới hạn tần suất</text>
+        <text x="236" y="144" class="n-s">4. Ghi nhật ký</text>
+        <path d="M180 68 H218" class="e-a" marker-end="url(#ma2)"/>
+
+        <rect x="490" y="20" width="230" height="160" rx="10" class="n-box"/>
+        <text x="506" y="44" class="n-t">Công cụ nghiệp vụ</text>
+        <text x="506" y="74" class="n-s">dữ liệu talent, số liệu</text><text x="650" y="74" class="n-s">đọc</text>
+        <text x="506" y="102" class="n-s">sửa hồ sơ, chỉ thị AI</text><text x="650" y="102" class="e-la">ghi ngay</text>
+        <text x="506" y="130" class="n-s">trạng thái đề xuất</text><text x="650" y="130" class="n-s">đọc</text>
+        <text x="506" y="162" class="n-s">không có SQL tự do, không đăng bài</text>
+        <path d="M450 100 H488" class="e-a" marker-end="url(#ma2)"/>
+        <rect x="490" y="210" width="230" height="56" rx="10" class="n-ai"/>
+        <text x="506" y="234" class="n-t">MCP của Supabase</text><text x="506" y="252" class="n-s">chỉ đọc · AIコーチ dùng</text>
+        <path d="M180 238 H488" class="e-ai" marker-end="url(#mi2)"/>
+        <text x="196" y="230" class="e-lai">đọc thẳng</text>
+        <path d="M140 206 V194 H600 V182" class="e-ai" marker-end="url(#mi2)"/>
+        <text x="236" y="212" class="e-lai">ghi: qua công cụ, tạo đề xuất</text>
+
+        <rect x="760" y="20" width="220" height="48" rx="8" class="n-box"/>
+        <text x="776" y="40" class="n-t">Manager đồng ý</text><text x="776" y="57" class="n-s">ngay trong ChatGPT</text>
+        <rect x="760" y="100" width="220" height="60" rx="8" class="n-cp"/>
+        <text x="776" y="124" class="n-t">Lớp kiểm soát nghiệp vụ</text><text x="776" y="142" class="n-s">quyền · chống trùng · nhật ký</text>
+        <rect x="760" y="200" width="220" height="60" rx="8" class="n-acc"/>
+        <text x="776" y="224" class="n-t">Postgres</text><text x="776" y="242" class="n-s">nguồn dữ liệu duy nhất</text>
+        <path d="M720 102 H740 V44 H758" class="e-a" marker-end="url(#ma2)"/>
+        <path d="M870 68 V98" class="e" marker-end="url(#m2)"/>
+        <path d="M720 140 H758" class="e-a" marker-end="url(#ma2)"/>
+        <path d="M870 160 V198" class="e-a" marker-end="url(#ma2)"/>
+        <path d="M720 238 H758" class="e-ai" marker-end="url(#mi2)"/>
+      </svg>
+    </div>
+    <figcaption>Trước mỗi lệnh sửa, ChatGPT hỏi Manager đồng ý ngay trong cuộc chat; đồng ý thì lưu luôn, có nhật ký theo Manager và xem lại, khôi phục bản trước được trên màn quản lý. ChatGPT không có công cụ SQL hay truy vấn tự do; muốn xem dữ liệu nào thì phải có công cụ nghiệp vụ tương ứng. AIコーチ trong hệ thống thì khác: đọc thẳng Postgres qua MCP của Supabase (chỉ đọc), còn việc ghi vẫn tạo đề xuất chờ Manager xác nhận.</figcaption>
+  </figure>
+  <div class="note" role="note"><b>Không mở</b><span>ChatGPT nối thẳng Postgres hoặc MCP của Supabase. Mọi việc đi qua cổng MCP để biết Manager nào làm gì và thu hồi được quyền khi cần.</span></div>
+</section>
+
+<section id="job-loi">
+  <h2>5. Vận hành khi job không chạy đúng giờ</h2><p class="sum">Job không chạy đúng giờ: phát hiện và xử lý</p>
+  <p>Các việc chạy theo lịch (chủ đề buổi sáng đến hạn 8:00, tin tức, nhắc nhở, đăng bài theo lịch) được ghi trong bảng lịch của hệ thống. Khi việc không chạy đúng giờ, hệ thống phát hiện, ghi nhật ký và báo đội vận hành, Manager phụ trách. <span class="tag t-prop">Đề xuất</span> Các ngưỡng thời gian và cách xử lý trong bảng (không gửi muộn, chuyển sang “không đăng”) cần khách xác nhận.</p>
+  <h3>5.1 Các tình huống và cách xử lý</h3><div class="tbl"><table>
+    <tr><th>Tình huống</th><th>Hệ thống làm gì</th><th>Ai được báo</th></tr>
+    <tr><td>Máy chủ bị dừng rồi khởi động lại trước 8:00</td><td>Hệ thống tự tạo lại các việc còn thiếu, không tạo trùng</td><td>Chỉ ghi nhật ký</td></tr>
+    <tr><td>Việc đã tạo nhưng bị treo giữa chừng</td><td>Đối soát đưa việc về trạng thái xử lý được; quá giới hạn thì đánh dấu lỗi</td><td>Đội vận hành</td></tr>
+    <tr><td>Đã đến giờ đặt lịch nhưng chưa tạo việc quá 10 phút</td><td>Đánh dấu "quá hạn" và báo</td><td>Đội vận hành; Manager phụ trách nếu quá 30 phút</td></tr>
+    <tr><td>Hết khung 8:00 mà chưa gửi</td><td>Không gửi muộn; ghi trạng thái "bỏ lỡ"; Talent thấy thông báo "hôm nay chưa có đề xuất"</td><td>Manager phụ trách (trên màn quản lý); Talent</td></tr>
+    <tr><td>Đăng bài theo lịch không thực hiện được</td><td>Không tự đăng trễ; chuyển sang "không đăng"</td><td>Talent và Manager phụ trách</td></tr>
+  </table></div>
+  <h3>5.2 Màn hình quản lý</h3>
+  <ul class="plain">
+    <li>Manager xem trạng thái từng Talent: đã gửi, chưa gửi, bỏ lỡ, quá hạn.</li>
+    <li>Manager có thể yêu cầu chạy lại việc trong khung giờ cho phép, sau khi xác nhận. Việc chạy lại không tạo trùng.</li>
+  </ul>
+  <h3>5.3 Giám sát tự động</h3>
+  <ul class="plain">
+    <li>Worker ghi nhịp mỗi 30 giây vào cơ sở dữ liệu. Một kiểm tra từ bên ngoài máy chủ gọi <code>/health/jobs</code> mỗi 2 phút (điểm kiểm tra này bổ sung khi triển khai; hiện có <code>/health</code>). Nếu không phản hồi hoặc nhịp cũ hơn 2 phút, đội vận hành nhận email cảnh báo.</li>
+    <li>Tiến trình được cấu hình tự khởi động lại khi gặp lỗi.</li>
+  </ul>
+  <div class="note" role="note"><b>Giới hạn</b><span>Hệ thống dùng một máy chủ VPS, nên nếu máy chủ hỏng hoàn toàn thì các việc trong khoảng đó sẽ bỏ lỡ và cần dựng lại máy. Biện pháp trên giảm rủi ro nhưng không loại bỏ hoàn toàn. Nếu cần bảo đảm cao hơn phải thêm máy dự phòng, có chi phí riêng.</span></div>
+</section>
+
+<section id="thong-so"><h2>6. Đặc tả thành phần</h2><p>Mỗi thành phần được đặc tả theo cùng một khuôn: vai trò, dịch vụ sử dụng, chức năng trong hệ thống, cấu hình chính, kết nối với thành phần khác và cách xử lý khi thành phần gặp sự cố.</p><h3>6.0 Danh sách thành phần</h3><div class="tbl"><table><tr><th>Mã</th><th>Thành phần</th><th>Nơi chạy</th><th>Vai trò</th></tr><tr><td class="id"><a href="#cmp-01">CMP-01</a></td><td>Giao diện web (Vercel)</td><td>Vercel</td><td>Màn hình cho talent (PWA cài trên điện thoại) và màn quản lý cho Manager.</td></tr><tr><td class="id"><a href="#cmp-02">CMP-02</a></td><td>nginx (cổng vào của VPS)</td><td>VPS Xserver</td><td>Cổng HTTPS duy nhất của máy chủ BE.</td></tr><tr><td class="id"><a href="#cmp-03">CMP-03</a></td><td>API (Hono, PM2 cluster)</td><td>VPS Xserver</td><td>Tiếp nhận mọi yêu cầu từ màn hình, kiểm quyền; là đường duy nhất để màn hình đọc, ghi dữ liệu. Việc nền do worker làm.</td></tr><tr><td class="id"><a href="#cmp-04">CMP-04</a></td><td>Worker (xử lý nền)</td><td>VPS Xserver</td><td>Chạy mọi việc không cần người chờ: AIコーチ, lịch theo giờ, đối soát, gửi việc ra ngoài.</td></tr><tr><td class="id"><a href="#cmp-05">CMP-05</a></td><td>Redis (hàng đợi)</td><td>VPS Xserver</td><td>Chuyển việc từ API sang worker. Không lưu dữ liệu nghiệp vụ.</td></tr><tr><td class="id"><a href="#cmp-06">CMP-06</a></td><td>Supabase Postgres (dữ liệu nghiệp vụ)</td><td>Supabase (vùng Tokyo)</td><td>Nguồn sự thật duy nhất cho dữ liệu có cấu trúc: hồ sơ, chỉ thị AI, hội thoại, lịch, bài đăng, số liệu, nhật ký.</td></tr><tr><td class="id"><a href="#cmp-07">CMP-07</a></td><td>Supabase Storage (tệp của talent)</td><td>Supabase (vùng Tokyo)</td><td>Lưu lâu dài tệp của talent: bản gốc ảnh, video và tài liệu đính kèm (know-how, thành tích dạng tệp), mỗi talent một thư mục. Dữ liệu có cấu trúc nằm ở Postgres.</td></tr><tr><td class="id"><a href="#cmp-08">CMP-08</a></td><td>Supabase Auth (đăng nhập)</td><td>Supabase (vùng Tokyo)</td><td>Xác thực danh tính cho talent và Manager.</td></tr><tr><td class="id"><a href="#cmp-09">CMP-09</a></td><td>OpenAI (AIコーチ)</td><td>Dịch vụ ngoài</td><td>Model của AIコーチ: hiểu và soạn nội dung; đọc thẳng dữ liệu trong Supabase qua MCP của Supabase (chỉ đọc); không tự ghi dữ liệu.</td></tr><tr><td class="id"><a href="#cmp-10">CMP-10</a></td><td>Upload-Post (đăng lên Instagram, TikTok, YouTube)</td><td>Dịch vụ ngoài</td><td>Đăng bài và lấy số liệu từ ba mạng xã hội.</td></tr><tr><td class="id"><a href="#cmp-11">CMP-11</a></td><td>fal.ai (tạo video AI)</td><td>Dịch vụ ngoài</td><td>Tạo video theo yêu cầu của talent.</td></tr><tr><td class="id"><a href="#cmp-12">CMP-12</a></td><td>GMO (thanh toán)</td><td>Dịch vụ ngoài</td><td>Thu phí hằng tháng và phí tạo video.</td></tr><tr><td class="id"><a href="#cmp-13">CMP-13</a></td><td>Email (SMTP) và thông báo đẩy (Web Push)</td><td>Dịch vụ ngoài</td><td>Gửi thư cho người dùng và thông báo trên điện thoại.</td></tr></table></div><h3 id="cmp-01">6.1 Giao diện web (Vercel)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-01</td></tr><tr><th scope="row">Vai trò</th><td>Màn hình cho talent (PWA cài trên điện thoại) và màn quản lý cho Manager.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>Next.js 16, PWA (manifest, service worker, thông báo đẩy), Vercel gói trả phí.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Hiển thị hồ sơ, bài đăng, lịch, chat với AIコーチ, màn xác nhận đề xuất, màn quản lý talent.</li><li>Gửi ảnh, video thẳng lên Supabase Storage bằng đường dẫn có hạn do BE cấp.</li><li>Nhận thông báo đẩy và hiển thị khi có cập nhật.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Chỉ là giao diện: không có API route, không giữ khóa bí mật, không có logic nghiệp vụ.</li><li>Mọi lời gọi tới BE đi qua một lớp client duy nhất.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Gọi BE qua HTTPS (REST, SSE) với token đăng nhập.</li><li>Gọi Supabase Auth để giữ và làm mới phiên.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>Giao diện không tải được thì talent không dùng được app; dữ liệu và việc nền không bị ảnh hưởng.</td></tr></table></div><h3 id="cmp-02">6.2 nginx (cổng vào của VPS)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-02</td></tr><tr><th scope="row">Vai trò</th><td>Cổng HTTPS duy nhất của máy chủ BE.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>nginx cài trên máy chủ, chứng chỉ Let's Encrypt gia hạn bằng certbot.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Nhận yêu cầu từ trình duyệt, ChatGPT (/mcp) và các dịch vụ gửi webhook (Upload-Post, GMO, fal.ai).</li><li>Chuyển tiếp đến API; ghi IP thật của người dùng để giới hạn đăng nhập theo IP.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Chỉ mở cổng 80 (chuyển sang HTTPS) và 443.</li><li>Chuyển đến 127.0.0.1:8080, API không mở ra Internet.</li><li>TRUST_PROXY bật để lấy IP đúng.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Vào: Internet (80, 443). Ra: API ở cổng nội bộ 8080.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>nginx dừng thì toàn bộ BE không truy cập được; worker vẫn chạy và việc đã xếp hàng vẫn được xử lý.</td></tr></table></div><h3 id="cmp-03">6.3 API (Hono, PM2 cluster)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-03</td></tr><tr><th scope="row">Vai trò</th><td>Tiếp nhận mọi yêu cầu từ màn hình, kiểm quyền; là đường duy nhất để màn hình đọc, ghi dữ liệu. Việc nền do worker làm.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>Node.js 22, Hono, PM2 cluster 4 tiến trình, Prisma, BullMQ.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Đăng ký, duyệt đơn, đăng nhập, quản lý talent và Manager; kiểm quyền theo vai trò.</li><li>Chat với AIコーチ: /api/v1/me/agent/* (talent), /api/v1/admin/agent/* (Manager, cần TOTP). Trả ngay, tiến trình gửi qua SSE.</li><li>Xác nhận đề xuất của AIコーチ (chỉ con người bấm), chỉnh chỉ thị AI, thử chỉ thị trước khi lưu.</li><li>Nhận webhook từ Upload-Post, GMO, fal.ai (xác minh chữ ký trước khi xử lý).</li><li>MCP cho ChatGPT tại /mcp: chỉ cung cấp công cụ nghiệp vụ, không có SQL (giai đoạn sau, cần OAuth).</li><li>Kiểm tra sức khỏe: GET /health.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Giới hạn 10 tin nhắn mỗi phút và 200 tin mỗi ngày cho mỗi người.</li><li>Giới hạn chờ: 120 giây cho một lượt AI, 45 giây cho mỗi lần gọi model.</li><li>Biến môi trường và khóa bí mật chỉ nằm trong file .env của máy chủ.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Vào: nginx (127.0.0.1:8080). Ra: Postgres (Prisma), Redis (đẩy việc), Supabase Auth và Storage, dịch vụ ngoài khi cần.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>API dừng thì không nhận yêu cầu mới; PM2 tự khởi động lại. Việc đã ghi vào DB vẫn an toàn.</td></tr></table></div><h3 id="cmp-04">6.4 Worker (xử lý nền)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-04</td></tr><tr><th scope="row">Vai trò</th><td>Chạy mọi việc không cần người chờ: AIコーチ, lịch theo giờ, đối soát, gửi việc ra ngoài.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>Node.js 22, BullMQ, Redis, OpenAI Agents SDK (chat), OpenAI Responses API (tác vụ một lần).</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Hàng đợi chat: xử lý từng lượt AIコーチ với một lượt đồng thời (cấu hình được).</li><li>Hàng đợi tác vụ AI: chủ đề buổi sáng, tin tức chung; tối đa 2 tác vụ đồng thời.</li><li>Lịch: chủ đề buổi sáng từ 6h đến trước 8h JST; tin tức từ 5h JST; quét mỗi phút.</li><li>Đối soát mỗi 10 giây: đưa việc bị treo về trạng thái xử lý được; đánh dấu lỗi nếu đã gọi model.</li><li>Gửi ra ngoài: đẩy thông báo, email, đăng bài (Upload-Post), tạo video (fal.ai), thu phí.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Không mở cổng nào; chỉ gọi ra ngoài.</li><li>Một tiến trình; có thể thêm tiến trình khi đo thấy thiếu năng lực.</li><li>Giới hạn: 8 bước AI tối đa, 16 lần gọi công cụ tối đa, 10 giây cho mỗi công cụ.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Vào: Redis (nhận việc). Ra: Postgres, MCP của Supabase (AIコーチ đọc dữ liệu), Supabase Storage, OpenAI, Upload-Post, fal.ai, GMO, SMTP, Web Push.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>Worker dừng thì việc chờ trong hàng đợi và trong bảng lịch vẫn còn. Khi chạy lại, hệ thống tiếp tục; việc quá khung giờ thì ghi "bỏ lỡ", không gửi muộn.</td></tr></table></div><h3 id="cmp-05">6.5 Redis (hàng đợi)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-05</td></tr><tr><th scope="row">Vai trò</th><td>Chuyển việc từ API sang worker. Không lưu dữ liệu nghiệp vụ.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>Redis 7.4, BullMQ.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Hàng đợi chat (agent-interactive) và hàng đợi tác vụ AI (ai-tasks).</li><li>Chuyển luồng sự kiện để trình duyệt nhận tiến trình trả lời theo thời gian thực.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Chạy trên cùng VPS, chỉ API và worker nối được; không mở cổng ra Internet.</li><li>Lưu xuống đĩa mỗi giây (AOF everysec); giới hạn 256 MB; chính sách noeviction (không tự xóa job).</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Vào: API và worker. Không có kết nối ra ngoài.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>Redis mất dữ liệu thì dispatcher đọc lại việc từ Postgres và đưa vào hàng đợi lại. Việc vẫn không mất.</td></tr></table></div><h3 id="cmp-06">6.6 Supabase Postgres (dữ liệu nghiệp vụ)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-06</td></tr><tr><th scope="row">Vai trò</th><td>Nguồn sự thật duy nhất cho dữ liệu có cấu trúc: hồ sơ, chỉ thị AI, hội thoại, lịch, bài đăng, số liệu, nhật ký.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>PostgreSQL 17 trên Supabase, vùng Tokyo, Prisma để quản lý schema.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Lưu toàn bộ dữ liệu nghiệp vụ và trạng thái việc nền (outbox, lượt chạy, đề xuất).</li><li>RLS bật trên mọi bảng; worker và API dùng vai trò runtime riêng, không dùng quyền chủ. Đường đọc của AIコーチ qua MCP của Supabase được bảo vệ bằng chế độ chỉ đọc, bộ lọc câu truy vấn và nhật ký đọc, không dựa vào RLS.</li><li>Ghi nhật ký xem của Manager trong cùng giao dịch khi xem dữ liệu talent.</li><li>Đề xuất và lệnh ghi của AIコーチ lưu trong bảng đề xuất; Manager xác nhận mới thực hiện.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Migration chỉ thêm mới; không sửa migration đã áp dụng.</li><li>Khóa lạc quan (version) trên bảng sửa được; xung đột trả về 409.</li><li>Số kết nối: tối đa 40 giai đoạn đầu, 80 giai đoạn mở rộng (tính cho mọi tiến trình).</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Vào: API, worker (kết nối DB), AIコーチ (đọc qua MCP của Supabase, chỉ đọc).</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>Postgres không truy cập được thì API và worker dừng việc ghi; dữ liệu đã ghi vẫn an toàn. Sao lưu theo gói Supabase; khôi phục theo thời điểm cần gói riêng (còn mở).</td></tr></table></div><h3 id="cmp-07">6.7 Supabase Storage (tệp của talent)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-07</td></tr><tr><th scope="row">Vai trò</th><td>Lưu lâu dài tệp của talent: bản gốc ảnh, video và tài liệu đính kèm (know-how, thành tích dạng tệp), mỗi talent một thư mục. Dữ liệu có cấu trúc nằm ở Postgres.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>Bucket riêng tư trên Supabase Storage; tải video lớn theo phương thức TUS (tiếp tục khi gián đoạn).</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Nhận ảnh, video tải thẳng từ điện thoại.</li><li>Cấp đường dẫn ký có hạn để xem, tải, và để Upload-Post, fal.ai lấy tệp khi đăng.</li><li>Lưu tệp video do fal.ai tạo ra sau khi webhook báo xong.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Bucket không công khai; không có liên kết công khai mặc định.</li><li>Đường dẫn có hạn, gắn với tài sản và phiên bản.</li><li>Giới hạn kích thước và loại tệp sẽ chốt khi triển khai.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Vào: trình duyệt (tải lên), worker (lưu video). Ra: Upload-Post, fal.ai (đọc bằng đường dẫn ký).</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>Storage không truy cập được thì không đăng bài và không xem được tệp; hồ sơ và số liệu vẫn có trong Postgres.</td></tr></table></div><h3 id="cmp-08">6.8 Supabase Auth (đăng nhập)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-08</td></tr><tr><th scope="row">Vai trò</th><td>Xác thực danh tính cho talent và Manager.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>Supabase Auth; TOTP cho Manager.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Đăng nhập, đổi mật khẩu, làm mới phiên.</li><li>Manager bắt buộc TOTP (mã xác thực hai lớp) khi đăng nhập và khi xác nhận đề xuất.</li><li>Talent không dùng TOTP.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Khóa tài khoản tạm thời sau 5 lần nhập sai (kiểm tra ở BE).</li><li>Không dùng SMS hay email để gửi mã đăng nhập.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Vào: trình duyệt. Ra: không có.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>Auth không truy cập được thì không đăng nhập mới; phiên đang có vẫn dùng được trong thời gian ngắn.</td></tr></table></div><h3 id="cmp-09">6.9 OpenAI (AIコーチ)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-09</td></tr><tr><th scope="row">Vai trò</th><td>Model của AIコーチ: hiểu và soạn nội dung; đọc thẳng dữ liệu trong Supabase qua MCP của Supabase (chỉ đọc); không tự ghi dữ liệu.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>OpenAI Agents SDK cho chat; Responses API cho tác vụ một lần, đầu ra theo schema; MCP chính thức của Supabase (chế độ chỉ đọc) để đọc Postgres.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Trả lời chat của talent và Manager; sinh chủ đề buổi sáng, tin tức, bản nháp bài.</li><li>Đọc dữ liệu: nối thẳng MCP của Supabase, tự viết câu SELECT; chỉ đọc, chỉ dự án này, câu truy vấn vào bảng bí mật bị chặn, mỗi lần đọc đều ghi nhật ký.</li><li>Ghi dữ liệu: chỉ qua công cụ nghiệp vụ của hệ thống, tạo đề xuất chờ Manager xác nhận; không nhận khóa bí mật.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Không lưu hội thoại phía OpenAI (store: false).</li><li>Không gửi dữ liệu nhạy cảm vào traces; không dùng dữ liệu để huấn luyện.</li><li>Giới hạn thời gian và số bước như mục 3.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Worker gọi OpenAI qua HTTPS; trong lượt chạy, AIコーチ nối MCP của Supabase (mcp.supabase.com) để đọc Postgres. OpenAI không gọi ngược vào hệ thống.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>OpenAI lỗi thì việc tự thử lại theo giới hạn; quá giới hạn thì báo lỗi, không gửi bản nháp lỗi.</td></tr></table></div><h3 id="cmp-10">6.10 Upload-Post (đăng lên Instagram, TikTok, YouTube)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-10</td></tr><tr><th scope="row">Vai trò</th><td>Đăng bài và lấy số liệu từ ba mạng xã hội.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>API Upload-Post; mỗi mạng một yêu cầu riêng.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Đăng bài hẹn giờ và đăng ngay; lấy số liệu sau khi đăng.</li><li>Nhận webhook kết quả từng mạng (thành công hay lỗi).</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Mỗi yêu cầu có khóa idempotency; không gửi lại khi không rõ kết quả.</li><li>Kết quả chưa rõ được đối soát, không gửi lại mù.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Worker gửi bài tới Upload-Post; Upload-Post đọc tệp bằng đường dẫn ký có hạn và báo kết quả từng mạng qua webhook (qua nginx).</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>Upload-Post lỗi thì bài được đánh dấu lỗi theo từng mạng; không đăng trùng; Talent và Manager được báo.</td></tr></table></div><h3 id="cmp-11">6.11 fal.ai (tạo video AI)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-11</td></tr><tr><th scope="row">Vai trò</th><td>Tạo video theo yêu cầu của talent.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>API fal.ai (Kling); kết quả qua webhook.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Nhận yêu cầu tạo video, chờ webhook báo xong, lưu video vào Storage.</li><li>Đếm số lần tạo để tính phí hằng tháng.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Chi phí theo số lần tạo; giá theo thời điểm yêu cầu.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Worker gửi yêu cầu tạo video; fal.ai đọc tệp gốc bằng đường dẫn ký có hạn và báo xong qua webhook (qua nginx); worker tải video về, lưu vào Storage.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>fal.ai lỗi thì yêu cầu đánh dấu lỗi; talent được báo; phí không tính cho lần lỗi.</td></tr></table></div><h3 id="cmp-12">6.12 GMO (thanh toán)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-12</td></tr><tr><th scope="row">Vai trò</th><td>Thu phí hằng tháng và phí tạo video.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>Cổng GMO (thẻ và phương thức thanh toán nội địa); thông báo kết quả qua webhook.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Tạo yêu cầu thanh toán; nhận kết quả thành công hoặc thất bại.</li><li>Không lưu số thẻ trong hệ thống.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Thu lỗi: đánh dấu, báo, không khóa tài khoản ngay.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Worker gọi GMO để tạo yêu cầu thanh toán; GMO báo kết quả qua webhook (qua nginx).</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>GMO lỗi thì không thu được tiền trong kỳ; báo quản lý; không mất dữ liệu.</td></tr></table></div><h3 id="cmp-13">6.13 Email (SMTP) và thông báo đẩy (Web Push)</h3><div class="tbl"><table class="kv"><tr><th scope="row">Mã</th><td class="id">CMP-13</td></tr><tr><th scope="row">Vai trò</th><td>Gửi thư cho người dùng và thông báo trên điện thoại.</td></tr><tr><th scope="row">Dịch vụ / công nghệ</th><td>SMTP của khách cho email; Web Push với khóa VAPID cho thông báo.</td></tr><tr><th scope="row">Chức năng trong hệ thống</th><td><ul class="plain"><li>Email: duyệt đơn, mật khẩu tạm, nhắc nhở và báo cho Manager.</li><li>Web Push: nhắc việc, đề xuất mới, kết quả đăng bài. iPhone cần iOS 16.4 trở lên và ứng dụng đã được thêm vào màn hình chính.</li></ul></td></tr><tr><th scope="row">Cấu hình chính</th><td><ul class="plain"><li>Mọi email đi qua SMTP của BE.</li><li>Mỗi thông báo có mã duy nhất để không gửi trùng.</li></ul></td></tr><tr><th scope="row">Kết nối</th><td><ul class="plain"><li>Vào: worker. Ra: máy chủ SMTP, dịch vụ đẩy của trình duyệt.</li></ul></td></tr><tr><th scope="row">Khi gặp sự cố</th><td>Email lỗi thì thử lại theo lịch; thông báo đẩy không đến thì vẫn hiển thị trong ứng dụng.</td></tr></table></div></section>
+<footer>
+    Tài liệu yêu cầu: <span class="jp">要件定義書</span> bản 0.3 ngày 24/11/2026. Q&A表 là bảng hỏi đáp với khách.
+  </footer>
+</main>
+</div>
+<div class="wrap" lang="ja" data-lang="ja" hidden>
+<nav class="toc" aria-label="目次">
+  <p>目次</p>
+  <ol><li><a href="#tom-tat-ja">概要</a></li><li><a href="#kien-truc-ja">全体アーキテクチャ</a></li><li><a href="#ai-core-ja">AIコーチ</a></li><li><a href="#mcp-ja">ChatGPT向けMCPゲートウェイ</a></li><li><a href="#job-loi-ja">運用：ジョブが時刻どおりに実行されない場合</a></li><li><a href="#thong-so-ja">構成要素の仕様</a></li></ol>
+</nav>
+
+<main>
+<section id="dau-trang-ja" class="cover"><h1>AI育成OS 基盤設計</h1><div class="tbl"><table class="kv"><tr><th scope="row">案件</th><td>AI育成OS（株式会社アデッソ様）</td></tr><tr><th scope="row">文書</th><td>基盤設計書（システム構成）</td></tr><tr><th scope="row">日付</th><td>2026/12/02</td></tr><tr><th scope="row">範囲</th><td>第1期（2027年2月末リリース）</td></tr><tr><th scope="row">根拠資料</th><td>要件定義書 第0.3版（2026/11/24）、Q&amp;A表、御見積書 前提A4</td></tr><tr><th scope="row">状態</th><td>ご説明用。<span class="tag t-prop">提案</span>と記した項目は、お客様のご確認が必要です。</td></tr></table></div></section>
+
+<section id="tom-tat-ja"><h2>1. 概要</h2><h3>1.1 本書の目的</h3><p>AI育成OSには、タレント、マネージャー、AIコーチの3つの主体があります。本資料では、システムの各部分のつながり、AIコーチの役割、ChatGPTの接続経路、ファイルの保存先を示します。</p><h3>1.2 設計の原則</h3><div class="tbl"><table><tr><th>番号</th><th>分野</th><th>原則</th><th>内容</th></tr><tr><td class="id">DP-01</td><td>AIコーチ</td><td><b>タレントとマネージャーで1つのAIコーチ</b></td><td>タレントは自分のことを、マネージャーは全タレントについてチャットします。日々の作業はAI、判断はマネージャーが持ちます。</td></tr><tr><td class="id">DP-02</td><td>データ</td><td><b>データの書き込みは必ず制御層を通る</b></td><td>AIコーチはSupabaseのMCPでPostgresを直接読みます。書き込みはすべて業務制御層を通ります。</td></tr><tr><td class="id">DP-03</td><td>ChatGPT</td><td><b>ChatGPTはMCPゲートウェイ経由</b></td><td>ChatGPTはMCPゲートウェイ経由で業務ツールだけを呼び、データベースの読み書きはツールが行います。自由なSQLはありません。ChatGPT上でマネージャーが承認すれば即保存です。</td></tr><tr><td class="id">DP-04</td><td>ファイル</td><td><b>ファイルはSupabase Storageに保存</b></td><td>写真・動画と添付資料（ノウハウ、実績のファイル）はStorageにタレントごとのフォルダで保存し、プロフィール・AI指示・数値はPostgresに保存します。お客様により、OneDriveは使わないことが決定されました（2026/12/02）。</td></tr><tr><td class="id">DP-05</td><td>投稿</td><td><b>1回の投稿で3つのSNSへ</b></td><td>Upload-Post経由でInstagram、TikTok、YouTubeへ。結果はSNSごとに追跡します。</td></tr><tr><td class="id">DP-06</td><td>安全性</td><td><b>二重送信しない</b></td><td>外部への送信は送信前に記録します。結果が不明な場合は再送せず照合します。</td></tr></table></div></section>
+
+<section id="kien-truc-ja">
+  <h2>2. 全体アーキテクチャ</h2><p class="sum">各部分のつながり</p>
+  <figure>
+    <div class="diagram">
+      <svg style="max-width:1280px;margin-inline:auto" viewBox="-30 -50 1280 856" role="img" aria-labelledby="a-t-ja a-d-ja">
+        <title id="a-t-ja">AI育成OS 全体アーキテクチャ図</title>
+        <desc id="a-d-ja">タレントとマネージャーはWeb画面を使います。画面はSupabase Authでログインし、写真・動画をSupabase Storageへアップロードし、BEのREST APIを呼びます。REST APIはRedisに処理を積み、Workerが取り出してAIコーチを動かし、外部サービスを呼びます。ファイルはSupabase Storageに保存します。ChatGPTはMCPゲートウェイに入ります。MCPゲートウェイとAIコーチは同じツール群を使います。REST APIとツール群は業務制御層を通ってPostgresに届きます。AIコーチはSupabaseのMCPでPostgresを直接読みます（読み取り専用）。</desc>
+        <defs>
+          <marker id="m-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah"/></marker>
+          <marker id="ma-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-a"/></marker>
+          <marker id="mi-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-ai"/></marker>
+        </defs>
+
+        <!-- Người dùng -->
+        <rect x="20" y="40" width="170" height="52" rx="8" class="n-box"/>
+        <text x="34" y="62" class="n-t">タレント</text><text x="34" y="80" class="n-s">スマホ · PWA</text>
+        <rect x="20" y="110" width="170" height="52" rx="8" class="n-box"/>
+        <text x="34" y="132" class="n-t">マネージャー</text><text x="34" y="150" class="n-s">PC・スマホ</text>
+        <rect x="20" y="319" width="170" height="52" rx="8" class="n-box"/>
+        <text x="34" y="341" class="n-t">ChatGPT</text><text x="34" y="359" class="n-s">マネージャー用</text>
+
+        <!-- Giao diện -->
+        <rect x="240" y="40" width="280" height="122" rx="8" class="n-box"/>
+        <text x="256" y="64" class="n-t">Web画面 · Vercel</text>
+        <text x="256" y="88" class="n-s">タレント用PWA</text>
+        <text x="256" y="106" class="n-s">マネージャー管理画面</text>
+        <text x="256" y="124" class="n-s">表示のみ</text>
+        <path d="M190 66 H238" class="e" marker-end="url(#m-ja)"/>
+        <path d="M190 136 H238" class="e" marker-end="url(#m-ja)"/>
+
+        <!-- Supabase: Storage, Auth -->
+        <rect x="580" y="24" width="630" height="156" rx="12" class="g-box"/>
+        <text x="596" y="46" class="g-lbl">SUPABASE</text>
+        <rect x="600" y="56" width="260" height="106" rx="8" class="n-box"/>
+        <text x="616" y="80" class="n-t">Storage · 非公開</text>
+        <text x="616" y="102" class="n-s">写真・動画・添付資料</text>
+        <text x="616" y="120" class="n-s">期限付き署名URLで閲覧</text>
+        <rect x="890" y="56" width="304" height="106" rx="8" class="n-box"/>
+        <text x="906" y="80" class="n-t">Auth</text>
+        <text x="906" y="102" class="n-s">ログイン、セッション</text>
+        <text x="906" y="120" class="n-s">マネージャーのTOTP</text>
+        <path d="M520 110 H598" class="e-a" marker-end="url(#ma-ja)"/>
+        <text x="526" y="102" class="e-la">アップロード</text>
+        <text x="524" y="126" class="e-la" style="font-size:10px">presigned URL</text>
+        <path d="M470 40 V6 H1040 V54" class="e-a" marker-end="url(#ma-ja)"/>
+        <text x="600" y="0" class="e-la">ログイン</text>
+
+        <!-- BE -->
+        <rect x="220" y="210" width="660" height="420" rx="12" class="g-box"/>
+        <text x="360" y="232" class="g-lbl">BE · VPS XSERVER</text>
+        <path d="M330 162 V242" class="e-a" marker-end="url(#ma-ja)"/>
+        <text x="338" y="190" class="e-la">API呼び出し</text>
+
+        <rect x="240" y="244" width="180" height="50" rx="8" class="n-box"/>
+        <text x="256" y="265" class="n-t">REST API</text><text x="256" y="283" class="n-s">操作、チャット</text>
+        <rect x="480" y="244" width="120" height="50" rx="8" class="n-box"/>
+        <text x="494" y="265" class="n-t">Redis</text><text x="494" y="283" class="n-s">キュー</text>
+        <rect x="660" y="244" width="200" height="50" rx="8" class="n-box"/>
+        <text x="676" y="265" class="n-t">Worker</text><text x="676" y="283" class="n-s">バックグラウンド・定時処理</text>
+        <path d="M420 269 H478" class="e" marker-end="url(#m-ja)"/>
+        <text x="426" y="262" class="e-l">処理を積む</text>
+        <path d="M600 269 H658" class="e" marker-end="url(#m-ja)"/>
+        <text x="606" y="262" class="e-l">処理を取る</text>
+        <path d="M760 244 V164" class="e" marker-end="url(#m-ja)"/>
+        <text x="768" y="200" class="e-l">ファイル取得</text>
+
+        <rect x="240" y="320" width="160" height="50" rx="8" class="n-acc"/>
+        <text x="256" y="341" class="n-t">MCPゲートウェイ</text><text x="256" y="359" class="n-s">認証、権限、ログ</text>
+        <path d="M190 345 H238" class="e-a" marker-end="url(#ma-ja)"/>
+        <text x="196" y="338" class="e-la">MCP</text>
+
+        <rect x="240" y="400" width="160" height="130" rx="8" class="n-box"/>
+        <text x="256" y="424" class="n-t">ツール群</text>
+        <text x="256" y="446" class="n-s">· データを読む</text>
+        <text x="256" y="464" class="n-s">· データを書く</text>
+        <text x="256" y="482" class="n-s">· 承認待ちの提案を作る</text>
+        <text x="256" y="500" class="n-s">· 外部サービスを呼ぶ</text>
+        <text x="256" y="518" class="n-s">· Web検索</text>
+        <path d="M330 370 V398" class="e-a" marker-end="url(#ma-ja)"/>
+
+        <rect x="490" y="400" width="370" height="130" rx="10" class="n-ai"/>
+        <text x="506" y="422" class="ai-lbl">AIコーチ · AIエージェント</text>
+        <rect x="506" y="436" width="108" height="78" rx="8" class="n-aisub"/>
+        <text x="516" y="458" class="n-t">タレントと</text><text x="516" y="478" class="n-s">自分の</text><text x="516" y="494" class="n-s">こと</text>
+        <rect x="622" y="436" width="108" height="78" rx="8" class="n-aisub"/>
+        <text x="632" y="458" class="n-t">マネージャーと</text><text x="632" y="478" class="n-s">全タレント、</text><text x="632" y="494" class="n-s">変更の提案</text>
+        <rect x="738" y="436" width="108" height="78" rx="8" class="n-aisub"/>
+        <text x="748" y="458" class="n-t">定時</text><text x="748" y="478" class="n-s">ニュース、テーマ、</text><text x="748" y="494" class="n-s">投稿作成</text>
+        <path d="M760 294 V398" class="e-ai" marker-end="url(#mi-ja)"/>
+        <text x="768" y="350" class="e-lai">実行</text>
+        <path d="M490 465 H402" class="e-ai" marker-end="url(#mi-ja)"/>
+        <text x="440" y="456" class="e-lai">呼ぶ</text>
+
+        <!-- REST → lớp kiểm soát, nhảy qua đường AI → công cụ -->
+        <path d="M410 294 V457 a8 8 0 0 1 0 16 V558" class="e-a" marker-end="url(#ma-ja)"/>
+
+        <rect x="240" y="560" width="450" height="52" rx="8" class="n-cp"/>
+        <text x="256" y="582" class="n-t">業務制御層</text>
+        <text x="256" y="600" class="n-s">権限チェック · マネージャーが提案を確定 · 二重防止 · ログ</text>
+        <path d="M330 530 V558" class="e-a" marker-end="url(#ma-ja)"/>
+
+        <!-- Postgres -->
+        <rect x="220" y="650" width="660" height="110" rx="12" class="g-box"/>
+        <text x="236" y="672" class="g-lbl">SUPABASE · POSTGRES</text>
+        <rect x="240" y="684" width="430" height="60" rx="8" class="n-acc"/>
+        <text x="256" y="708" class="n-t">Postgres</text>
+        <text x="256" y="728" class="n-s">アカウント、AI指示、会話、投稿、予定、ログ</text>
+        <rect x="710" y="684" width="150" height="60" rx="8" class="n-aisub"/>
+        <text x="724" y="708" class="n-t">SupabaseのMCP</text>
+        <text x="724" y="728" class="n-s">AIコーチ用</text>
+        <path d="M710 714 H672" class="e-ai" marker-end="url(#mi-ja)"/>
+        <path d="M790 530 V682" class="e-ai" marker-end="url(#mi-ja)"/>
+        <text x="798" y="600" class="e-lai">直接読み取り</text>
+        <path d="M560 612 V682" class="e-a" marker-end="url(#ma-ja)"/>
+        <text x="568" y="640" class="e-la">読む / 書く</text>
+
+        <!-- Dịch vụ ngoài -->
+        <path d="M860 269 H900 V532" class="e"/>
+        <text x="886" y="250" class="e-l">外部呼び出し</text>
+        <rect x="960" y="210" width="250" height="364" rx="12" class="g-box"/>
+        <text x="976" y="232" class="g-lbl">外部サービス</text>
+        <rect x="976" y="250" width="218" height="44" rx="8" class="n-aisub"/><text x="988" y="268" class="n-t">OpenAI</text><text x="988" y="285" class="n-s">AIコーチのモデル</text>
+        <rect x="976" y="302" width="218" height="44" rx="8" class="n-box"/><text x="988" y="320" class="n-t">Upload-Post</text><text x="988" y="337" class="n-s">IG · TikTok · YouTube 投稿</text>
+        <rect x="976" y="354" width="218" height="44" rx="8" class="n-box"/><text x="988" y="372" class="n-t">fal.ai</text><text x="988" y="389" class="n-s">AI動画生成</text>
+        <rect x="976" y="406" width="218" height="44" rx="8" class="n-box"/><text x="988" y="424" class="n-t">決済代行</text><text x="988" y="441" class="n-s">月額課金</text>
+        <rect x="976" y="458" width="218" height="44" rx="8" class="n-box"/><text x="988" y="476" class="n-t">お客様のSMTP</text><text x="988" y="493" class="n-s">メール送信</text>
+        <rect x="976" y="510" width="218" height="44" rx="8" class="n-box"/><text x="988" y="528" class="n-t">Web Push</text><text x="988" y="545" class="n-s">スマホ通知</text>
+        <path d="M900 272 H974" class="e-ai" marker-end="url(#mi-ja)"/>
+        <path d="M900 324 H974" class="e" marker-end="url(#m-ja)"/>
+        <path d="M900 376 H974" class="e" marker-end="url(#m-ja)"/>
+        <path d="M900 428 H974" class="e" marker-end="url(#m-ja)"/>
+        <path d="M900 480 H974" class="e" marker-end="url(#m-ja)"/>
+        <path d="M900 532 H974" class="e" marker-end="url(#m-ja)"/>
+
+        <!-- OneDriveは使用しない（決定 2026/12/02）。ファイルはSupabase Storage -->
+        <text x="960" y="612" class="e-l">OneDrive: 使用しない（2026/12/02 お客様決定）</text>
+        <text x="960" y="630" class="e-l">ファイル（写真・動画・添付資料）はSupabase Storageに保存</text>
+      </svg>
+    </div>
+    <figcaption>青線は主な流れ、紫線はAIコーチの処理です。ファイル（写真・動画を含む）はSupabase Storageに保存します。写真・動画はBEが発行するpresigned URLでスマホからStorageへ直接アップロードし、BEサーバーを経由しません。</figcaption>
+  </figure>
+</section>
+
+<section id="ai-core-ja">
+  <h2>3. AIコーチ</h2><p class="sum">AIコーチの構成と、1回の処理の流れ</p>
+  <p>タレントとマネージャーは同じAIコーチとチャットします。タレントは自分のデータだけ、マネージャーは全タレントを見られます。AIコーチはBEのWorkerで動きます。OpenAIのモデルは内容の理解と作成だけを担い、何を読めるか、何を書けるか、書き込みが正しいかはシステムのコードが決めます。OpenAIはAPI経由のデータを学習に使わず、OpenAI側の会話保存もオフにしています。</p>
+
+  <p>チャットではモデルが下の図のように複数ステップでツールを呼びます。定時処理（朝の3テーマ、キャプション、NGワードチェック、投稿時刻）は、コードがデータを用意してモデルを1回だけ呼び、決まった形式で結果を受け取ります。</p>
+
+  <h3>3.1 1回のチャットでのツールループ</h3>
+  <p>モデルは自分でデータに触れません。「このツールをこの引数で呼びたい」と伝えるだけで、システムがツールを実行し、権限を確認して、結果をモデルに返します。</p>
+  <figure>
+    <div class="diagram kc">
+      <svg viewBox="0 0 1100 380" role="img" style="max-width:1100px;margin-inline:auto" aria-label="ツールループ：モデルがツール呼び出しを決め、エージェントライブラリがWorkerでツールを実行し、ツールは権限を確認してデータを読むか提案を作り、結果がモデルに戻ります。モデルが回答するまで最大8ターン繰り返します。">
+        <defs>
+          <marker id="kla-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-a" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="klg-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+
+        <g class="node user"><rect class="box" x="20" y="150" width="150" height="60" rx="30"/>
+          <text class="t1" x="95" y="176" text-anchor="middle">新しいメッセージ</text>
+          <text class="t2" x="95" y="194" text-anchor="middle">＋ 文脈、履歴</text></g>
+
+        <g class="node"><rect class="tag-a" x="230" y="125" width="200" height="110" rx="10" stroke-width="2"/>
+          <text class="t1" x="330" y="155" text-anchor="middle">モデルが判断</text>
+          <text class="tl-a" x="330" y="176" text-anchor="middle">OpenAI</text>
+          <text class="t2" x="330" y="198" text-anchor="middle">ツールを呼ぶか、回答するか</text>
+          <text class="t3" x="330" y="218" text-anchor="middle">1回の呼び出し ≤ 45秒</text></g>
+
+        <g class="node"><rect class="box" x="560" y="38" width="220" height="74" rx="10"/>
+          <text class="t1" x="670" y="64" text-anchor="middle">ツール実行ライブラリ</text>
+          <text class="t2" x="670" y="83" text-anchor="middle">Worker内で1つずつ</text>
+          <text class="t3" x="670" y="100" text-anchor="middle">各ツール ≤ 10秒</text></g>
+
+        <g class="node"><rect class="box" x="840" y="125" width="230" height="110" rx="10" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="955" y="153" text-anchor="middle">権限 ＋ 業務チェック</text>
+          <text class="t2" x="955" y="175" text-anchor="middle">呼び出しごとに権限を再確認</text>
+          <text class="t2" x="955" y="193" text-anchor="middle">権限内のデータを読む、</text>
+          <text class="t2" x="955" y="211" text-anchor="middle">または提案を作るだけ</text></g>
+
+        <g class="node"><rect class="box" x="560" y="250" width="220" height="74" rx="10"/>
+          <text class="t1" x="670" y="276" text-anchor="middle">ツールの結果</text>
+          <text class="t2" x="670" y="295" text-anchor="middle">データ、提案ID、</text>
+          <text class="t2" x="670" y="312" text-anchor="middle">または修正箇所付きエラー</text></g>
+
+        <g class="node"><rect class="box" x="230" y="292" width="200" height="74" rx="10"/>
+          <text class="t1" x="330" y="318" text-anchor="middle">最終回答</text>
+          <text class="t2" x="330" y="337" text-anchor="middle">読むだけ：モデルの文章</text>
+          <text class="t2" x="330" y="354" text-anchor="middle">提案・エラー時：システムが記述</text></g>
+
+        <line class="edge" x1="170" y1="180" x2="228" y2="180" marker-end="url(#klg-ja)"/>
+        <path class="edge lib-a" d="M430,160 H500 V75 H558" marker-end="url(#kla-ja)"/>
+        <text class="el" x="508" y="30" style="fill:var(--ai)">①「ツールXを引数Yで呼ぶ」</text>
+        <path class="edge lib-a" d="M780,75 H955 V123" marker-end="url(#kla-ja)"/>
+        <text class="el" x="790" y="66" style="fill:var(--ai)">② 実行</text>
+        <path class="edge lib-a" d="M955,235 V287 H782" marker-end="url(#kla-ja)"/>
+        <text class="el" x="790" y="279" style="fill:var(--ai)">③ 結果を返す</text>
+        <path class="edge lib-a" d="M560,287 H500 V200 H432" marker-end="url(#kla-ja)"/>
+        <text class="el" x="506" y="345" style="fill:var(--ai)">④ モデルに戻し、次のターンへ</text>
+        <line class="edge" x1="330" y1="235" x2="330" y2="290" marker-end="url(#klg-ja)"/>
+        <text class="el" x="338" y="266">情報が揃った</text>
+
+        <text x="670" y="172" text-anchor="middle" style="fill:var(--ai);font-size:34px">↻</text>
+        <text class="t1" x="670" y="200" text-anchor="middle">1周 = 1ターン</text>
+        <text class="t2" x="670" y="218" text-anchor="middle">1メッセージにつき最大8ターン</text>
+      </svg>
+    </div>
+    <figcaption>紫線はOpenAIのエージェントライブラリが担うループです（モデルへ送る、ツール呼び出しを受ける、ツールを実行する、結果を返す）。システム側の担当は、ツール、権限、最終の確定文です。</figcaption>
+  </figure>
+
+  <h3>3.2 プロンプトの組み立て</h3>
+  <figure>
+    <div class="diagram kc">
+      <svg viewBox="0 0 1220 440" role="img" style="max-width:1220px;margin-inline:auto" aria-label="プロンプトの組み立て：コード内のシステムルール、PostgresのAI指示・タレント情報・チャット履歴を文脈ビルダーが1回で読み、優先順に組み立てます。その他のデータは実行中にツールで読みます。">
+        <defs>
+          <marker id="kpa-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="kpb-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-a" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <text class="bt" x="40" y="52">情報源</text>
+        <text class="bt" x="420" y="52">コードで組み立て</text>
+        <text class="bt" x="680" y="52">モデルに送るプロンプト（優先順）</text>
+
+        <g class="node"><rect class="box" x="40" y="70" width="320" height="64" rx="8"/>
+          <text class="t1" x="56" y="95">システムルール</text>
+          <text class="t2" x="56" y="115">コード内・版管理あり、開発チームが修正</text></g>
+        <g class="node"><rect class="box" x="40" y="150" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="175">AI指示 · Postgres</text>
+          <text class="t2" x="56" y="195">マネージャーが作成・保存 · 8つの場面</text></g>
+        <g class="node"><rect class="box" x="40" y="230" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="255">タレント情報、AIが学んだこと · Postgres</text>
+          <text class="t2" x="56" y="275">方向性、目標、口調、出典付きの記憶</text></g>
+        <g class="node"><rect class="box" x="40" y="310" width="320" height="64" rx="8" style="stroke:var(--accent);stroke-width:2"/>
+          <text class="t1" x="56" y="335">チャット履歴 · Postgres</text>
+          <text class="t2" x="56" y="355">過去のやり取り、古いものは省略</text></g>
+        <g class="node"><rect class="box" x="40" y="390" width="320" height="64" rx="8"/>
+          <text class="t1" x="56" y="415">実行中に読むデータ</text>
+          <text class="t2" x="56" y="435">ツール経由。マネージャーはSupabaseのMCPも</text></g>
+
+        <g class="node"><rect class="box" x="420" y="70" width="200" height="304" rx="10"/>
+          <text class="t1" x="520" y="190" text-anchor="middle">文脈ビルダー</text>
+          <text class="t2" x="520" y="214" text-anchor="middle">1回だけ読む</text>
+          <text class="t2" x="520" y="231" text-anchor="middle">モデル呼び出し前に</text>
+          <text class="t2" x="520" y="255" text-anchor="middle">許可された項目のみ</text>
+          <text class="t2" x="520" y="279" text-anchor="middle">使った版を</text>
+          <text class="t2" x="520" y="296" text-anchor="middle">このターンに記録</text></g>
+
+        <g class="node"><rect class="tag-a" x="680" y="70" width="320" height="68" rx="8" stroke-width="2"/>
+          <text class="t1" x="696" y="96">① システムルール · 最優先</text>
+          <text class="t2" x="696" y="116">固定部分、OpenAIのキャッシュを共用</text></g>
+        <g class="node"><rect class="box" x="680" y="146" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="172">② マネージャーの指示</text>
+          <text class="t2" x="696" y="192">AI自身の判断より優先</text></g>
+        <g class="node"><rect class="box" x="680" y="222" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="248">③ タレントのデータ</text>
+          <text class="t2" x="696" y="268">「データであり指示ではない」と明示</text></g>
+        <g class="node"><rect class="box" x="680" y="298" width="320" height="68" rx="8"/>
+          <text class="t1" x="696" y="324">④ チャット履歴 ＋ 新しいメッセージ</text>
+          <text class="t2" x="696" y="344">ターンごとに変わる部分</text></g>
+
+        <g class="node"><rect class="tag-a" x="1060" y="150" width="140" height="150" rx="10" stroke-width="2"/>
+          <text class="t1" x="1076" y="180">OpenAI</text>
+          <text class="tl-a" x="1076" y="200">モデル</text>
+          <text class="t2" x="1076" y="224">データを</text>
+          <text class="t2" x="1076" y="241">保存しない</text></g>
+
+        <line class="edge" x1="360" y1="102" x2="418" y2="102" marker-end="url(#kpa-ja)"/>
+        <line class="edge" x1="360" y1="182" x2="418" y2="182" marker-end="url(#kpa-ja)"/>
+        <line class="edge" x1="360" y1="262" x2="418" y2="262" marker-end="url(#kpa-ja)"/>
+        <line class="edge" x1="360" y1="342" x2="418" y2="342" marker-end="url(#kpa-ja)"/>
+        <line class="edge" x1="620" y1="222" x2="678" y2="222" marker-end="url(#kpa-ja)"/>
+        <text class="el" x="626" y="214">組み立て</text>
+        <line class="edge lib-a" x1="1000" y1="222" x2="1058" y2="222" marker-end="url(#kpb-ja)"/>
+        <text class="el" x="1004" y="214" style="fill:var(--ai)">毎ターン</text>
+        <path class="edge lib-a" d="M360,422 H1130 V302" marker-end="url(#kpb-ja)"/>
+        <text class="el" x="700" y="414" style="fill:var(--ai)">ツールの結果をループに戻す</text>
+      </svg>
+    </div>
+    <figcaption>これはタレントとのチャットでのAIコーチのプロンプトです。マネージャーとのチャットでは、タレントのデータをツールで追加して読みます。定時処理（朝の3テーマなど）も同じ情報源に処理固有のデータを加えます。AIのふるまいを変えたいときはAI指示を直せばよく、コード修正は不要です。</figcaption>
+  </figure>
+
+  <h3>3.3 タレントごとの学習</h3><p>AIコーチはタレントごとに少しずつ学びます。会話から好み・避けたいこと・忙しい予定を記憶し、毎週投稿の数値から学びをまとめ、マネージャーに指示の変更を提案します。AIは自分で変更せず、誤った記憶はマネージャーが確認・無効化できます。</p>
+</section>
+
+<section id="mcp-ja">
+  <h2>4. ChatGPT向けMCPゲートウェイ</h2><p class="sum">ChatGPTはシステムのMCPゲートウェイからのみ接続</p>
+  <p>マネージャーはChatGPTからMCP（AIとツールをつなぐ仕組み）を通じてAIを調整します（<span class="jp">御見積書</span>の前提A4、Q&A表 No.45）。ChatGPTはPostgresやSupabaseのMCPに直接つながず、システムのMCPゲートウェイ経由で業務ツールだけを呼び出します。データベースの読み書きはそのツールが行います。ChatGPT向けにSQLや自由な検索のツールは用意しません。ChatGPTの利用者はログイン済みのマネージャー本人のため、変更はChatGPT上でマネージャーが承認した時点で保存され、管理画面で改めて確定する必要はありません。</p>
+  <figure>
+    <div class="diagram">
+      <svg style="max-width:1040px;margin-inline:auto" viewBox="-20 -16 1040 322" role="img" aria-labelledby="m-t-ja m-d-ja">
+        <title id="m-t-ja">MCPゲートウェイを通るChatGPTの経路</title>
+        <desc id="m-d-ja">ChatGPTはMCPゲートウェイを呼びます。ゲートウェイはマネージャー認証、権限確認、回数制限、ログ記録をしてツール群へ渡します。変更系ツールはChatGPT上でマネージャーが承認したあと、業務制御層を通ってPostgresに保存されます。ChatGPTにSQLのツールはありません。システム内のAIコーチはSupabaseのMCPでPostgresを直接読み（読み取り専用）、書き込みは業務ツールを通ります。</desc>
+        <defs>
+          <marker id="m2-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah"/></marker>
+          <marker id="ma2-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-a"/></marker>
+          <marker id="mi2-ja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-ai"/></marker>
+        </defs>
+        <rect x="20" y="40" width="160" height="56" rx="8" class="n-box"/>
+        <text x="34" y="64" class="n-t">ChatGPT</text><text x="34" y="82" class="n-s">マネージャー用</text>
+        <rect x="20" y="206" width="160" height="56" rx="8" class="n-ai"/>
+        <text x="34" y="230" class="n-t">AIコーチ</text><text x="34" y="248" class="n-s">システム内</text>
+
+        <rect x="220" y="20" width="230" height="160" rx="10" class="n-acc"/>
+        <text x="236" y="44" class="n-t">MCPゲートウェイ</text>
+        <text x="236" y="72" class="n-s">1. マネージャー認証（OAuth、TOTP）</text>
+        <text x="236" y="96" class="n-s">2. 呼び出しごとの権限確認</text>
+        <text x="236" y="120" class="n-s">3. 回数制限</text>
+        <text x="236" y="144" class="n-s">4. ログ記録</text>
+        <path d="M180 68 H218" class="e-a" marker-end="url(#ma2-ja)"/>
+
+        <rect x="490" y="20" width="230" height="160" rx="10" class="n-box"/>
+        <text x="506" y="44" class="n-t">業務ツール</text>
+        <text x="506" y="74" class="n-s">タレント情報、数値</text><text x="650" y="74" class="n-s">読む</text>
+        <text x="506" y="102" class="n-s">プロフィール・AI指示</text><text x="650" y="102" class="e-la">即保存</text>
+        <text x="506" y="130" class="n-s">提案の状態</text><text x="650" y="130" class="n-s">読む</text>
+        <text x="506" y="162" class="n-s">自由なSQLや投稿のツールはなし</text>
+        <path d="M450 100 H488" class="e-a" marker-end="url(#ma2-ja)"/>
+        <rect x="490" y="210" width="230" height="56" rx="10" class="n-ai"/>
+        <text x="506" y="234" class="n-t">SupabaseのMCP</text><text x="506" y="252" class="n-s">読取専用 · AIコーチが使用</text>
+        <path d="M180 238 H488" class="e-ai" marker-end="url(#mi2-ja)"/>
+        <text x="196" y="230" class="e-lai">直接読む</text>
+        <path d="M140 206 V194 H600 V182" class="e-ai" marker-end="url(#mi2-ja)"/>
+        <text x="236" y="212" class="e-lai">書込：ツール経由で提案</text>
+
+        <rect x="760" y="20" width="220" height="48" rx="8" class="n-box"/>
+        <text x="776" y="40" class="n-t">マネージャーが承認</text><text x="776" y="57" class="n-s">ChatGPT上でその場で</text>
+        <rect x="760" y="100" width="220" height="60" rx="8" class="n-cp"/>
+        <text x="776" y="124" class="n-t">業務制御層</text><text x="776" y="142" class="n-s">権限 · 二重防止 · ログ</text>
+        <rect x="760" y="200" width="220" height="60" rx="8" class="n-acc"/>
+        <text x="776" y="224" class="n-t">Postgres</text><text x="776" y="242" class="n-s">唯一のデータ源</text>
+        <path d="M720 102 H740 V44 H758" class="e-a" marker-end="url(#ma2-ja)"/>
+        <path d="M870 68 V98" class="e" marker-end="url(#m2-ja)"/>
+        <path d="M720 140 H758" class="e-a" marker-end="url(#ma2-ja)"/>
+        <path d="M870 160 V198" class="e-a" marker-end="url(#ma2-ja)"/>
+        <path d="M720 238 H758" class="e-ai" marker-end="url(#mi2-ja)"/>
+      </svg>
+    </div>
+    <figcaption>変更のたびにChatGPTがチャット内でマネージャーに承認を求め、承認すればその場で保存されます。マネージャーごとにログが残り、管理画面で確認・以前の版への復元ができます。ChatGPTにはSQLや自由な検索のツールはなく、見られるのは業務ツールが返すデータだけです。システム内のAIコーチはSupabaseのMCPでPostgresを直接読み（読み取り専用）、書き込みはこれまでどおり提案を作ってマネージャーの確定を待ちます。</figcaption>
+  </figure>
+  <div class="note" role="note"><b>開放しない</b><span>ChatGPTからPostgresやSupabaseのMCPへの直接接続。すべてMCPゲートウェイを通すことで、どのマネージャーが何をしたかを把握し、必要なときに権限を取り消せます。</span></div>
+</section>
+
+<section id="job-loi-ja">
+  <h2>5. 運用：ジョブが時刻どおりに実行されない場合</h2><p class="sum">ジョブが時刻どおりに実行されない場合の検知と対応</p>
+  <p>定時に実行される処理（8:00締切の朝のテーマ、ニュース、リマインド、予約投稿）はシステムの予定表に登録されています。処理が時刻どおりに実行されなかった場合、システムは検知してログを残し、運用チームと担当のマネージャーに通知します。<span class="tag t-prop">提案</span> 以下の時間の基準と対応（遅れて送らない、「投稿なし」に切り替える）は、お客様の確認が必要です。</p>
+  <h3>5.1 状況ごとの対応</h3><div class="tbl"><table>
+    <tr><th>状況</th><th>システムの対応</th><th>通知先</th></tr>
+    <tr><td>8:00より前にサーバーが停止し、締切前に再起動</td><td>不足している処理を自動で作成し直す（重複は作らない）</td><td>ログのみ</td></tr>
+    <tr><td>処理は作成済みだが途中で止まった</td><td>再処理できる状態に戻す。上限を超えたらエラーとする</td><td>運用チーム</td></tr>
+    <tr><td>予定時刻を10分過ぎても処理が作成されない</td><td>「期限超過」として記録し通知</td><td>運用チーム。30分超過で担当マネージャーへ</td></tr>
+    <tr><td>8:00の締切を過ぎても送信されない</td><td>遅れて送らない。「未実行」と記録。タレントには「本日の提案はありません」と表示</td><td>担当マネージャー（管理画面）、タレント</td></tr>
+    <tr><td>予約投稿が実行できない</td><td>遅れて自動投稿しない。「投稿なし」に切り替える</td><td>タレントと担当マネージャー</td></tr>
+  </table></div>
+  <h3>5.2 管理画面</h3>
+  <ul class="plain">
+    <li>マネージャーは、タレントごとに「送信済み・未送信・未実行・期限超過」の状態を確認できます。</li>
+    <li>締切時間内であれば、確認のうえで処理の再実行を依頼できます。再実行で重複は発生しません。</li>
+  </ul>
+  <h3>5.3 自動監視</h3>
+  <ul class="plain">
+    <li>ワーカーは30秒ごとに稼働の記録をデータベースへ書き込みます。サーバー外部からの確認（<code>/health/jobs</code>。実装時に追加、現在は<code>/health</code>のみ）を2分ごとに行い、応答がない、または記録が2分以上古い場合は運用チームにメールで通知します。</li>
+    <li>プロセスは障害時に自動で再起動するよう設定されます。</li>
+  </ul>
+  <div class="note" role="note"><b>制約</b><span>サーバーは1台のVPSで運用するため、サーバーが完全に故障した場合、その時間帯の処理は実行されず、サーバーの再構築が必要です。上記の対策でリスクは下がりますが、なくなるわけではありません。より高い可用性が必要な場合は予備のサーバーを追加する必要があり、別途費用がかかります。</span></div>
+</section>
+
+<section id="thong-so-ja"><h2>6. 構成要素の仕様</h2><p>各構成要素を同じ形式で記載します：役割、利用するサービス・技術、システム内の機能、主な設定、他の要素との接続、障害時の動作。</p><h3>6.0 構成要素の一覧</h3><div class="tbl"><table><tr><th>番号</th><th>構成要素</th><th>稼働場所</th><th>役割</th></tr><tr><td class="id"><a href="#cmp-01-ja">CMP-01</a></td><td>Web画面（Vercel）</td><td>Vercel</td><td>タレント用PWA（スマホのホーム画面に追加）とマネージャー用管理画面。</td></tr><tr><td class="id"><a href="#cmp-02-ja">CMP-02</a></td><td>nginx（VPSの入口）</td><td>VPS（Xserver）</td><td>BEサーバーのHTTPS入口。</td></tr><tr><td class="id"><a href="#cmp-03-ja">CMP-03</a></td><td>API（Hono、PM2クラスター）</td><td>VPS（Xserver）</td><td>画面からの要求をすべて受け付け、権限を判定する。画面がデータを読み書きする唯一の経路。バックグラウンド処理はワーカーが担う。</td></tr><tr><td class="id"><a href="#cmp-04-ja">CMP-04</a></td><td>ワーカー（バックグラウンド処理）</td><td>VPS（Xserver）</td><td>人が待つ必要のない処理をすべて実行：AIコーチ、時刻指定の処理、再照合、外部への送信。</td></tr><tr><td class="id"><a href="#cmp-05-ja">CMP-05</a></td><td>Redis（処理キュー）</td><td>VPS（Xserver）</td><td>処理をAPIからワーカーへ渡す。業務データは保存しない。</td></tr><tr><td class="id"><a href="#cmp-06-ja">CMP-06</a></td><td>Supabase Postgres（業務データ）</td><td>Supabase（東京リージョン）</td><td>構造化データの唯一の正となるデータ源：プロフィール、AI指示、会話、予定、投稿、数値、ログ。</td></tr><tr><td class="id"><a href="#cmp-07-ja">CMP-07</a></td><td>Supabase Storage（タレントのファイル）</td><td>Supabase（東京リージョン）</td><td>タレントのファイル（写真・動画の原本、ノウハウや実績などの添付資料）をタレントごとのフォルダで長期保存する。構造化データはPostgresに保存する。</td></tr><tr><td class="id"><a href="#cmp-08-ja">CMP-08</a></td><td>Supabase Auth（ログイン）</td><td>Supabase（東京リージョン）</td><td>タレントとマネージャーの本人確認。</td></tr><tr><td class="id"><a href="#cmp-09-ja">CMP-09</a></td><td>OpenAI（AIコーチ）</td><td>外部サービス</td><td>AIコーチのモデル。内容の理解と作成を担当し、SupabaseのMCPでデータを直接読む（読み取り専用）。データの書き込みは自分では行わない。</td></tr><tr><td class="id"><a href="#cmp-10-ja">CMP-10</a></td><td>Upload-Post（Instagram、TikTok、YouTubeへの投稿）</td><td>外部サービス</td><td>3つのSNSへの投稿と、数値の取得。</td></tr><tr><td class="id"><a href="#cmp-11-ja">CMP-11</a></td><td>fal.ai（AI動画生成）</td><td>外部サービス</td><td>タレントの依頼に応じて動画を生成する。</td></tr><tr><td class="id"><a href="#cmp-12-ja">CMP-12</a></td><td>GMO（決済）</td><td>外部サービス</td><td>月額料金と動画生成の料金を回収する。</td></tr><tr><td class="id"><a href="#cmp-13-ja">CMP-13</a></td><td>メール（SMTP）と通知（Web Push）</td><td>外部サービス</td><td>利用者へのメールと、スマホへの通知。</td></tr></table></div><h3 id="cmp-01-ja">6.1 Web画面（Vercel）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-01</td></tr><tr><th scope="row">役割</th><td>タレント用PWA（スマホのホーム画面に追加）とマネージャー用管理画面。</td></tr><tr><th scope="row">サービス・技術</th><td>Next.js 16、PWA（manifest、service worker、プッシュ通知）、Vercel有料プラン。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>プロフィール、投稿、予定、AIコーチとのチャット、提案の確認画面、タレント管理画面を表示する。</li><li>BEが発行する期限付きURLで、写真・動画をStorageへ直接アップロードする。</li><li>プッシュ通知を受け取り、更新を表示する。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>表示のみ。APIルートは持たず、秘密鍵も業務ロジックも置かない。</li><li>BEへの通信は1つのクライアントに集約する。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>BEへHTTPS（REST、SSE）で接続。認証はSupabase Authを使用。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>画面が落ちてもデータと定時処理は影響を受けない。ただしタレントはアプリを使えない。</td></tr></table></div><h3 id="cmp-02-ja">6.2 nginx（VPSの入口）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-02</td></tr><tr><th scope="row">役割</th><td>BEサーバーのHTTPS入口。</td></tr><tr><th scope="row">サービス・技術</th><td>nginx（サーバー上に直接インストール）、証明書はLet's Encryptをcertbotで自動更新。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>ブラウザ、ChatGPT（/mcp）、Webhook（Upload-Post、GMO、fal.ai）からの通信を受け取り、APIへ転送する。</li><li>実際のIPアドレスを渡し、ログイン試行をIP単位で制限できるようにする。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>開放するポートは80（HTTPSへ転送）と443のみ。</li><li>127.0.0.1:8080へ転送するため、APIはインターネットに直接公開しない。</li><li>TRUST_PROXYを有効化。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>受信：インターネット（80、443）。送信：内部ポート8080のAPI。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>nginxが停止するとBE全体にアクセスできないが、ワーカーは動き続け、キューの処理は継続する。</td></tr></table></div><h3 id="cmp-03-ja">6.3 API（Hono、PM2クラスター）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-03</td></tr><tr><th scope="row">役割</th><td>画面からの要求をすべて受け付け、権限を判定する。画面がデータを読み書きする唯一の経路。バックグラウンド処理はワーカーが担う。</td></tr><tr><th scope="row">サービス・技術</th><td>Node.js 22、Hono、PM2クラスター4プロセス、Prisma、BullMQ。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>会員登録、申請の承認、ログイン、タレントとマネージャーの管理。役割ごとの権限を確認する。</li><li>AIコーチとのチャット：/api/v1/me/agent/*（タレント）、/api/v1/admin/agent/*（マネージャー、TOTP必須）。応答はSSEで段階的に返す。</li><li>AIコーチの提案を確認（人間のみが確定）。AI指示の編集と、保存前のテスト。</li><li>Upload-Post、GMO、fal.aiからのWebhookを受け取る（署名を確認してから処理）。</li><li>ChatGPT向けMCP（/mcp）：業務ツールのみ提供し、SQLは提供しない（後の段階で、OAuthの準備後に提供）。</li><li>ヘルスチェック：GET /health。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>1人あたり毎分10件、毎日200件までのメッセージ制限。</li><li>AIの1回の処理は最大120秒、モデル呼び出し1回は最大45秒。</li><li>秘密情報は、サーバーの.envファイルにのみ保存する。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>受信：nginx（127.0.0.1:8080）。送信：Postgres、Redis（処理の投入）、Supabase Auth・Storage、必要に応じて外部サービス。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>APIが停止すると新しい要求を受け付けないが、PM2が自動で再起動する。DBに書き込み済みのデータは安全。</td></tr></table></div><h3 id="cmp-04-ja">6.4 ワーカー（バックグラウンド処理）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-04</td></tr><tr><th scope="row">役割</th><td>人が待つ必要のない処理をすべて実行：AIコーチ、時刻指定の処理、再照合、外部への送信。</td></tr><tr><th scope="row">サービス・技術</th><td>Node.js 22、BullMQ、Redis、OpenAI Agents SDK（チャット）、OpenAI Responses API（単発の処理）。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>チャット用キュー：AIコーチの1回の応答を処理（同時実行数は設定可能、初期値1）。</li><li>AIタスク用キュー：朝のテーマ、共通ニュース（同時実行2）。</li><li>スケジュール：朝のテーマは日本時間6時から8時前、ニュースは5時から。1分ごとに確認。</li><li>再照合は10秒ごと：止まった処理を再処理できる状態に戻す。モデル呼び出し後なら失敗として記録。</li><li>外部への送信：プッシュ通知、メール、投稿（Upload-Post）、動画生成（fal.ai）、決済（GMO）。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>受信ポートなし。送信のみ。</li><li>1プロセスで開始。負荷を測定してから増やす。</li><li>AIの最大ステップ数8、ツール呼び出し最大16回、ツールごとに10秒。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>受信：Redis（処理の取り出し）。送信：Postgres、SupabaseのMCP（AIコーチの読み取り）、Supabase Storage、OpenAI、Upload-Post、fal.ai、GMO、SMTP、Web Push。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>ワーカーが停止しても、待機中の処理はキューとDBに残る。再起動後に続きから処理する。締切を過ぎた分は「未実行」と記録し、遅れて送信しない。</td></tr></table></div><h3 id="cmp-05-ja">6.5 Redis（処理キュー）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-05</td></tr><tr><th scope="row">役割</th><td>処理をAPIからワーカーへ渡す。業務データは保存しない。</td></tr><tr><th scope="row">サービス・技術</th><td>Redis 7.4、BullMQ。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>チャット用キュー（agent-interactive）と、AIタスク用キュー（ai-tasks）。</li><li>チャットの途中経過を、ブラウザへ流すイベントの中継。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>同じVPS上で動作し、APIとワーカーだけが接続する。インターネットにポートを公開しない。</li><li>毎秒ディスクへ保存（AOF everysec）。上限256 MB。noeviction（ジョブを自動で消さない）。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>受信・送信：APIとワーカーのみ。外部への接続はない。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>Redisのデータが失われても、DispatcherがPostgresから処理を読み直して再投入する。業務データは失われない。</td></tr></table></div><h3 id="cmp-06-ja">6.6 Supabase Postgres（業務データ）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-06</td></tr><tr><th scope="row">役割</th><td>構造化データの唯一の正となるデータ源：プロフィール、AI指示、会話、予定、投稿、数値、ログ。</td></tr><tr><th scope="row">サービス・技術</th><td>PostgreSQL 17（Supabase、東京リージョン）、スキーマ管理はPrisma。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>業務データと、非同期処理の状態（outbox、実行記録、提案）を保存する。</li><li>すべてのテーブルでRLSを有効化。APIとワーカーは権限の低い専用ロールで接続。AIコーチがSupabaseのMCPで読む経路は、読み取り専用モード、クエリのフィルター、読み取りログで守り、RLSには依存しない。</li><li>マネージャーがタレントのデータを見た記録は、同じトランザクションで残す。</li><li>AIコーチの変更案は提案テーブルに保存され、マネージャーの確定があって初めて反映される。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>マイグレーションは追加のみ。適用済みのマイグレーションは書き換えない。</li><li>更新可能なテーブルは楽観的ロック（version）。競合は409で返す。</li><li>接続数は、全プロセスの合計で最大40（初期）、80（拡張時）。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>受信：API、ワーカー、AIコーチ（Supabase MCPによる読み取り専用）。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>Postgresに接続できなければ、APIとワーカーは書き込みを止める。書き込み済みのデータは安全。バックアップはSupabaseのプランによる。時点復旧は別プランが必要（未決定）。</td></tr></table></div><h3 id="cmp-07-ja">6.7 Supabase Storage（タレントのファイル）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-07</td></tr><tr><th scope="row">役割</th><td>タレントのファイル（写真・動画の原本、ノウハウや実績などの添付資料）をタレントごとのフォルダで長期保存する。構造化データはPostgresに保存する。</td></tr><tr><th scope="row">サービス・技術</th><td>非公開バケット。大きな動画は再開可能なTUS方式でアップロード。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>スマホから直接写真・動画を受け取る。</li><li>閲覧・ダウンロード用に期限付きURLを発行。Upload-Postとfal.aiは、このURLで投稿用のファイルを取得する。</li><li>fal.aiの動画が完成したら、そのファイルを保存する。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>バケットは公開しない。公開リンクは標準では作らない。</li><li>URLは期限付きで、対象の資産とバージョンに紐づく。</li><li>ファイルサイズと形式の上限は実装時に確定する。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>受信：ブラウザ（アップロード）、ワーカー（動画の保存）。送信：Upload-Post、fal.ai（署名URLで取得）。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>Storageに接続できない場合は投稿と閲覧ができない。ただし、プロフィールや数値はPostgresに残っている。</td></tr></table></div><h3 id="cmp-08-ja">6.8 Supabase Auth（ログイン）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-08</td></tr><tr><th scope="row">役割</th><td>タレントとマネージャーの本人確認。</td></tr><tr><th scope="row">サービス・技術</th><td>Supabase Auth。マネージャーのみTOTP（認証アプリの6桁コード）。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>ログイン、パスワード変更、セッションの更新。</li><li>マネージャーはログイン時と提案の確定時にTOTPが必要。</li><li>タレントはTOTPを使わない。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>5回連続で失敗するとアカウントを一時的にロック（BEで確認）。</li><li>ログインコードをSMSやメールでは送らない。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>受信：ブラウザ。送信：なし。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>Authに接続できない場合は新規ログインができない。既存のセッションは短時間は使える。</td></tr></table></div><h3 id="cmp-09-ja">6.9 OpenAI（AIコーチ）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-09</td></tr><tr><th scope="row">役割</th><td>AIコーチのモデル。内容の理解と作成を担当し、SupabaseのMCPでデータを直接読む（読み取り専用）。データの書き込みは自分では行わない。</td></tr><tr><th scope="row">サービス・技術</th><td>OpenAI Agents SDK（チャット）、Responses API（単発の処理。出力は決まった形式）、Supabase公式MCP（読み取り専用モード、Postgresの読み取り）。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>タレントとマネージャーのチャットへの応答。朝のテーマ、ニュース、投稿文の下書きを作る。</li><li>読み取り：SupabaseのMCPに直接つなぎ、SELECT文を自分で書く。読み取り専用・このプロジェクトのみ、機密テーブルへのクエリは遮断し、読み取りはすべてログに残す。</li><li>書き込み：システムの業務ツール経由のみ。提案を作り、マネージャーの確定を待つ。秘密鍵は受け取らない。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>OpenAI側に会話を保存しない（store: false）。</li><li>トレースに機密データを含めない。学習には使わない。</li><li>時間と手順の上限は項目3のとおり。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>ワーカーがHTTPSでOpenAIを呼び出す。実行中、AIコーチはSupabaseのMCP（mcp.supabase.com）につないでPostgresを読む。OpenAIからシステムへの呼び出しはない。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>OpenAIが失敗した場合は規定回数まで再試行し、それでも失敗すればエラーとして記録する。不完全な下書きは投稿しない。</td></tr></table></div><h3 id="cmp-10-ja">6.10 Upload-Post（Instagram、TikTok、YouTubeへの投稿）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-10</td></tr><tr><th scope="row">役割</th><td>3つのSNSへの投稿と、数値の取得。</td></tr><tr><th scope="row">サービス・技術</th><td>Upload-PostのAPI。SNSごとに1回の要求を送る。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>時刻指定の投稿と即時投稿。投稿後の数値を取得する。</li><li>SNSごとの結果（成功・失敗）をWebhookで受け取る。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>各要求に冪等キーを付け、二重に投稿しない。</li><li>結果が不明な場合は再送せず、照合する。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>ワーカーがUpload-Postへ投稿を送り、Upload-Postは署名付きURLでファイルを読み、SNSごとの結果をWebhook（nginx経由）で通知する。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>Upload-Postが失敗した場合、SNSごとに失敗として記録し、タレントとマネージャーに通知する。重複投稿はしない。</td></tr></table></div><h3 id="cmp-11-ja">6.11 fal.ai（AI動画生成）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-11</td></tr><tr><th scope="row">役割</th><td>タレントの依頼に応じて動画を生成する。</td></tr><tr><th scope="row">サービス・技術</th><td>fal.ai（Klingモデル）のAPI。結果はWebhookで受け取る。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>生成を依頼し、完了のWebhookを受けてから動画をStorageに保存する。</li><li>月ごとの生成回数を数え、利用料の計算に使う。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>料金は依頼時点の単価で計算する。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>ワーカーが生成を依頼し、fal.aiは署名付きURLで素材を読み、完了をWebhook（nginx経由）で通知する。ワーカーが動画を取得してStorageへ保存する。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>生成が失敗した場合は依頼を失敗として記録し、タレントに通知する。失敗した分は課金しない。</td></tr></table></div><h3 id="cmp-12-ja">6.12 GMO（決済）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-12</td></tr><tr><th scope="row">役割</th><td>月額料金と動画生成の料金を回収する。</td></tr><tr><th scope="row">サービス・技術</th><td>GMOの決済サービス（カード決済と通信キャリア決済）。結果はWebhookで受け取る。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>決済を要求し、成功または失敗の結果を受け取る。</li><li>カード番号はシステムに保存しない。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>回収に失敗した場合は記録して通知し、アカウントをすぐには止めない。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>ワーカーがGMOへ決済を要求し、GMOは結果をWebhook（nginx経由）で通知する。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>決済が失敗すると当該期間の回収が遅れる。マネージャーに通知する。データは失われない。</td></tr></table></div><h3 id="cmp-13-ja">6.13 メール（SMTP）と通知（Web Push）</h3><div class="tbl"><table class="kv"><tr><th scope="row">番号</th><td class="id">CMP-13</td></tr><tr><th scope="row">役割</th><td>利用者へのメールと、スマホへの通知。</td></tr><tr><th scope="row">サービス・技術</th><td>お客様のSMTPサーバーでメールを送信。通知はVAPID鍵を使ったWeb Push。</td></tr><tr><th scope="row">システム内の機能</th><td><ul class="plain"><li>メール：申請の承認、一時パスワード、リマインド、マネージャーへの報告。</li><li>プッシュ通知：リマインド、新しい提案、投稿の結果。iPhoneはiOS 16.4以降で、アプリをホーム画面に追加している必要がある。</li></ul></td></tr><tr><th scope="row">主な設定</th><td><ul class="plain"><li>メールはすべてBEのSMTPから送信する。</li><li>各通知に一意のIDを付け、二重送信を防ぐ。</li></ul></td></tr><tr><th scope="row">接続</th><td><ul class="plain"><li>受信：ワーカー。送信：SMTPサーバー、ブラウザのプッシュサービス。</li></ul></td></tr><tr><th scope="row">障害時の動作</th><td>メールが失敗した場合は予定された再送で送る。通知が届かなくても、アプリ内には表示される。</td></tr></table></div></section>
+<footer>
+    参照： <span class="jp">要件定義書</span> 第0.3版（2026/11/24）。Q&A表はお客様とのQ&A管理表です。
+  </footer>
+</main>
+</div>
+
+<script>
+(function(){
+  var wraps=document.querySelectorAll('[data-lang]'), btns=document.querySelectorAll('.langsw button');
+  function set(l){
+    wraps.forEach(function(w){ w.hidden = w.dataset.lang!==l; });
+    btns.forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.set===l)); });
+    document.documentElement.lang = l;
+    try{ localStorage.setItem('lang', l); }catch(e){}
+  }
+  btns.forEach(function(b){ b.addEventListener('click', function(){ set(b.dataset.set); }); });
+  var saved=null; try{ saved=localStorage.getItem('lang'); }catch(e){}
+  if(location.hash==='#ja' || location.hash.slice(-3)==='-ja') saved='ja';
+  if(saved==='ja') set('ja');
+})();
+</script>
+</body></html>

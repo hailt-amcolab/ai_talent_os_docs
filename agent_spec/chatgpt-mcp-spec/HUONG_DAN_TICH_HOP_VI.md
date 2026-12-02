@@ -1,5 +1,5 @@
 <!-- DELIVERY24112026 -->
-> **Bản 1.2 · 01/12/2026.** Hệ thống không dùng OneDrive (bỏ 30/11/2026, căn cứ QA No.101). MCP đã có trong `apps/api/src/mcp/` từ 26/11 (token dev; OAuth thật chờ POC VT-08). Hồ sơ và chỉ thị nằm trong Postgres; ghi qua đề xuất của Control Plane, Manager xác nhận trên trang PWA, BE ghi đồng bộ trong một transaction có kiểm phiên bản. Không còn adapter Graph, worker ghi tệp, eTag hay `outcome_unknown`. Danh mục tool và hợp đồng chính xác: [AI Core — API §6](../ai-core/API_DESIGN.md#6-mcp). Bộ này giữ phần OAuth, quyền, bảo mật và ca kiểm.
+> **Bản 1.2 · 01/12/2026.** Hệ thống không dùng OneDrive (bỏ 30/11/2026, căn cứ QA No.101; khách chốt 02/12/2026). MCP đã có trong `apps/api/src/mcp/` từ 26/11 (token dev; OAuth thật chờ POC VT-08). Hồ sơ và chỉ thị nằm trong Postgres; ghi qua đề xuất của Control Plane, Manager xác nhận trên trang PWA, BE ghi đồng bộ trong một transaction có kiểm phiên bản. Không còn adapter Graph, worker ghi tệp, eTag hay `outcome_unknown`. Danh mục tool và hợp đồng chính xác: [AI Core — API §6](../ai-core/API_DESIGN.md#6-mcp). Bộ này giữ phần OAuth, quyền, bảo mật và ca kiểm.
 
 ## Cập nhật nguồn24/11 — đối chiếu25/11/2026
 
@@ -9,7 +9,7 @@ Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên d
 
 G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ thị, khen, đề xuất và ghi tiến độ Challenge, nhập chỉ thị qua hội thoại M-17 trong phạm vi; dữ liệu trong DB có backup; Adesso trả token và chỉnh prompt; không bảo đảm phán đoán đúng. J101 là phân vai NỘI BỘ25/11: OS nhập dữ liệu dịch vụ ngoài; agent quyết định giờ rồi ghi lịch để OS thực thi.
 
-**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); Hệ thống không dùng OneDrive (bỏ 30/11/2026); hồ sơ, chỉ thị, số liệu chỉ nằm trong Postgres. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
+**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); Hệ thống không dùng OneDrive (bỏ 30/11/2026; khách chốt 02/12/2026); hồ sơ, chỉ thị, số liệu chỉ nằm trong Postgres. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
 
 <!-- /DELIVERY24112026 -->
 
@@ -40,7 +40,7 @@ Phần còn chặn ghi production: AS/client registration/resource audience chư
 | Manager nhập/sửa hồ sơ, định hướng, sở thích, sở trường, mục tiêu tương lai qua ChatGPT | YK2 §2-6, §6-4 chức năng 2-3, §7-1 | Phạm vi nghiệp vụ có căn cứ; không đồng nghĩa đã chốt template và validation |
 | Hiện đích và nội dung, Manager xác nhận trước khi ghi | YK2 §6-4 chức năng 2-3 | Điều kiện bắt buộc của thao tác ghi |
 | Chỉ Manager thay đổi thông tin | YK2 UC-02, §7-1 | Talent và AIcore không tự được quyền gọi công cụ ghi |
-| Mỗi Talent một Project ChatGPT liên kết OneDrive | YK2 §2-6, UC-01/UC-02 phần 前提 | Phần liên kết OneDrive không còn áp dụng (bỏ OneDrive 30/11/2026, QA No.101), cần báo khách; không tự thay bằng một connector chung mà coi như khách đã chốt |
+| Mỗi Talent một Project ChatGPT liên kết OneDrive | YK2 §2-6, UC-01/UC-02 phần 前提 | Phần liên kết OneDrive không còn áp dụng (bỏ OneDrive 30/11/2026, QA No.101; khách chốt 02/12/2026); không tự thay bằng một connector chung mà coi như khách đã chốt |
 | Hướng MCP | QA sheet Q&A No.45, dẫn báo giá 前提条件A4 | Có căn cứ định hướng; chưa đối chiếu bản báo giá ký độc lập; không kết luận phạm vi thương mại |
 | Màn nhập thông tin trong ứng dụng | SD-M19 M-21 trang PDF26, M-15 trang20; BF19 trang18; KS sheet20261120 No.39; QA No.92 | UI và ChatGPT gọi cùng service; mapping/validation còn mở, không coi màn nhập chưa tồn tại về mặt yêu cầu |
 

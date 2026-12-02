@@ -1,6 +1,6 @@
 # C-04 Xử lý khi dịch vụ ngoài lỗi
 
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Đợt23112026 — đề nghị và điểm cần đối chiếu
 
@@ -56,7 +56,7 @@ Dịch vụ ngoài lỗi thì chỉ dừng chức năng dùng dịch vụ đó, 
 | Upload-Post | Kết nối, hẹn giờ, đăng, lấy số liệu | Bài "lỗi", thông báo đăng lỗi | Không tự đăng lại (8-5); số liệu lấy lại lần sau |
 | fal.ai | Tạo video | Nút tạo video tắt, "tạm thời không tạo được" | Trả lại lần đã tính |
 | GMO | Đăng ký thanh toán, thu phí | "tạm thời không đăng ký được" | Dời lần thu |
-| OneDrive (Microsoft Graph) | Đọc hồ sơ, ghi kết quả (tư liệu lưu Supabase Storage từ 30/11/2026) | Không thấy gì (dùng bản gần nhất) | Dùng bản đọc gần nhất, thử lại |
+| Supabase Storage | Lưu và đọc tệp tư liệu (từ 30/11/2026; khách chốt 02/12/2026) | Không thấy gì (dùng bản gần nhất) | Dùng bản đọc gần nhất, thử lại |
 | Dịch vụ gửi thư | Thư duyệt, từ chối, đặt lại mật khẩu | Thư đến muộn | Thử lại qua hàng đợi |
 | Web Push | Thông báo đẩy | Vẫn có trong T-14 | Không thử lại nhiều |
 
@@ -70,7 +70,7 @@ Dịch vụ ngoài lỗi thì chỉ dừng chức năng dùng dịch vụ đó, 
 
 1. Cho fal.ai ngừng, thì trò chuyện và đăng bài vẫn chạy, chỉ nút tạo video bị tắt.
 2. Cho OpenAI ngừng lúc 7:00, thì tin buổi sáng được gửi muộn khi OpenAI chạy lại, không mất.
-3. Cho OneDrive ngừng, thì tin buổi sáng dùng hồ sơ đọc lần trước.
+3. Cho Supabase Storage ngừng, thì tin buổi sáng dùng hồ sơ đọc lần trước.
 
 ## Ngoài phạm vi
 

@@ -15,7 +15,7 @@ Căn cứ: QA `Q&A!A52:J52 (No.52); Q&A!A53:J53 (No.53); Q&A!A54:J54 (No.54); Q&
 
 Manager nhập/sửa 5 nhóm thông tin tại M-08 (YK3 bản 0.3), có lịch sử thay đổi; ChatGPT cũng xem/sửa cùng thông tin. Thông tin ngoài M-08 như sinh nhật/lịch xuất hiện được truyền qua hội thoại M-17 và lưu MD trong thư mục Talent trên OneDrive; không có thao tác sửa file OneDrive trực tiếp. Khi thông tin Talent mâu thuẫn chỉ thị AI, ưu tiên chỉ thị AI.
 
-**Phần còn mở/giới hạn:** No.74 là đối chiếu YK3 ngày25/11; No.92 là trả lời FCP26/11. Giữ QA101 về DB và backup: không suy toàn bộ dữ liệu chuyển về OneDrive; phạm vi đồng bộ DB/MD là thiết kế đội cần làm rõ. Phạm vi/chi phí màn mới chưa tự được duyệt thương mại.
+**Phần còn mở/giới hạn:** No.74 là đối chiếu YK3 ngày25/11; No.92 là trả lời FCP26/11. Giữ QA101 về DB và backup: không suy toàn bộ dữ liệu cần sao lưu riêng ngoài Postgres/Storage; phạm vi đồng bộ DB/MD là thiết kế đội cần làm rõ. Phạm vi/chi phí màn mới chưa tự được duyệt thương mại.
 
 Căn cứ: QA `Q&A!A74:J74 (No.74); Q&A!A92:J92 (No.92)`; `EV-1332` / `DEC-0016`.
 
@@ -276,7 +276,7 @@ Nguồn: [YK2] 6-2 (1-6, 7-3, 7-6), UC-13 前提, 確認41, 44, 53–56.
 
 - 1-6: các trường thông tin khi thêm quản lý, cách gửi lời mời, cách đăng ký ứng dụng xác thực, cách xử lý khi mất điện thoại xác thực, ai tạo quản lý đầu tiên.
 - 7-3: đơn chờ duyệt và đơn bị từ chối có phải là trạng thái không. Ai chuyển từ 利用前 sang 利用中, và lúc nào. Sơ đồ trạng thái "sẽ viết ở bản cuối" (mục 5-1). Khi chuyển từ 利用終了 về 利用中 thì thu phí lại từ khi nào. UC-13 dùng từ 退会 (rời đi) thay cho 利用終了. Thời gian giữ dữ liệu đang hỏi khách (確認55).
-- 7-6: thao tác xem file trực tiếp trên OneDrive không đi qua hệ thống nên không được ghi. Thời gian lưu nhật ký chưa có (mục 9-4).
+- 7-6: thao tác xem file trực tiếp ngoài hệ thống không đi qua hệ thống nên không được ghi. Thời gian lưu nhật ký chưa có (mục 9-4).
 
 ## Module 3. Thu phí (6-3 課金機能)
 
@@ -300,7 +300,7 @@ Nguồn: [YK2] 5-4, 6-3 (1-1, 1-2, 1-3, 5-4), UC-11, UC-12 前提, 確認48–51
 
 | Chức năng | Tác nhân | Đầu vào | Điều kiện thực hiện | Luồng xử lý chính | Đầu ra | Kết quả mong đợi |
 | --- | --- | --- | --- | --- | --- | --- |
-| **2-2** Tạo thư mục riêng cho tài năng (高) | Hệ thống, quản lý (cài duyệt bài, tạo tài khoản công ty) | Đơn đăng ký (tên, email, ngày sinh). Khi duyệt: có dùng duyệt bài hay không | Tài năng: đã đăng ký thanh toán. Tài khoản công ty: vừa được quản lý tạo | 1) Quản lý duyệt đơn và cài có dùng duyệt bài hay không. 2) Tài năng đăng ký thanh toán xong thì hệ thống tạo thư mục trên OneDrive. 3) Quản lý tạo ChatGPT project cho tài năng và gắn thư mục (UC-01 前提) | Bản ghi tài năng, thư mục OneDrive | Quản lý không cần tự tạo thư mục. Tài năng sẵn sàng để nhập hồ sơ |
+| **2-2** Tạo thư mục riêng cho tài năng (高) | Hệ thống, quản lý (cài duyệt bài, tạo tài khoản công ty) | Đơn đăng ký (tên, email, ngày sinh). Khi duyệt: có dùng duyệt bài hay không | Tài năng: đã đăng ký thanh toán. Tài khoản công ty: vừa được quản lý tạo | 1) Quản lý duyệt đơn và cài có dùng duyệt bài hay không. 2) Tài năng đăng ký thanh toán xong thì hệ thống tạo thư mục trong Supabase Storage. 3) Quản lý tạo ChatGPT project cho tài năng và gắn thư mục (UC-01 前提) | Bản ghi tài năng, thư mục Supabase Storage | Quản lý không cần tự tạo thư mục. Tài năng sẵn sàng để nhập hồ sơ |
 | **2-3** Nhập thông tin từ ChatGPT (高) | Quản lý (qua ChatGPT) | Tài năng được chỉ định, cùng hồ sơ: profile, định hướng, sở thích, sở trường, mục tiêu tương lai (viết tự do). Có thể có チャレンジ (thử thách) ⚠ | Tài năng đã có thư mục và ChatGPT project | 1) Quản lý trò chuyện với ChatGPT trong project của tài năng. 2) ChatGPT hiển thị sẽ ghi gì cho tài năng nào. 3) Quản lý xác nhận. 4) Ghi vào file trong thư mục tài năng. Bổ sung hoặc sửa cũng làm cách này | File hồ sơ trên OneDrive | Từ sáng hôm sau, huấn luyện viên AI dùng hồ sơ mới. Chưa có hồ sơ thì chưa có bản nháp (UC-01 前提, UC-02 前提) |
 | **2-4** Đăng ký mục tiêu (高) | Quản lý | Mục tiêu số người theo dõi cho từng mạng xã hội (mặc định 10.000 ⚠) và hạn đạt | Tài năng đã được duyệt | Quản lý nhập trên màn hình cài đặt tài năng. Tài năng không đổi được | Mục tiêu được lưu | Mức đạt trên ứng dụng và màn hình quản trị cập nhật ngay. Thông báo đạt mục tiêu và bản tổng kết tuần dùng mục tiêu mới (確認3) |
 | **2-1** Đọc thông tin tài năng (高) | Xử lý tự động, huấn luyện viên AI | File trong thư mục tài năng, thư mục chung và file bộ nhớ do AI ghi | Trước giờ nhắn tin buổi sáng | Đọc toàn bộ file mỗi sáng. Nội dung đã sửa đến hôm trước được dùng trong ngày | Dữ liệu đầu vào cho tin nhắn và bản nháp trong ngày | Thay đổi trong file có tác dụng từ sáng hôm sau, không cần lập trình lại (7-5) |
@@ -311,8 +311,8 @@ Nguồn: [YK2] 6-4 (2-1 đến 2-4, 7-1), UC-01 前提, UC-02 前提, 確認2, 3
 **Điểm chưa rõ:**
 
 - 2-2: quản lý biết lúc nào thư mục đã được tạo để tạo ChatGPT project và nhập hồ sơ. Chưa có thông báo nào cho việc này. Đăng ký tài năng với Upload-Post lúc nào (8-2 còn ghi theo luồng cũ).
-- 2-3: cơ chế kết nối ChatGPT project với OneDrive, cách xác thực và cách nhận diện đúng tài năng chưa được thiết kế. Định dạng file hồ sơ chưa có (file kinh nghiệm đăng bài thì bên phát triển sẽ gửi mẫu). チャレンジ nhập qua ChatGPT hay AI tự đề xuất (確認5).
-- 2-1: xử lý buổi sáng bắt đầu lúc mấy giờ. Đọc OneDrive lỗi thì làm gì. Quản lý và AI cùng ghi một file thì xử lý xung đột ra sao.
+- 2-3: cơ chế kết nối ChatGPT với hệ thống (qua MCP; OneDrive bỏ 02/12/2026), cách xác thực và cách nhận diện đúng tài năng chưa được thiết kế. Định dạng file hồ sơ chưa có (file kinh nghiệm đăng bài thì bên phát triển sẽ gửi mẫu). チャレンジ nhập qua ChatGPT hay AI tự đề xuất (確認5).
+- 2-1: xử lý buổi sáng bắt đầu lúc mấy giờ. Đọc Supabase Storage lỗi thì làm gì. Quản lý và AI cùng ghi một file thì xử lý xung đột ra sao.
 - 7-1: danh sách tài năng hiển thị những cột nào, "sẽ quyết khi xem màn hình thật" (UC-10).
 
 ## Module 5. Huấn luyện viên AI (6-5 AIコーチ機能)
@@ -437,7 +437,7 @@ Nguồn: [YK2] 6-10, UC-03 前提, UC-08, UC-08 前提, UC-12 前提, 確認9–
 | Chức năng | Tác nhân | Đầu vào | Điều kiện thực hiện | Luồng xử lý chính | Đầu ra | Kết quả mong đợi |
 | --- | --- | --- | --- | --- | --- | --- |
 | **8-7** Lấy số liệu (高) | Xử lý tự động, Upload-Post | Số liệu từng bài đăng (lượt xem, lượt thích…) và số người theo dõi trên từng mạng xã hội | Mỗi ngày một lần | 1) Lấy số liệu từ Upload-Post (chỉ những chỉ số dịch vụ này cung cấp). 2) Lấy lỗi thì lấy lại ở lần sau. 3) Bài tài năng tự đăng ngoài hệ thống cũng được tính nếu Upload-Post đọc được (UC-09) | Số liệu đã lấy về | Có số liệu mới nhất cho xử lý buổi sáng |
-| **8-8** Ghi số liệu vào file (高) | Xử lý tự động | Số liệu đã lấy về | Sau khi lấy xong (8-7) | Ghi vào file trong thư mục tài năng | File số liệu trên OneDrive | Huấn luyện viên AI dùng số liệu này từ sáng hôm sau |
+| **8-8** Ghi số liệu vào file (高) | Xử lý tự động | Số liệu đã lấy về | Sau khi lấy xong (8-7) | Ghi vào file trong thư mục tài năng | File số liệu trong Supabase Storage | Huấn luyện viên AI dùng số liệu này từ sáng hôm sau |
 | **3-10** Hiển thị số người theo dõi (高) | Tài năng, quản lý | Số người theo dõi trên từng mạng xã hội, mục tiêu | — | Hiển thị số người theo dõi và mức đạt so với mục tiêu | Màn hình trên ứng dụng và trên màn hình quản trị | Cả hai bên thấy tiến độ tới mục tiêu |
 | **6-7** Số liệu và mức đạt cho tài năng (高) | Tài năng | Số liệu từng bài, số ngày đăng liên tục, lịch sử số người theo dõi, mục tiêu | Tài năng đã đăng nhập | Hiển thị số liệu từng bài, số ngày đăng liên tục, diễn biến số người theo dõi và phần còn thiếu so với mục tiêu. Chỉ số liệu của chính mình, không có xếp hạng giữa các tài năng ⚠ (確認40) | Màn hình số liệu trong ứng dụng | Tài năng tự theo dõi được kết quả của mình |
 | **8-1** Phân tích giờ đăng (中) | Xử lý tự động, huấn luyện viên AI | Số liệu theo khung giờ, chỉ dẫn thuật toán của アデッソ | — | 1) Khi chưa đủ số liệu thì dùng giờ theo chỉ dẫn của アデッソ. 2) Đủ số liệu thì chọn giờ theo khung giờ được tương tác tốt của từng tài năng. 3) Upload-Post không cho số liệu theo giờ thì giữ giờ theo chỉ dẫn (UC-08) | Giờ đăng cho từng tài năng. Tài năng không đổi được ⚠ (確認30) | Bài được đăng vào giờ có nhiều tương tác hơn |
@@ -479,7 +479,7 @@ Ngoài các điểm riêng của từng module, có 9 vấn đề ảnh hưởng
 | 4 | **Hẹn giờ lại sau khi đăng lỗi:** 8-5 nói "tài năng hoặc quản lý hẹn giờ lại", nhưng không có chức năng nào làm việc này, và 確認30 đề xuất tài năng không đổi được giờ | 6, 10 | [YK2] 6-10 (8-5), 確認30 |
 | 5 | **Có trong tình huống sử dụng nhưng không có trong chức năng:** nhiệm vụ mỗi ngày và chúc mừng (UC-04), チャレンジ (UC-02 前提), tin tức trong ngày (確認16), nhật ký thao tác và xử lý (9-4), tạo ChatGPT project cho tài năng (UC-01 前提), xóa dữ liệu sau khi tài năng rời (7-3) | 2, 4, 5, 6 | [YK2] mục 4, 7-3, 9-4 |
 | 6 | **Đề xuất mới chưa có mã chức năng:** màn hình chỉ dẫn cho AI (phạm vi toàn bộ / nhóm / tài năng, chạy thử, lịch sử phiên bản, mẫu câu) và nhóm tài năng. Chưa rõ có trong phạm vi không. Bên phát triển ghi phần chỉ dẫn theo nhóm "cần kiểm chứng kỹ thuật" | 2, 4, 5 | [YK2] UC-02 前提, 確認6, 7, 8, 47. [TK-M] M-10, M-11 |
-| 7 | **Chưa có cách xử lý khi dịch vụ ngoài lỗi:** mục 9-3 chỉ nói chung là "chỉ dừng chức năng đó". Chưa có cách xử lý cụ thể khi OneDrive, OpenAI, Upload-Post, fal.ai hay cổng thanh toán lỗi | 3, 4, 5, 8, 10, 11 | [YK2] 9-3 |
+| 7 | **Chưa có cách xử lý khi dịch vụ ngoài lỗi:** mục 9-3 chỉ nói chung là "chỉ dừng chức năng đó". Chưa có cách xử lý cụ thể khi Supabase Storage, OpenAI, Upload-Post, fal.ai hay cổng thanh toán lỗi | 3, 4, 5, 8, 10, 11 | [YK2] 9-3 |
 | 8 | **Luồng đăng ký mới chưa khớp với các chức năng cũ:** 8-2 vẫn ghi "khi đăng ký tài năng". 1-2, 1-3 vẫn mang tên "phân loại trả phí / miễn phí". 9-1 và UC-12 nói khác nhau về nơi tài khoản công ty thao tác | 1, 3, 4, 10 | [YK2] 6-3, 6-10 (8-2, 9-1), UC-12 前提 |
 | 9 | **Các giá trị số đều là giả định:** giới hạn nhập liệu, số lần, thời gian ở mục 6 là giả định của FutureCore, sẽ chốt khi xem màn hình thật. Ví dụ: 1.000 ký tự, khóa 15 phút, hạn 48 giờ | Tất cả | [YK2] mục 6 (đoạn mở đầu) |
 

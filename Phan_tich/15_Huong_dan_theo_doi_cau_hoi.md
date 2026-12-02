@@ -48,7 +48,7 @@ Bảng chính: [15_Cau_hoi_lam_ro_luong.xlsx](15_Cau_hoi_lam_ro_luong.xlsx). **X
 
 - Đọc trực tiếp workbook **`AI-Talent-OS_Q&A表.xlsx`**: sheet Q&A có 76 câu, **43 Close / 33 Open**; sheet `保留` có No.50 Open và sheet `追加要件` có CR-01–CR-25. Câu gộp nhiều nội dung không tự được đóng chỉ vì một No. đã Close.
 - Đối chiếu workbook **`要件定義確認シート_AI育成OS.xlsx`**, quyết định 17/11, [tệp 21](21_Cap_nhat_theo_bang_xac_nhan_17-11.md) và [tệp 19](19_Doi_chieu_QA_bao_gia.md). Đọc nguồn này để cập nhật **các mục ngoài 確認**, không sửa 56 dòng được bảo vệ.
-- SCD, phân tích màn hình/hạ tầng và hướng dẫn tích hợp Auth, PWA, OneDrive, Upload-Post. Hướng dẫn kỹ thuật có thể giải quyết phần thiết kế, nhưng không thay câu trả lời của khách về business rule.
+- SCD, phân tích màn hình/hạ tầng và hướng dẫn tích hợp Auth, PWA, Supabase Storage, Upload-Post. Hướng dẫn kỹ thuật có thể giải quyết phần thiết kế, nhưng không thay câu trả lời của khách về business rule.
 - Không dựa vào mã nguồn, cấu hình môi trường hoặc phần mềm đang chạy để đánh dấu câu hỏi đã xử lý. Lần cập nhật này không tuyên bố đã kiểm toán toàn văn mọi DOCX/PDF của dự án.
 
 ## Những đính chính quan trọng

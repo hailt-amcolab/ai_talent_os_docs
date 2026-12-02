@@ -50,7 +50,7 @@ Mốc POC (thử nghiệm kỹ thuật) đề xuất: **xong trước 01/12/2026
 | Mã | Rủi ro | Khả năng | Ảnh hưởng | Phụ trách | Hạn | Trạng thái | Mã cũ |
 |---|---|---|---|---|---|---|---|
 | RT01 | Phụ thuộc Upload-Post | Trung bình | **Cao** | Đội; Khách (tài khoản thử) | POC 01/12/2026 | Mở | T1 |
-| RT02 | Chuỗi ChatGPT → OneDrive → AI buổi sáng chưa chứng minh | **Cao** | **Cao** | Đội; Khách (IT Microsoft 365) | POC 01/12/2026 | Mở | T2, T6 |
+| RT02 | Chuỗi ChatGPT → OneDrive → AI buổi sáng chưa chứng minh (OneDrive bỏ 02/12/2026; còn chuỗi ChatGPT → MCP → Postgres) | **Cao** | **Cao** | Đội; Khách (IT Microsoft 365) | POC 01/12/2026 | Mở | T2, T6 |
 | RT03 | GMO thu số tiền thay đổi hằng tháng | Trung bình | **Cao** | Khách (hợp đồng GMO); Đội | Môi trường thử trước 15/12/2026 | Mở | — |
 | RT04 | Chất lượng và độ ổn định của AI | **Cao** | **Cao** | Đội; Khách (file chỉ thị) | Bộ câu thử trước UAT | Mở | T3 |
 | RT05 | Tạo video: chậm, lỗi, chi phí | Trung bình | Trung bình | Đội | POC 01/12/2026 | Mở | T5 |
@@ -85,12 +85,12 @@ Mốc POC (thử nghiệm kỹ thuật) đề xuất: **xong trước 01/12/2026
 
 **Phương án dự phòng.** Nếu Upload-Post không đáp ứng: đăng trực tiếp qua API của từng mạng. Việc này tốn nhiều công và cần duyệt ứng dụng với Meta, TikTok, Google, nên phải báo khách ngay khi POC thất bại.
 
-### RT02. Chuỗi ChatGPT → OneDrive → AI buổi sáng
+### RT02. Chuỗi ChatGPT → Supabase Storage → AI buổi sáng
 
 **Mô tả.** Quản lý nhập thông tin tài năng bằng ChatGPT (MCP – giao thức cho ChatGPT gọi công cụ bên ngoài, căn cứ: 御見積書 前提条件 A4, trích ở Q&A No.45). Thông tin ghi vào OneDrive, rồi 8:00 hệ thống đọc lại ([YK2] UC-01 前提, 7-5).
-- Chưa chứng minh ChatGPT ghi vào OneDrive được (S02-01).
+- Chưa chứng minh ChatGPT ghi được vào hệ thống qua MCP (S02-01).
 - Quyền Microsoft Graph: các trang tài liệu chỉ ghi quyền ở mức toàn tenant (Sites.ReadWrite.All, Files.ReadWrite.All). Quyền giới hạn theo site hoặc thư mục (Selected) chưa được xác nhận cho các thao tác cần dùng (bộ OneDrive §4.2). Bộ phận IT của khách có thể không cấp quyền toàn tenant.
-- Thông báo thay đổi của OneDrive chỉ đăng ký được ở thư mục gốc và có thể trễ tới 6 giờ (bộ OneDrive §9.1).
+- Thông báo thay đổi của Supabase Storage chỉ đăng ký được ở thư mục gốc và có thể trễ tới 6 giờ (bộ Supabase Storage §9.1).
 - File viết tự do thì AI dễ đọc sai. Tài năng thiếu thông tin thì AI không đưa bản nháp.
 - Thiết lập thủ công cho từng tài năng; khi lên 1.000 tài năng thì công thiết lập rất lớn.
 

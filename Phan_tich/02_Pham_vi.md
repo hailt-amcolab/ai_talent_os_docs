@@ -7,7 +7,7 @@
 
 Manager nhập/sửa 5 nhóm thông tin tại M-08 (YK3 bản 0.3), có lịch sử thay đổi; ChatGPT cũng xem/sửa cùng thông tin. Thông tin ngoài M-08 như sinh nhật/lịch xuất hiện được truyền qua hội thoại M-17 và lưu MD trong thư mục Talent trên OneDrive; không có thao tác sửa file OneDrive trực tiếp. Khi thông tin Talent mâu thuẫn chỉ thị AI, ưu tiên chỉ thị AI.
 
-**Phần còn mở/giới hạn:** No.74 là đối chiếu YK3 ngày25/11; No.92 là trả lời FCP26/11. Giữ QA101 về DB và backup: không suy toàn bộ dữ liệu chuyển về OneDrive; phạm vi đồng bộ DB/MD là thiết kế đội cần làm rõ. Phạm vi/chi phí màn mới chưa tự được duyệt thương mại.
+**Phần còn mở/giới hạn:** No.74 là đối chiếu YK3 ngày25/11; No.92 là trả lời FCP26/11. Giữ QA101 về DB và backup: không suy toàn bộ dữ liệu cần sao lưu riêng ngoài Postgres/Storage; phạm vi đồng bộ DB/MD là thiết kế đội cần làm rõ. Phạm vi/chi phí màn mới chưa tự được duyệt thương mại.
 
 Căn cứ: QA `Q&A!A74:J74 (No.74); Q&A!A92:J92 (No.92)`; `EV-1332` / `DEC-0016`.
 
@@ -123,7 +123,7 @@ Tổng cộng có 54 chức năng: 42 高 (cao), 11 中 (trung bình), 1 低 (th
 | 1-4 | Đăng ký trên ứng dụng, quản lý duyệt, email mật khẩu tạm, đăng nhập, tự đặt lại mật khẩu | 1 | 高 (cao) | 6-1 | ⚠ 1, 2 |
 | 1-5 | Nhận diện tài năng, tách biệt dữ liệu giữa các tài năng | 1 | 高 (cao) | 6-1 |  |
 | 1-6 | Đăng nhập hai bước của quản lý, thêm hoặc vô hiệu hóa quản lý | 1 | 高 (cao) | 6-2 | ⚠ 41 |
-| 2-1 | Đọc thông tin tài năng từ OneDrive mỗi sáng | 2. Quản lý cung cấp thông tin cho AI | 高 (cao) | 6-4 |  |
+| 2-1 | Đọc thông tin tài năng từ Supabase Storage mỗi sáng | 2. Quản lý cung cấp thông tin cho AI | 高 (cao) | 6-4 |  |
 | 2-2 | Tự tạo thư mục riêng khi tài năng thanh toán xong (tài khoản công ty: khi được tạo) | 2 | 高 (cao) | 6-4 |  |
 | 2-3 | Nhập thông tin tài năng từ ChatGPT project của tài năng | 2 | 高 (cao) | 6-4 | ⚠ 5 |
 | 2-4 | Đăng ký mục tiêu số người theo dõi và hạn đạt | 2 | 高 (cao) | 6-4 | ⚠ 3 |
@@ -230,7 +230,7 @@ Nguồn: [YK2] mục 6 (nội dung từng chức năng), 別紙C (phụ lục C,
 | Soạn điều khoản sử dụng, cách hiển thị giá và thu phí, ghi chú theo 特定商取引法 (luật giao dịch thương mại đặc thù của Nhật) | 2-3, 11, 確認1 |
 | Quyết đơn giá mỗi lần tạo video. Quyết toán nội bộ phí video của tài khoản công ty | UC-06 前提, UC-12 前提 |
 | Chuẩn bị kinh nghiệm đăng bài và chỉ dẫn đối phó thuật toán. Xem lại danh sách từ cấm, gửi thêm cách nói công ty không dùng | 2-3, 2-4, UC-02 前提, 確認4 |
-| Tạo ChatGPT project cho từng tài năng và gắn với thư mục OneDrive (thao tác của quản lý ngoài hệ thống) | UC-01 前提 |
+| Tạo ChatGPT project cho từng tài năng và gắn với thư mục Supabase Storage (thao tác của quản lý ngoài hệ thống) | UC-01 前提 |
 | Ký hợp đồng và làm thẩm định với các dịch vụ ngoài. Chịu phí cả trong giai đoạn phát triển và kiểm thử | 8, 14-4 |
 | Nhận ủy thác xử lý dữ liệu cá nhân và quyền hình ảnh của tài năng thuộc công ty khi ký hợp đồng. Lấy đồng ý của phụ huynh với người vị thành niên | 2-3, 10-3, UC-03 前提 |
 | Nhập dữ liệu ban đầu (thông tin tài năng, mục tiêu, kinh nghiệm đăng bài, từ cấm) | 7-4 |

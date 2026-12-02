@@ -188,8 +188,9 @@ flowchart TB
   subgraph L2["② Worker"]
     direction LR
     DISP["Dispatcher<br/>outbox → hàng đợi"]
-    SCH["Scheduler"]
+    SCH["Scheduler<br/>quét bảng lịch đến hạn"]
     REC["Reconciler<br/>đối soát việc kẹt"]
+    HB["Nhịp & kiểm tra<br/>heartbeat 30 giây<br/>GET /health/jobs"]
     EFF["Effects<br/>gửi ra dịch vụ ngoài"]
   end
 
@@ -273,7 +274,7 @@ flowchart TB
   classDef todo fill:#ffffff,stroke:#9a9a9a,stroke-dasharray:4 3,color:#666666
   classDef ext fill:#f6f6f6,stroke:#9a9a9a,color:#333333
   class RCHAT,RCONF,RSBX,MCPS entry
-  class DISP,SCH,REC,EFF worker
+  class DISP,SCH,REC,EFF,HB worker
   class RT,AG,SES,CTX,TL,TK,PR ai
   class ACC,PRO,CMD,RL cp
   class CONV,CFG,DAILY mod
@@ -394,6 +395,45 @@ Manager hỏi trong M-17 → worker chạy agent `manager_assistant` có `mcpSer
 - **Outbox là nguồn giao việc.** API ghi việc cùng transaction với dữ liệu; dispatcher đọc outbox rồi đẩy vào hàng đợi. Redis mất job thì giao lại từ DB.
 - **Lịch nghiệp vụ nằm trong DB**, scheduler chỉ quét việc đến hạn.
 - **Reconciler** đưa run/task/outbox bị kẹt (worker chết giữa chừng) về trạng thái xử lý được, và cho đề xuất quá hạn hết hiệu lực.
+
+### 10.1. Job đến hạn mà không chạy
+
+Mục này trả lời câu hỏi: lịch đã cài tới giờ nhưng không chạy thì sao. Có bốn trường hợp, mỗi trường hợp có cơ chế riêng.
+
+| Trường hợp | Ví dụ | Đã có trong code | Cần thêm (đề xuất) |
+|---|---|---|---|
+| A. Việc đã nhận, worker chết giữa chừng | worker tắt khi đang gọi model | Lease hết hạn; reconciler mỗi 10 giây đưa run chưa gọi model về `pending`, run đã gọi model thành `WORKER_LOST`; AI Task thử lại tối đa 3 lần (`MAX_ATTEMPTS`) | Không cần thêm |
+| B. Đến giờ nhưng chưa có việc được tạo | worker chết cả khung giờ, hoặc scheduler không chạy | Scheduler quét mỗi 60 giây, chỉ trong khung JST: chủ đề từ 6h đến trước 8h, tin tức từ 5h. Ngoài khung thì không tạo. Không có bảng lịch riêng nên không biết mục nào đã bị bỏ lỡ | Bảng lịch có `due_at` và trạng thái; phát hiện mục quá hạn; cảnh báo |
+| C. Việc đã tạo nhưng không ai xử lý | Redis mất job, job kẹt `pending` | Dispatcher giao lại từ outbox trong DB, không dựa vào Redis; outbox hết lease thì về `pending` | Đo độ trễ outbox để cảnh báo |
+| D. Việc đã hết hạn xử lý | worker sống lại sau 8h | Job đến sau deadline ghi `MISSED_WINDOW`, không gửi bù (`service.ts`, "không gửi muộn") | Ghi nhật ký có mã để đếm được |
+
+**Nguyên tắc:**
+
+1. **Lịch là dữ liệu trong DB, không là timer trong bộ nhớ.** Mỗi mục lịch (chủ đề một Talent một ngày, tin tức một ngày, lần đăng bài) có `due_at`, `deadline_at`, trạng thái `scheduled` → `created` → `done` | `missed`. Mục `scheduled` đã quá `due_at` mà chưa được tạo việc là dấu hiệu bị bỏ lỡ, và có thể tìm bằng một truy vấn.
+2. **Tạo việc luôn idempotent** theo khóa nghiệp vụ (Talent + ngày + loại việc, UNIQUE). Quét lại nhiều lần hoặc chạy bù không tạo trùng.
+3. **Không gửi muộn mặc định.** Mỗi loại việc có chính sách bù riêng, bảng dưới. Bù chỉ được làm khi chính sách cho phép và trong thời hạn của nó.
+4. **Phát hiện bằng hai lớp.** Worker ghi nhịp (heartbeat) vào DB mỗi 30 giây. Một kiểm tra từ bên ngoài worker (cron trên máy khác hoặc dịch vụ theo dõi uptime) gọi `GET /health/jobs`, và báo nếu có một trong các điều kiện: heartbeat cũ hơn 2 phút, mục `scheduled` quá `due_at` hơn 10 phút, outbox `pending` quá 5 phút, hoặc có mục `missed` trong ngày. Kiểm tra này không chạy trong cùng tiến trình worker nên không mất khi worker chết.
+5. **Không dùng cron của hệ điều hành làm nguồn sự thật.** Redis và timer chỉ là cơ chế đánh thức. Trạng thái thật nằm trong DB.
+
+**Chính sách bù theo loại việc** (đề xuất, cần khách hoặc Tech Lead chốt ngưỡng):
+
+| Loại việc | Khi bỏ lỡ | Bù muộn |
+|---|---|---|
+| Chủ đề buổi sáng (AI Task) | Ghi `MISSED_WINDOW`; Talent thấy "hôm nay chưa có chủ đề" | Không tự động. Talent có thể yêu cầu trong chat, chỉ trong ngày |
+| Tin tức chung | Dùng bản gần nhất có sẵn | Không |
+| Thông báo nhắc (push, email) | Gửi nếu trễ dưới 30 phút, kèm giờ thực tế; trễ hơn thì bỏ và ghi nhật ký | Không quá 30 phút |
+| Đăng bài theo lịch (module Đăng bài, chưa có) | Không đăng trễ quá ngưỡng; chuyển `missed`, báo Talent và Manager phụ trách | Không tự động. Theo BR-05: chưa được duyệt đến giờ thì không đăng |
+| Video AI theo yêu cầu | Không phải lịch. Thử lại theo outbox | Có, vì do người dùng yêu cầu |
+
+**Chạy bù có kiểm soát:** Manager có thể yêu cầu chạy lại một loại việc cho một ngày (qua đề xuất và xác nhận như §9.2). Việc chạy lại dùng cùng khóa nghiệp vụ, vẫn áp dụng deadline và chính sách ở bảng trên.
+
+**Trạng thái hiện tại** (đối chiếu code, 02/12/2026): có A, C, D và scheduler theo khung giờ; **chưa có** bảng lịch riêng, heartbeat, `GET /health/jobs`, cảnh báo cho trường hợp B, và lệnh chạy bù.
+
+**Kiểm thử cần có:**
+- Tắt worker suốt khung giờ → không tạo việc; bật lại sau deadline → ghi `MISSED_WINDOW`, không gửi.
+- Tắt worker trong khung giờ rồi bật lại → tạo đúng một việc (chạy hai lần quét không tạo trùng).
+- Worker bị giết khi đang gọi model → reconciler xử lý đúng theo A.
+- Kiểm tra `GET /health/jobs` báo đúng khi heartbeat cũ hoặc có mục quá hạn.
 
 ## 11. Quan sát hệ thống
 

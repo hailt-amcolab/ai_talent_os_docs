@@ -23,7 +23,7 @@ Chi tiết từng finding/Q&A và hiệu lực gate: [báo cáo đối chiếu h
 AI育成OS có phạm vi rõ (54 chức năng), nhưng chưa đủ điều kiện để thiết kế chi tiết. Bản yêu cầu v2 đổi hẳn cách bắt đầu dùng (tài năng tự đăng ký, quản lý duyệt) và bỏ loại tài năng miễn phí. Sáu việc cần chốt trước đợt kiểm thử nghiệm thu (giữa tháng 1/2027) là:
 
 1. Cổng thanh toán có thu được số tiền thay đổi hằng tháng không (確認49).
-2. Cơ chế ChatGPT project → OneDrive cho từng tài năng.
+2. Cơ chế ChatGPT project → Supabase Storage cho từng tài năng.
 3. Các khả năng thực tế của Upload-Post, và đăng ký tài năng với Upload-Post vào lúc nào.
 4. Tiêu chí nghiệm thu.
 5. Đồng ý về dữ liệu cá nhân và đồng ý của phụ huynh khi người ngoài công ty tự đăng ký.
@@ -147,11 +147,11 @@ Chi tiết: tab "Workflow" (11 workflow, 15 luồng chưa rõ), tab "Quy tắc n
 
 **Dữ liệu.** Dữ liệu nằm ở 3 nơi [Xác nhận, 7-2]:
 
-- OneDrive: hồ sơ, mục tiêu, kinh nghiệm đăng bài, số liệu. Ảnh, video lưu ở Supabase Storage (quyết định người dùng 30/11/2026), không ở OneDrive. Thư mục của tài năng chỉ được tạo sau khi thanh toán.
+- Supabase Storage: hồ sơ, mục tiêu, kinh nghiệm đăng bài, số liệu. Ảnh, video lưu ở Supabase Storage (quyết định người dùng 30/11/2026), không ở Supabase Storage. Thư mục của tài năng chỉ được tạo sau khi thanh toán.
 - Cơ sở dữ liệu của hệ thống: hội thoại.
 - Cổng thanh toán: thông tin thẻ và lịch sử hóa đơn.
 
-Mình đề xuất 27 entity [Đề xuất], trong đó 3 entity chỉ cần nếu khách chấp nhận đề xuất mới (thử thách, chỉ dẫn cho AI, nhóm tài năng). Trung tâm là DON_DANG_KY (đơn đăng ký), TAI_NANG (tài năng, có loại tài khoản tài năng / công ty), BAI_DANG (bài đăng), KET_QUA_DANG (kết quả đăng trên từng mạng), TU_LIEU (tư liệu), LAN_TAO_VIDEO (lần tạo video) và HOA_DON_THANG (hóa đơn tháng). Đề xuất quan trọng nhất [Giả định]: cơ sở dữ liệu giữ bản gốc của mục tiêu và số liệu, OneDrive chỉ giữ bản chép để AI đọc. Lý do là mục tiêu phải hiển thị ngay trên ứng dụng (2-4).
+Mình đề xuất 27 entity [Đề xuất], trong đó 3 entity chỉ cần nếu khách chấp nhận đề xuất mới (thử thách, chỉ dẫn cho AI, nhóm tài năng). Trung tâm là DON_DANG_KY (đơn đăng ký), TAI_NANG (tài năng, có loại tài khoản tài năng / công ty), BAI_DANG (bài đăng), KET_QUA_DANG (kết quả đăng trên từng mạng), TU_LIEU (tư liệu), LAN_TAO_VIDEO (lần tạo video) và HOA_DON_THANG (hóa đơn tháng). Đề xuất quan trọng nhất [Giả định]: cơ sở dữ liệu giữ bản gốc của mục tiêu và số liệu, Supabase Storage chỉ giữ bản chép để AI đọc. Lý do là mục tiêu phải hiển thị ngay trên ứng dụng (2-4).
 
 **Tích hợp.** 6 dịch vụ đã nêu tên, đều là 弊社の想定 (dự kiến của FutureCore). アデッソ ký hợp đồng [Xác nhận, 8]:
 
@@ -159,8 +159,8 @@ Mình đề xuất 27 entity [Đề xuất], trong đó 3 entity chỉ cần n�
 | --- | --- | --- |
 | Upload-Post | Đăng bài, hủy lịch, số liệu, cho tài năng tự kết nối tài khoản | Phí theo tháng, tính theo số tài năng đã đăng ký (UC-08 前提). Các khả năng và thời điểm đăng ký tài năng chưa rõ |
 | OpenAI API | Huấn luyện viên AI, bản nháp, kiểm tra từ cấm | Rõ về mục đích. Viết lại không giới hạn số lần ([KS] 確認29); trò chuyện: khách muốn đặt giới hạn, chưa chốt (確認23), nên chưa có trần chi phí |
-| ChatGPT | Quản lý tạo một project cho mỗi tài năng, nhập hồ sơ | Chưa có cơ chế ghi vào OneDrive. Làm tay cho từng tài năng (UC-01 前提) |
-| Microsoft 365 / OneDrive | Lưu trữ | Chưa nêu cách kết nối và xác thực |
+| ChatGPT | Quản lý tạo một project cho mỗi tài năng, nhập hồ sơ | Đã đổi hướng: ghi qua MCP vào Postgres (OneDrive bỏ, khách chốt 02/12/2026) |
+| Microsoft 365 / OneDrive | Bỏ (khách chốt 02/12/2026) | — |
 | fal.ai (Kling) | Tạo video | Gửi qua API ([SM] tr.9) |
 | GMO Payment Gateway | Thu tiền, lịch sử hóa đơn | Chưa biết thu được số tiền thay đổi không (確認49) |
 
@@ -200,7 +200,7 @@ flowchart TB
   subgraph AD["Lớp kết nối dịch vụ ngoài – Đề xuất"]
     A1["Upload-Post"]
     A2["OpenAI"]
-    A3["OneDrive"]
+    A3["Supabase Storage"]
     A4["fal.ai"]
     A5["Cổng thanh toán"]
     A6["⚠ Thông báo đẩy<br/>Email (cần, chưa chọn)"]
@@ -225,7 +225,7 @@ flowchart TB
 | Lớp kết nối dịch vụ ngoài | [Đề xuất] Mỗi dịch vụ một lớp riêng | Mục 8 ghi các dịch vụ chỉ là dự kiến. Mục 9-3 yêu cầu dịch vụ ngoài lỗi thì chỉ dừng chức năng đó |
 | Lọc dữ liệu theo tài năng | [Đề xuất] Chặn ngay ở cơ sở dữ liệu, không chỉ ở giao diện | Tài năng chỉ xem dữ liệu của mình, AI chỉ dùng dữ liệu của tài năng đó (10-1, 1-5) |
 | Bảo vệ màn hình đăng ký công khai | [Đề xuất] Giới hạn số lần gửi đơn, xác minh email trước khi đơn vào danh sách của quản lý | Đường dẫn ứng dụng có thể lộ ra ngoài (UC-01). Cần khách đồng ý vì thêm bước cho người đăng ký |
-| Bản chép dữ liệu từ OneDrive | [Giả định] Cơ sở dữ liệu giữ bản gốc, OneDrive giữ bản chép | Hiển thị ngay (2-4), đọc cho nhiều tài năng mỗi sáng (9-2) |
+| Bản chép dữ liệu từ Supabase Storage | [Giả định] Cơ sở dữ liệu giữ bản gốc, Supabase Storage giữ bản chép | Hiển thị ngay (2-4), đọc cho nhiều tài năng mỗi sáng (9-2) |
 | Gửi file lớn | [Đề xuất] Gửi thẳng lên nơi lưu, cho gửi tiếp khi đứt mạng | Mất mạng thì cho gửi lại (6-3). [SM] tr.23 có ý tương tự |
 | Theo dõi vận hành | [Đề xuất] Cảnh báo khi xử lý buổi sáng trễ hoặc dịch vụ ngoài lỗi | Mục 9-3, 9-4 |
 
@@ -239,7 +239,7 @@ Chi tiết: tab "Tích hợp", tab "Yêu cầu phi chức năng" (viết theo v1
 | --- | --- | --- |
 | 1 | 6 trạng thái của bài đăng, và các trạng thái của đơn đăng ký, tài năng, video, kết nối mạng xã hội, hóa đơn | 5-1 |
 | 2 | Tiêu chí nghiệm thu cho từng chức năng | 6 (đoạn mở đầu), 12-1 |
-| 3 | Cơ chế ChatGPT project → OneDrive cho từng tài năng | 6-4 (2-3), UC-01 前提 |
+| 3 | Cơ chế ChatGPT project → Supabase Storage cho từng tài năng | 6-4 (2-3), UC-01 前提 |
 | 4 | Cách đặt lịch lại sau khi đăng lỗi | 6-10 (8-5), 確認30 |
 | 5 | Các con số còn chờ: dung lượng file, giới hạn độ dài chú thích, đơn giá video, phí tháng, ngày chốt sổ. Biện pháp chống khóa tài khoản | 5-4, 6-7, 6-10 (8-4), 9-2 |
 | 6 | Sao lưu, khung giờ hoạt động, thời gian lưu nhật ký. Dữ liệu tài năng rời đi: 6 tháng rồi tự xóa ([KS] 確認55) | 7-3, 9-3, 9-4 |
@@ -256,7 +256,7 @@ V2 đã giải quyết 3 mâu thuẫn của v1: chuyển loại trả phí / mi�
 
 | STT | Mâu thuẫn | Hai bên nói khác nhau |
 | --- | --- | --- |
-| 1 | Nơi giữ bản gốc của mục tiêu và số liệu | 7-2 (OneDrive) và 2-4 (hiển thị ngay) |
+| 1 | Nơi giữ bản gốc của mục tiêu và số liệu | 7-2 (Supabase Storage) và 2-4 (hiển thị ngay) |
 | 2 | Phạm vi dữ liệu AI được dùng | 5-5 (chỉ thư mục của tài năng) và 2-1 (đọc cả thư mục chung) |
 | 3 | Phí tạo video thực thu | 5-4 (số lần × đơn giá) và 5-7, UC-06 前提 (có thể khác giá hiển thị) |
 | 4 | Ai quyết giờ đăng khi đã đủ số liệu | 5-2 (AI) và 5-3, 7-5, 確認8 (chỉ dẫn công ty được ưu tiên) |
@@ -289,7 +289,7 @@ V2 đã giải quyết 3 mâu thuẫn của v1: chuyển loại trả phí / mi�
 | R12 (mới) | Phạm vi phình ra nếu nhận màn hình chỉ dẫn cho AI và nhóm tài năng mà không bàn chi phí, lịch | Cao | 確認6, 7, 8, 47, 14-3 |
 | R13 (mới) | Chi phí AI không có trần: viết lại không giới hạn số lần ([KS] 確認29), nhưng trò chuyện chưa giới hạn (確認23) | Trung bình | 6-5 (3-5) |
 | T1 | Upload-Post là công ty mới, các khả năng chưa kiểm chứng. Thời điểm đăng ký tài năng chưa rõ, mà phí tính theo số tài năng | Cao | 8, 6-10 (8-2), UC-08 前提, [SM] tr.39 |
-| T2 | Luồng ChatGPT project → OneDrive chưa có cơ chế, và phải làm tay cho từng tài năng (thêm 10 người mỗi tháng) | Cao | 6-4 (2-3), UC-01 前提, 2-2 |
+| T2 | Luồng ChatGPT project → OneDrive chưa có cơ chế (cũ); đổi sang MCP → Postgres (02/12/2026), còn kiểm chứng OAuth (VT-08) | Cao | 6-4 (2-3), UC-01 前提, 2-2 |
 | T3 | Xử lý buổi sáng bị giới hạn tốc độ khi tăng số tài năng | Cao | 9-2, 確認18 |
 | R4, R5 | Nội dung không phù hợp, quyền riêng tư, người vị thành niên | Cao | 10-3, 11 |
 
@@ -325,7 +325,7 @@ flowchart LR
 
 | Giai đoạn | Nội dung | Mã chức năng | Vì sao đứng ở đây |
 | --- | --- | --- | --- |
-| 0. Kiểm chứng và chốt (làm ngay) | Bản thử Upload-Post với tài khoản thật. Bản thử ChatGPT project → OneDrive. Bản thử thông báo đẩy trên iPhone. Kiểm chứng chỉ dẫn cho AI theo nhóm nếu khách muốn (確認6). Khách bắt đầu thẩm định cổng thanh toán. Chốt trạng thái bài đăng, tiêu chí nghiệm thu, bộ mã màn hình, đồng ý của người ngoài công ty | — | Kiểm tra sớm các rủi ro T1, T2, R1, R2, R9, R11, R12 trước khi xây dựng phần phụ thuộc vào chúng |
+| 0. Kiểm chứng và chốt (làm ngay) | Bản thử Upload-Post với tài khoản thật. Bản thử ChatGPT project → Supabase Storage. Bản thử thông báo đẩy trên iPhone. Kiểm chứng chỉ dẫn cho AI theo nhóm nếu khách muốn (確認6). Khách bắt đầu thẩm định cổng thanh toán. Chốt trạng thái bài đăng, tiêu chí nghiệm thu, bộ mã màn hình, đồng ý của người ngoài công ty | — | Kiểm tra sớm các rủi ro T1, T2, R1, R2, R9, R11, R12 trước khi xây dựng phần phụ thuộc vào chúng |
 | 1. Nền tảng | Đăng ký và duyệt đơn, email, đăng nhập, phân quyền, tạo thư mục, nền tảng PWA, thông báo, danh sách thông báo cho quản lý | 1-4, 1-5, 1-6, 2-2, 6-8, 6-1, 7-4 | Mọi luồng khác đều cần. Tài năng không vào được nếu chưa có luồng đăng ký |
 | 2. Luồng cốt lõi | Nhập và đọc hồ sơ, mục tiêu. Huấn luyện viên AI. Bản nháp, từ cấm. Tư liệu. Kết nối và đăng bài, chống bị khóa, báo lỗi, dừng toàn bộ và từng tài năng, hủy bài. Duyệt bài. Số liệu. Màn hình quản trị về tài năng và bài đăng | 2-1, 2-3, 2-4, 3-1, 3-2, 3-3, 3-4, 3-6, 3-10, 4-1, 4-2, 4-3, 4-4, 6-2, 6-3, 6-4, 6-7, 7-1, 7-2, 7-3, 7-5, 7-7, 8-2, 8-3, 8-4, 8-5, 8-7, 8-8 | Là giá trị chính của hệ thống (UC-04) |
 | 3. Thu phí và video | Phí tháng, loại tài khoản, tạo và xem video, định dạng, nhãn AI, tính gộp phí | 1-1, 1-2, 5-1, 5-2, 5-3, 5-4, 5-5 | Phụ thuộc cổng thanh toán và fal.ai. Mọi tài năng phải thanh toán mới dùng được AI, nên thu phí nên xong cùng lúc với giai đoạn 2 |
@@ -341,7 +341,7 @@ flowchart LR
 ### Hỏi ngay (chặn tiến độ)
 
 - [ ] Cổng thanh toán có thu được số tiền thay đổi hằng tháng qua cước nhà mạng và thẻ không? Thẩm định đã bắt đầu chưa? (確認49, 14-4)
-- [ ] アデッソ dùng gói ChatGPT nào? ChatGPT project gắn với thư mục OneDrive bằng cách nào? (6-4 chức năng 2-3, UC-01 前提)
+- [ ] アデッソ dùng gói ChatGPT nào? ChatGPT project gắn với thư mục Supabase Storage bằng cách nào? (6-4 chức năng 2-3, UC-01 前提)
 - [ ] Khi nào có tài khoản Upload-Post, tài khoản mạng xã hội thử, và quyền Microsoft 365? Đăng ký tài năng với Upload-Post vào lúc nào? (8, 12-4, 6-10 chức năng 8-2)
 - [ ] Người ngoài công ty và người vị thành niên tự đăng ký: đồng ý về dữ liệu, quyền hình ảnh, đồng ý của phụ huynh lấy ở đâu? (確認1, 2, 2-3, 10-3)
 - [ ] Màn hình chỉ dẫn cho AI và nhóm tài năng có làm trong đợt này không? (確認6, 7, 8, 47)

@@ -70,7 +70,7 @@ MO_TA_BANG = {
     'public.theme_suggestions': '3 chủ đề AI đề xuất mỗi ngày cho mỗi tài năng.',
     'public.posts': 'Bản nháp bài đăng. Đợt 1 chỉ tạo và sửa bản nháp; trigger chặn adopt, hẹn giờ, đăng.',
     'public.post_media': 'Tư liệu gắn vào bài, có thứ tự.',
-    'public.media_assets': 'Ảnh, video của tài năng (tài năng hoặc quản lý gửi); lưu lâu dài ở Supabase Storage private, không chép OneDrive (quyết định người dùng 30/11/2026; CR-09, CR-10).',
+    'public.media_assets': 'Ảnh, video của tài năng (tài năng hoặc quản lý gửi); lưu lâu dài ở Supabase Storage private, không chép OneDrive (quyết định người dùng 30/11/2026; khách chốt 02/12/2026; CR-09, CR-10).',
     'public.coach_messages': 'Tin nhắn giữa tài năng và AI coach (chỉ thêm, không sửa).',
     'public.ai_usage_events': 'Một dòng cho mỗi lần gọi nhà cung cấp AI: token và chi phí ([QA] No.17, CR-16).',
     'public.ng_words': 'Danh sách từ cấm chung toàn hệ thống.',

@@ -72,7 +72,7 @@ Có 28 edge case, 9 xung đột dữ liệu, 12 rủi ro nghiệp vụ và 9 r�
 - việc thiếu tiêu chí nghiệm thu (R9);
 - đồng ý của người ngoài công ty tự đăng ký (R11);
 - các khả năng và thời điểm đăng ký tài năng của Upload-Post (T1);
-- luồng ChatGPT project → OneDrive chưa có cơ chế (T2);
+- luồng ChatGPT project → OneDrive (cũ) chưa có cơ chế (T2; OneDrive bỏ 02/12/2026);
 - dịch vụ gửi email, nay bắt buộc để tài năng vào được hệ thống (T9).
 
 Tab này đã viết lại theo bản yêu cầu v2. Mã cũ được giữ khi tình huống vẫn còn. Mã có nội dung đổi hoặc mới thì ghi "(đổi)" hoặc "(mới)".
@@ -126,7 +126,7 @@ Tab này đã viết lại theo bản yêu cầu v2. Mã cũ được giữ khi 
 | Mã | Tình huống | Ảnh hưởng | Phương án đề xuất | Nguồn [YK2] |
 | --- | --- | --- | --- | --- |
 | E21 | Xử lý buổi sáng chưa xong trước giờ nhắn tin với một số tài năng | Cao | Xử lý song song và bắt đầu sớm. Tin gửi theo khung sáng, trưa, tối ([KS] 確認18), nên tải chia ra ba khung. Tài năng nào xong thì gửi tin ngay. V2 đã cho phép giờ gửi khác nhau tùy kết quả thử tải (確認18) | 9-2, 確認18 |
-| E22 (đổi) | Tài năng đã thanh toán nhưng quản lý chưa tạo ChatGPT project và nhập hồ sơ. File trên OneDrive bị xóa, đổi tên hoặc sai định dạng | Cao | Báo quản lý ngay khi thư mục được tạo. Hiện cho tài năng biết đang chờ chuẩn bị. Dùng mẫu file cố định, kiểm tra file mỗi sáng | UC-01 前提, 6-4 (2-1), 7-5 |
+| E22 (đổi) | Tài năng đã thanh toán nhưng quản lý chưa tạo ChatGPT project và nhập hồ sơ. Tệp trong Supabase Storage bị xóa, đổi tên hoặc sai định dạng | Cao | Báo quản lý ngay khi thư mục được tạo. Hiện cho tài năng biết đang chờ chuẩn bị. Dùng mẫu file cố định, kiểm tra file mỗi sáng | UC-01 前提, 6-4 (2-1), 7-5 |
 | E23 | Tài năng nhắn rất nhiều tin, hoặc cố ý lách quy tắc (bảo AI bỏ qua chỉ dẫn, viết nội dung không liên quan) | Trung bình | Số lần trò chuyện chưa giới hạn (khách muốn đặt giới hạn, chưa chốt; ⚠ 確認23), nên cần chống lách chỉ dẫn và cảnh báo khi một tài năng dùng bất thường | 6-5 (3-3, 3-4, 3-5) |
 | E24 | AI viết sai sự thật (ngày diễn, tên nhãn hàng) hoặc nội dung không hợp với người vị thành niên | Cao | Tài năng luôn phải 採用 trước khi đăng (đã có). Dùng tuổi từ ngày sinh để điều chỉnh nội dung | 11, 5-5, UC-01 前提 |
 | E25 | Chuyện nghiêm trọng lúc nửa đêm hoặc ngày nghỉ, quản lý không xem màn hình quản trị | Cao | Gửi thêm qua email hoặc điện thoại của quản lý (khách đã ghi muốn thêm email, chưa chốt; trái đề xuất 確認45 chỉ hiện trên màn hình quản trị, cần khách quyết). AI trả lời theo kịch bản an toàn khi có dấu hiệu tự hại | 6-5 (3-3), 6-12 (7-4), 確認17, 45 |
@@ -137,14 +137,14 @@ Tab này đã viết lại theo bản yêu cầu v2. Mã cũ được giữ khi 
 | Mã | Xung đột | Ảnh hưởng | Cách xử lý đề xuất | Nguồn |
 | --- | --- | --- | --- | --- |
 | D1 | Số liệu đọc từ Upload-Post khác số trên ứng dụng mạng xã hội (độ trễ, cách đếm) | Cao | Ghi thời điểm lấy số liệu bên cạnh mỗi con số. Chốt với khách: số của hệ thống là số tham khảo | [YK2] 6-5 (3-9), 6-7 |
-| D2 | Hồ sơ tài năng nằm ở nhiều nơi: cơ sở dữ liệu của hệ thống, thư mục OneDrive, và ChatGPT project mà quản lý ghi vào bằng cách trò chuyện | Cao | Quy định nơi nào là gốc cho từng loại thông tin (ví dụ ngày sinh, trạng thái lấy từ cơ sở dữ liệu; cá tính, bí quyết lấy từ OneDrive) | [YK2] UC-01 前提, 6-4, 7-5 |
+| D2 | Hồ sơ tài năng nằm ở nhiều nơi: cơ sở dữ liệu của hệ thống, Supabase Storage, và ChatGPT project mà quản lý ghi vào bằng cách trò chuyện | Cao | Quy định nơi nào là gốc cho từng loại thông tin (ví dụ ngày sinh, trạng thái lấy từ cơ sở dữ liệu; cá tính, bí quyết lấy từ OneDrive) | [YK2] UC-01 前提, 6-4, 7-5 |
 | D3 | Thay đổi chỉ dẫn AI trên màn hình M-11 trong lúc đang xử lý buổi sáng | Trung bình | M-11 (thiết kế khách) là CR-18, làm ([KS] 確認6–8).  Chỉ dẫn mới áp dụng từ lần xử lý sau. Lưu lịch sử phiên bản chỉ dẫn | [YK2] 6-13, 確認6; [TK-M] M-11 |
 | D4 (đổi) | Quản lý hủy lịch đăng thành công trong hệ thống nhưng lệnh hủy gửi sang Upload-Post bị lỗi, bài vẫn đăng | Trung bình | Chỉ đổi trạng thái khi Upload-Post xác nhận đã hủy. Thử lại và báo quản lý nếu vẫn lỗi | [YK2] 6-10 (7-5) |
 | D5 | Tài năng tự xóa bài trực tiếp trên mạng xã hội, hệ thống vẫn ghi "đã đăng" và vẫn lấy số liệu | Trung bình | Khi lấy số liệu không thấy bài thì đánh dấu "đã xóa ngoài hệ thống" | [YK2] 6-7 |
 | D6 | Mục tiêu người theo dõi bị sửa giữa kỳ, tiến độ và thông báo đạt mục tiêu bị lệch | Thấp | Lưu lịch sử mục tiêu, tính tiến độ theo mục tiêu hiện tại | [YK2] 6-4, 確認3, 39 |
 | D7 | Thiết kế của khách khác nội dung [YK2] | Trung bình | [YK2] 6-14 nói theo [YK2]. Phương án màn hình [AG] (12/11) đã sửa gần hết theo [YK2]. Còn lại: bộ mã màn hình trùng nhau giữa [TK], [SD], [AG], màn đặt lại mật khẩu, chọn nhân vật (xem tab Giao diện mục 8.2 và file 14) | [YK2] 6-14; [TK-T], [TK-M]; [AG] |
 | D8 | Giờ hệ thống và giờ hiển thị khác múi giờ (máy chủ nước ngoài) | Thấp | Lưu giờ chuẩn quốc tế, hiển thị giờ Nhật | Suy ra từ kế hoạch dùng Vercel và Supabase |
-| D9 (mới) | Chỉ dẫn cho huấn luyện viên AI đến từ ba nơi (ChatGPT project, file trên OneDrive, màn hình chỉ dẫn AI) và có thể trái nhau | Trung bình | Quy định thứ tự ưu tiên, ví dụ tài năng > nhóm > toàn bộ. Phải chờ khách trả lời 確認6–8 | [YK2] 6-13, 7-5, 確認5–8 |
+| D9 (mới) | Chỉ dẫn cho huấn luyện viên AI đến từ ba nơi (ChatGPT, tệp trong Supabase Storage, màn hình chỉ dẫn AI) và có thể trái nhau | Trung bình | Quy định thứ tự ưu tiên, ví dụ tài năng > nhóm > toàn bộ. Phải chờ khách trả lời 確認6–8 | [YK2] 6-13, 7-5, 確認5–8 |
 
 ## 3. Rủi ro
 
@@ -172,11 +172,11 @@ Tab này đã viết lại theo bản yêu cầu v2. Mã cũ được giữ khi 
 | Mã | Rủi ro | Ảnh hưởng | Cách giảm | Nguồn |
 | --- | --- | --- | --- | --- |
 | T1 | Phụ thuộc Upload-Post (đăng bài và số liệu). Thêm: chưa rõ thời điểm đăng ký tài năng với Upload-Post, phí tăng theo số tài năng | Cao | Làm thử sớm với tài khoản thật, hỏi khách thời điểm đăng ký | [YK2] 6-10 (8-2), 8 |
-| T2 | Mỗi tài năng một ChatGPT project liên kết OneDrive: chưa rõ hệ thống đọc được project đó qua OpenAI API không | Cao | Kiểm tra kỹ thuật ngay. Nếu không được, đề xuất cách khác và báo khách | [YK2] UC-01 前提, 7-5 |
+| T2 | Mỗi tài năng một ChatGPT project liên kết OneDrive (cách cũ; khách chốt 02/12/2026 không dùng OneDrive): chưa rõ hệ thống đọc được project đó qua OpenAI API không | Cao | Kiểm tra kỹ thuật ngay. Nếu không được, đề xuất cách khác và báo khách | [YK2] UC-01 前提, 7-5 |
 | T3 | Xử lý buổi sáng cho nhiều tài năng cùng lúc (100 rồi 200–300) vượt giới hạn gọi API | Cao | Xử lý song song có giới hạn, thử tải trước | [YK2] 9-2, 確認18 |
 | T4 | Thông báo đẩy trên iPhone cần iOS 16.4 trở lên và phải thêm ứng dụng vào màn hình chính | Trung bình | Hướng dẫn trong ứng dụng, có cách xem thông báo khác | [YK2] 11, 確認12 |
 | T5 | Kling qua fal.ai: tạo video chậm hoặc lỗi, giá thay đổi | Trung bình | Xử lý nền, báo khi xong, chỉ tính phí khi thành công (cần khách chốt) | [YK2] 6-8, 確認31 |
-| T6 | Phân quyền OneDrive: hệ thống phải tạo thư mục tự động | Trung bình | Khách cấp quyền Microsoft 365 sớm | [YK2] 7-5 |
+| T6 | Phân quyền OneDrive (bỏ 02/12/2026; không còn cần): hệ thống tạo thư mục tự động | Trung bình | Khách cấp quyền Microsoft 365 sớm | [YK2] 7-5 |
 | T7 | Ảnh hưởng ứng dụng tự động trả lời tin nhắn Instagram đang chạy của khách | Cao | Tách hẳn hệ thống, không dùng chung kết nối | [YK2] 11 |
 | T8 | Phụ thuộc 7 dịch vụ bên ngoài (Upload-Post, OpenAI, fal.ai, GMO, Microsoft 365, dịch vụ email, thông báo đẩy) | Trung bình | Dịch vụ nào lỗi thì chỉ tắt chức năng đó và báo | [YK2] 11 |
 | T9 (mới) | Email mật khẩu tạm và email từ chối bị vào thư rác hoặc bị chặn | Trung bình | Dùng dịch vụ gửi email có xác thực tên miền, cho quản lý gửi lại | [YK2] UC-01, 6-1 |
@@ -227,7 +227,7 @@ Các câu dưới đây gắn với edge case và rủi ro ở trên. Số 確�
 
 1. Giá phí tháng và phí tạo video; tháng rời đi (確認50, khách muốn thu đủ tháng). Chu kỳ đã chốt hướng: một tháng tính từ ngày đăng ký ([KS] 確認48) (R1).
 2. Thời điểm đăng ký tài năng với Upload-Post: lúc duyệt đơn hay lúc thanh toán xong ([YK2] 8-2 và UC-01; T1, E15).
-3. Hệ thống có cần đọc ChatGPT project của từng tài năng không, hay chỉ đọc thư mục OneDrive (UC-01 前提; T2, D2).
+3. Hệ thống có cần đọc ChatGPT project của từng tài năng không, hay chỉ đọc thư mục Supabase Storage (UC-01 前提; T2, D2).
 4. Điều kiện nhận người ngoài công ty và cách lấy đồng ý của phụ huynh với người vị thành niên (確認1, 2; R11, E17).
 5. Danh sách từ cấm (確認4; R4).
 

@@ -85,10 +85,10 @@ Còn thiếu: [AG] chưa có màn đặt lại mật khẩu, dù 1-4 yêu cầu 
 
 | Mã | Tên | Tên tiếng Anh | 優先順位 | Mục [YK2] | Màn hình [AG] |
 |---|---|---|---|---|---|
-| 2-2 | Tạo thư mục OneDrive cho từng tài năng | Talent Folder Creation | 高 | 6-4 | — |
+| 2-2 | Tạo thư mục Supabase Storage cho từng tài năng | Talent Folder Creation | 高 | 6-4 | — |
 | 2-3 | Quản lý nhập thông tin tài năng qua ChatGPT | ChatGPT-based Info Registration | 高 | 6-4 | — (làm trên ChatGPT) |
 | 2-4 | Mục tiêu số người theo dõi và thời hạn | Talent Goal Management | 高 | 6-4 | M-10 |
-| 2-1 | Đọc dữ liệu tài năng từ OneDrive | Talent Data Loading | 高 | 6-4 | — |
+| 2-1 | Đọc dữ liệu tài năng từ Supabase Storage | Talent Data Loading | 高 | 6-4 | — |
 | 7-1 | Hiển thị thông tin và mục tiêu tài năng cho quản lý | Talent Info Dashboard | 高 | 6-4 | M-06, M-07 |
 
 ### EP03 – Huấn luyện viên AI
@@ -146,7 +146,7 @@ Còn thiếu: [AG] chưa có màn đặt lại mật khẩu, dù 1-4 yêu cầu 
 | Mã | Tên | Tên tiếng Anh | 優先順位 | Mục [YK2] | Màn hình [AG] |
 |---|---|---|---|---|---|
 | 8-7 | Mỗi ngày lấy kết quả từng bài và số người theo dõi. Lấy lỗi thì thử lại lần sau | Metrics Collection | 高 | 6-11 | — |
-| 8-8 | Ghi kết quả vào thư mục OneDrive để AI đọc sáng hôm sau | Metrics Write-back | 高 | 6-11 | — |
+| 8-8 | Ghi kết quả vào thư mục Supabase Storage để AI đọc sáng hôm sau | Metrics Write-back | 高 | 6-11 | — |
 | 3-10 | Số người theo dõi và tiến độ so với mục tiêu | Follower Tracking | 高 | 6-11 | T-06, M-06, M-07 |
 | 6-7 | Cho tài năng xem kết quả, số ngày đăng liên tục, mức đạt mục tiêu | Talent Performance View | 高 | 6-11 | T-06, T-13 |
 | 8-1 | Chọn giờ đăng: lúc đầu theo chỉ dẫn thuật toán của công ty, đủ dữ liệu thì theo khung giờ phản hồi tốt | Posting Time Analysis | 中 | 6-11 | — |

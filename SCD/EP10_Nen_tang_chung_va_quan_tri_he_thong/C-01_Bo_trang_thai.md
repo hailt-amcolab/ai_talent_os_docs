@@ -1,3 +1,35 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Bài cần Manager duyệt mà quá giờ đăng
+
+Bài cần Manager duyệt mà tới giờ đăng vẫn chưa duyệt thì không đăng: huỷ lịch; muốn đăng thì Talent 採用 (chấp nhận) lại (phương án A, theo 確認36 (mục cần xác nhận số 36)). M-02 thêm loại thông báo 「承認の期限切れ」 (hết hạn duyệt), bấm vào mở M-09 của Talent đó; đây chính là thông báo 「承認されなかった投稿」 trong 別紙B (phụ lục B), gửi cả Talent và Manager. M-09 thêm trạng thái 「期限切れ」 (nhãn xám), cột kết quả ghi 「承認されなかったため、投稿していません」, có nút 「予約し直す」 (đặt lịch lại).
+
+**Phần còn mở/giới hạn:** Câu trả lời trước qua Chatwork (giữ chờ duyệt, duyệt xong mới đăng) bị phương án A thay. Bấm 「予約し直す」 với bài hết hạn thì quay về chờ duyệt và đặt hạn duyệt mới hay không còn mở (デザインFB mục SEQ 29). Văn bản thông báo chờ アデッソ cung cấp. Cột Status của No.103/141 vẫn ghi Open dù đã có trả lời.
+
+Căn cứ: QA `Q&A!A103:J103 (No.103); Q&A!A141:J141 (No.141)`; `EV-1376` / `DEC-0038`.
+
+### Giờ đăng và Talent tự huỷ lịch
+
+Talent không chọn hay đổi ngày giờ đăng (phương án A, 確認30); chỉ huỷ lịch ở T-16. Huỷ thì bài rời 「予定」 (lịch), quay về 投稿案, không xoá; T-16 hiện 「予約を取り消しました」 kèm liên kết mở 投稿案 (giống Manager huỷ ở No.61). Bài đã huỷ không tự đặt lịch lại, kể cả khi Talent chọn 「確認しないで投稿」 (đăng không cần xác nhận); muốn đăng thì mở T-12 và 採用. Bài của đăng tự động: chỉ bỏ lượt đó; ảnh/video vẫn còn trong danh sách T-10 và có thể được chọn cho ngày khác.
+
+**Phần còn mở/giới hạn:** No.83 (không dùng một ảnh hai lần trong cùng kỳ) vẫn giữ; ảnh của lượt bị huỷ chưa đăng nên dùng lại được — thiết kế phải đếm "đã dùng" theo bài đã đăng, không theo bài đã tạo. Cột Status vẫn Open.
+
+Căn cứ: QA `Q&A!A106:J106 (No.106); Q&A!A134:J134 (No.134)`; `EV-1378` / `DEC-0040`.
+
+### 事務所アカウント không có tạm dừng
+
+事務所アカウント không có trạng thái 一時停止 (tạm dừng) (phương án A): giữ 3 trạng thái 利用前・利用中・利用終了 như No.66. Không có 支払い待ち (chờ thanh toán) vì không đăng ký phương thức thanh toán. Cần tạm ngừng đăng thì Manager dùng 「投稿の停止」 ở M-11 như với Talent.
+
+**Phần còn mở/giới hạn:** Cột Status vẫn Open.
+
+Căn cứ: QA `Q&A!A147:J147 (No.147)`; `EV-1385` / `DEC-0047`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- QA26112026 -->
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 

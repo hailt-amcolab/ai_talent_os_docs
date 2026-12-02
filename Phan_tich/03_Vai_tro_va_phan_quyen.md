@@ -1,3 +1,19 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Phân công Manager phụ trách và chuyển giao khi vô hiệu hoá
+
+Có đơn đăng ký sử dụng mới thì báo cho mọi Manager. Manager bấm 「承認する」 (duyệt) đơn tại M-03 tự trở thành Manager phụ trách của Talent đó; đổi lại được tại M-11 タレントの詳細（設定） (chi tiết Talent, phần cài đặt). Yêu cầu duyệt bài gửi Manager phụ trách (FCP 26/11). Không có thông báo bổ sung cho Manager không phụ trách. Vô hiệu hoá một Manager đang phụ trách Talent: hộp xác nhận 「使えなくする」 bắt chọn 「新しい担当のマネージャー」 (Manager phụ trách mới); toàn bộ Talent của người đó chuyển sang người được chọn.
+
+**Phần còn mở/giới hạn:** No.87/88 đóng ngày 01/12 bằng quyết định nội bộ AMCOLAB, không phải câu trả lời của FCP hay アデッソ. Câu FCP định hỏi アデッソ (dự phòng khi Manager phụ trách nghỉ hoặc bỏ sót: hiện 「承認待ち」 cho mọi người hay gửi yêu cầu cho mọi Manager) không còn được hỏi; nguy cơ bài quá giờ vì Manager phụ trách vắng mặt cần báo khách. Ý kiến thiết kế muốn chia hai cấp quyền Manager và giới hạn xem hội thoại theo phụ trách (sheet デザインFB mục SEQ 26–27) đang 「On Hold」, không đổi quy tắc một loại quyền.
+
+Căn cứ: QA `Q&A!A87:J87 (No.87); Q&A!A88:J88 (No.88); Q&A!A138:J138 (No.138)`; `EV-1375` / `DEC-0037`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- QA26112026 -->
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 
@@ -71,7 +87,7 @@ Tài liệu định nghĩa ba loại người dùng: tài năng, tài khoản c�
 **Bên ngoài hệ thống** (không đăng nhập nhưng có nhận dữ liệu hoặc ra quyết định):
 
 - **アデッソ (công ty khách hàng):** quyết định duyệt đơn, soạn điều khoản sử dụng, quản lý tài khoản các dịch vụ ngoài. Tài năng thuộc công ty đã ủy thác việc xử lý dữ liệu cá nhân và quyền hình ảnh khi ký hợp đồng ([YK2] 2-3, 8, 10-3).
-- **Dịch vụ ngoài:** OpenAI, Upload-Post, fal.ai (Kling), cổng thanh toán (GMO), Microsoft 365 (OneDrive), ChatGPT, dịch vụ gửi email (chưa chọn) ([YK2] 8, 7-2).
+- **Dịch vụ ngoài:** OpenAI, Upload-Post, fal.ai (Kling), cổng thanh toán (GMO), Supabase Storage, ChatGPT, dịch vụ gửi email (chưa chọn) ([YK2] 8, 7-2).
 
 **Người dưới 18 tuổi** không phải một vai trò riêng. Hệ thống tính từ ngày sinh và hiện nhãn dưới 18 tuổi trên màn hình quản trị để tham khảo ([YK2] 3-1, [KS] 確認2).
 
@@ -107,7 +123,7 @@ Quản lý có toàn quyền trên mọi tài năng. Tài năng chỉ thao tác 
 | Đổi trạng thái tài năng (利用前 / 利用中 / 利用終了) | Không | Không | Có | – | – | Khi kết thúc: hủy bài đã hẹn, dừng nhắn tin, dừng thu phí, chặn đăng nhập | 3-2, 7-3, 確認53–56 |
 | **Thông tin tài năng và cài đặt** |  |  |  |  |  |  |  |
 | Nhập hoặc sửa hồ sơ, mục tiêu, thử thách | Không | Không | Có (qua ChatGPT project và màn hình quản trị) | – | Chỉ ghi thêm vào file bộ nhớ | – | 3-2, 2-3, 2-4, UC-02 前提 |
-| Sửa kinh nghiệm đăng bài, chỉ dẫn cho AI, giọng điệu | Không | Không | Có (file OneDrive. Màn hình riêng ⚠) | – | Chỉ đọc | – | 7-1, 7-5, 確認6, 7, 8 |
+| Sửa kinh nghiệm đăng bài, chỉ dẫn cho AI, giọng điệu | Không | Không | Có (tệp trong Supabase Storage. Màn hình riêng ⚠) | – | Chỉ đọc | – | 7-1, 7-5, 確認6, 7, 8 |
 | Tạo và gán nhóm tài năng, gán quản lý phụ trách | Không | Không | Có | – | – | – | [KS] 確認47, 34 |
 | Đăng ký danh sách từ cấm | Không | Không | Có | – | Chỉ dùng để kiểm tra | – | 4-4, 5-6, UC-02 前提 |
 | Đổi cài đặt chung (giờ nhắn tin, giờ nhắc, số ngày không đăng) | Không | Không | Có | – | – | – | 5-6 |
@@ -147,12 +163,12 @@ Mục 7-2 của [YK2] quy định ai được xem từng loại dữ liệu. Cá
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Đơn đăng ký (tên, email, ngày sinh, đồng ý điều khoản) | Hệ thống | G (khi gửi đơn) | – | Đ, duyệt | – | Dịch vụ gửi email | UC-01, 6-4 (2-2) |
 | Thông tin tài khoản (tên, email, ngày sinh, loại tài khoản, dùng duyệt bài, dừng đăng tự động) | Hệ thống | ⚠ không được nêu | – | Đ, G | Tuổi hoặc ngày sinh ⚠ | Upload-Post (đăng ký tài năng) | 2-2, 8-2, UC-01 前提 |
-| Hồ sơ tài năng (profile, định hướng, sở thích, sở trường, mục tiêu tương lai) | OneDrive, thư mục riêng | ⚠ Đ không được nêu. Không sửa được | – | Đ, G (qua ChatGPT project) | Đ (chỉ tài năng của mình) | OpenAI, ChatGPT | 7-1, 7-2, UC-02 前提, 10-2 |
-| Mục tiêu và hạn, チャレンジ (thử thách) | OneDrive | Đ (qua mức đạt và lời nhắn). Không sửa được | – | Đ, G | Đ | OpenAI | 2-4, 3-10, 7-2, UC-02 前提 |
-| Ngày riêng của tài năng | OneDrive | ⚠ không được nêu | – | Đ, G | Đ | OpenAI | 7-5 |
-| File bộ nhớ do AI ghi | OneDrive | ⚠ không được nêu | – | Đ, G ⚠ | Đ, G | OpenAI | 6-5 (3-2), 7-5 |
-| Kinh nghiệm đăng bài, chỉ dẫn thuật toán, chỉ dẫn cho AI | OneDrive (và cơ sở dữ liệu nếu làm màn hình chỉ dẫn ⚠) | – | – | Đ, G | Đ | OpenAI | 7-1, 7-2, 確認6 |
-| Số liệu bài đăng, số người theo dõi | OneDrive (ghi lại từ Upload-Post) | Đ | – (không xếp hạng ⚠) | Đ | Đ | Upload-Post (nguồn số liệu) | 6-7, 7-2, 8-7, 8-8, 確認40 |
+| Hồ sơ tài năng (profile, định hướng, sở thích, sở trường, mục tiêu tương lai) | Supabase Storage, thư mục riêng | ⚠ Đ không được nêu. Không sửa được | – | Đ, G (qua ChatGPT project) | Đ (chỉ tài năng của mình) | OpenAI, ChatGPT | 7-1, 7-2, UC-02 前提, 10-2 |
+| Mục tiêu và hạn, チャレンジ (thử thách) | Supabase Storage | Đ (qua mức đạt và lời nhắn). Không sửa được | – | Đ, G | Đ | OpenAI | 2-4, 3-10, 7-2, UC-02 前提 |
+| Ngày riêng của tài năng | Supabase Storage | ⚠ không được nêu | – | Đ, G | Đ | OpenAI | 7-5 |
+| File bộ nhớ do AI ghi | Supabase Storage | ⚠ không được nêu | – | Đ, G ⚠ | Đ, G | OpenAI | 6-5 (3-2), 7-5 |
+| Kinh nghiệm đăng bài, chỉ dẫn thuật toán, chỉ dẫn cho AI | Supabase Storage (và cơ sở dữ liệu nếu làm màn hình chỉ dẫn ⚠) | – | – | Đ, G | Đ | OpenAI | 7-1, 7-2, 確認6 |
+| Số liệu bài đăng, số người theo dõi | Supabase Storage (ghi lại từ Upload-Post) | Đ | – (không xếp hạng ⚠) | Đ | Đ | Upload-Post (nguồn số liệu) | 6-7, 7-2, 8-7, 8-8, 確認40 |
 | Ảnh và video | Supabase Storage private (quyết định người dùng 30/11/2026) | Đ, G | – | Đ, G (gửi thay tài năng ⚠) | ⚠ không được nêu | Upload-Post (khi đăng), fal.ai (khi tạo video) | 6-3, 6-4, 7-2 |
 | Bản nháp bài đăng | Hệ thống | Đ, G (tự sửa chữ, [KS] 確認28). Sửa qua AI tối đa 2 lần | – | Đ, G (khi dính từ cấm), duyệt | Đ, G | OpenAI, Upload-Post | 3-2, 4-1 đến 4-4, 7-7, 確認28 |
 | Hội thoại với huấn luyện viên AI | Hệ thống | Đ, G | – | Đ (toàn bộ ⚠) | Đ, G | OpenAI | 3-2, 7-2, 確認42 |
@@ -191,7 +207,7 @@ Có 20 điểm. Nhóm A chờ khách trả lời 確認. Nhóm B và C là nhữ
 | 11 | **Quản lý trò chuyện với AI thay tài năng:** bảng ở mục 3-2 chỉ cho quản lý 採用 bản nháp của tài khoản công ty | 3-2 |
 | 12 | **Quản lý sửa bản nháp của tài năng:** tài liệu chỉ cho sửa khi bài dính từ cấm. Khi duyệt bài, quản lý có được sửa không? Sau khi quản lý sửa, tài năng có phải xác nhận lại không? | 6-6 (4-4), 6-9 (7-7) |
 | 13 | **Tài khoản công ty:** mã đăng nhập dùng chung giữa các quản lý hay không? Có đăng nhập hai bước không? Nhật ký có ghi được quản lý nào đã thao tác không? | UC-12 前提, 6-1, 9-4 |
-| 14 | **Quyền trên OneDrive nằm ngoài hệ thống:** việc quản lý xem file hồ sơ trực tiếp trên OneDrive không được ghi vào nhật ký xem (7-6) | 7-2, 7-5, 7-6 |
+| 14 | **Quyền trong Supabase Storage nằm ngoài hệ thống:** việc quản lý xem file hồ sơ trực tiếp trong Supabase Storage không được ghi vào nhật ký xem (7-6) | 7-2, 7-5, 7-6 |
 | 15 | **Quyền của ChatGPT project:** mỗi tài năng một project. Ai được vào project nào? Tài khoản ChatGPT dùng chung hay riêng từng quản lý? Việc ghi qua ChatGPT có nằm trong nhật ký thao tác không? | 6-4 (2-3), UC-01 前提, 9-4 |
 | 16 | **Ai được xem nhật ký thao tác và nhật ký xử lý:** mục 9-4 yêu cầu ghi, nhưng không có chức năng nào để xem | 9-4 |
 | 17 | **Tài năng đã kết thúc sử dụng:** quản lý còn được xem và xuất dữ liệu không? Hết 6 tháng thì hệ thống tự xóa, không khôi phục ([KS] 確認55). | 7-3, UC-13 |

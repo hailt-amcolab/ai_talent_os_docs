@@ -7,7 +7,7 @@
 
 Manager nhập/sửa 5 nhóm thông tin tại M-08 (YK3 bản 0.3), có lịch sử thay đổi; ChatGPT cũng xem/sửa cùng thông tin. Thông tin ngoài M-08 như sinh nhật/lịch xuất hiện được truyền qua hội thoại M-17 và lưu MD trong thư mục Talent trên OneDrive; không có thao tác sửa file OneDrive trực tiếp. Khi thông tin Talent mâu thuẫn chỉ thị AI, ưu tiên chỉ thị AI.
 
-**Phần còn mở/giới hạn:** No.74 là đối chiếu YK3 ngày25/11; No.92 là trả lời FCP26/11. Giữ QA101 về DB và backup: không suy toàn bộ dữ liệu chuyển về OneDrive; phạm vi đồng bộ DB/MD là thiết kế đội cần làm rõ. Phạm vi/chi phí màn mới chưa tự được duyệt thương mại.
+**Phần còn mở/giới hạn:** No.74 là đối chiếu YK3 ngày25/11; No.92 là trả lời FCP26/11. Giữ QA101 về DB và backup: không suy toàn bộ dữ liệu cần sao lưu riêng ngoài Postgres/Storage; phạm vi đồng bộ DB/MD là thiết kế đội cần làm rõ. Phạm vi/chi phí màn mới chưa tự được duyệt thương mại.
 
 Căn cứ: QA `Q&A!A74:J74 (No.74); Q&A!A92:J92 (No.92)`; `EV-1332` / `DEC-0016`.
 
@@ -76,13 +76,13 @@ G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ t
 
 Phần dưới cập nhật hiệu lực theo nguồn mới; các mã [AG]/SD18 trong phân tích trước vẫn là trích dẫn lịch sử. Không suy nguồn FCP hoặc mục cần xác nhận thành khách đã duyệt.
 
-- **2-3** — M-21 (SD-M19 trang 26) nhập hồ sơ, định hướng, sở thích/sở trường, mục tiêu tương lai, giọng văn; có lưu/hủy/lịch sử. Xem/sửa được từ quản trị và ChatGPT, không sửa trực tiếp file OneDrive. Còn mở: Năm mục là danh sách dự kiến tại KS 20261120 No.39, chưa có trả lời; trường bắt buộc để AI chạy còn No.54. Không hỏi lại màn nhập có tồn tại không. Căn cứ: `M19:11,26;BF19:18`.
+- **2-3** — M-21 (SD-M19 trang 26) nhập hồ sơ, định hướng, sở thích/sở trường, mục tiêu tương lai, giọng văn; có lưu/hủy/lịch sử. Xem/sửa được từ quản trị và ChatGPT, không sửa trực tiếp tệp ngoài hệ thống. Còn mở: Năm mục là danh sách dự kiến tại KS 20261120 No.39, chưa có trả lời; trường bắt buộc để AI chạy còn No.54. Không hỏi lại màn nhập có tồn tại không. Căn cứ: `M19:11,26;BF19:18`.
 - **C-01** — Ba trạng thái nguồn mô tả: chưa dùng/đang dùng/đã kết thúc. Kết thúc dừng lời nhắn/thu phí/hủy lịch/chặn login; không trở lại đang dùng; giữ 6 tháng rồi xóa. Thanh toán đăng ký xong tự chuyển có thể dùng theo T19 trang 8–9. Còn mở: Tạm dừng vì nợ và ảnh hưởng thu phí chưa được trả lời; không đồng nhất dừng đăng với kết thúc sử dụng. Căn cứ: `M19:14,15;BF19:3,16`.
-- **6-4** — Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). OneDrive không chứa media. Còn mở: dung lượng/chi phí Storage và chính sách xóa media cũ. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
+- **6-4** — Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). Không dùng OneDrive (khách chốt 02/12/2026). Còn mở: dung lượng/chi phí Storage và chính sách xóa media cũ. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
 
 Chi tiết từng finding/Q&A và hiệu lực gate: [báo cáo đối chiếu hiện hành](../docs/requirement-review/corrections-2026-11-19/NEW_DELIVERY_IMPACT.md). Không dùng các giả định mâu thuẫn bên dưới làm kết luận hiện hành.
 
-Hệ thống cần quản lý 28 entity, nằm ở 3 nơi lưu: cơ sở dữ liệu của hệ thống, OneDrive và các dịch vụ ngoài. Trong đó thử thách, chỉ dẫn cho AI, nhóm tài năng là chức năng khách đã quyết làm ngày 17/11 ([KS]), và KHOANG_DANG_TU_DONG mới thêm cho cách đăng 自動投稿. Cấu trúc bảng thật nằm ở `database-design/`; tệp này chỉ là phân tích nghiệp vụ. [YK2] chỉ mô tả dữ liệu ở mức nghiệp vụ (mục 7 データ要件 – yêu cầu dữ liệu), nên cấu trúc bảng, khóa và kiểu dữ liệu ở đây đều là đề xuất của mình. Tab này đã viết lại theo bản yêu cầu v2.
+Hệ thống cần quản lý 28 entity, nằm ở 3 nơi lưu: cơ sở dữ liệu của hệ thống, Supabase Storage và các dịch vụ ngoài. Trong đó thử thách, chỉ dẫn cho AI, nhóm tài năng là chức năng khách đã quyết làm ngày 17/11 ([KS]), và KHOANG_DANG_TU_DONG mới thêm cho cách đăng 自動投稿. Cấu trúc bảng thật nằm ở `database-design/`; tệp này chỉ là phân tích nghiệp vụ. [YK2] chỉ mô tả dữ liệu ở mức nghiệp vụ (mục 7 データ要件 – yêu cầu dữ liệu), nên cấu trúc bảng, khóa và kiểu dữ liệu ở đây đều là đề xuất của mình. Tab này đã viết lại theo bản yêu cầu v2.
 
 **So với bản theo v1:** bỏ entity đường dẫn mời (LOI_MOI), thêm đơn đăng ký (DON_DANG_KY). Bỏ thuộc tính có trả phí, thay bằng loại tài khoản (tài năng / công ty). Thêm ngày sinh và cờ dừng đăng tự động cho từng tài năng. Thêm 3 entity đề xuất: THU_THACH, CHI_DAN_AI, NHOM_TAI_NANG.
 
@@ -97,14 +97,14 @@ Hệ thống cần quản lý 28 entity, nằm ở 3 nơi lưu: cơ sở dữ li
 
 | Nơi lưu | Dữ liệu | Ai được xem | Trạng thái | Nguồn [YK2] |
 | --- | --- | --- | --- | --- |
-| OneDrive, thư mục riêng của từng tài năng | Hồ sơ, mục tiêu, kinh nghiệm đăng bài riêng, số liệu, ngày riêng, file bộ nhớ do AI ghi (ảnh và video không lưu ở đây từ 30/11/2026, xem dòng Supabase Storage). Thư mục tạo khi tài năng đăng ký thanh toán xong, được gắn với ChatGPT project của tài năng | Quản lý, AI (chỉ tài năng đó). Ảnh và video thì tài năng và quản lý xem | Đã xác nhận | 7-1, 7-2, 7-5, UC-01 前提, 確認5 |
-| OneDrive, thư mục chung | Kinh nghiệm đăng bài, chỉ dẫn thuật toán, chỉ dẫn cho AI. Bên phát triển gửi mẫu định dạng file | Quản lý, AI | Đã xác nhận | 7-1, 6-4 (2-1), UC-02 前提 |
+| Supabase Storage, thư mục riêng của từng tài năng | Hồ sơ, mục tiêu, kinh nghiệm đăng bài riêng, số liệu, ngày riêng, file bộ nhớ do AI ghi (ảnh và video không lưu ở đây từ 30/11/2026, xem dòng Supabase Storage). Thư mục tạo khi tài năng đăng ký thanh toán xong, được gắn với ChatGPT project của tài năng | Quản lý, AI (chỉ tài năng đó). Ảnh và video thì tài năng và quản lý xem | Đã xác nhận | 7-1, 7-2, 7-5, UC-01 前提, 確認5 |
+| Supabase Storage, thư mục chung | Kinh nghiệm đăng bài, chỉ dẫn thuật toán, chỉ dẫn cho AI. Bên phát triển gửi mẫu định dạng file | Quản lý, AI | Đã xác nhận | 7-1, 6-4 (2-1), UC-02 前提 |
 | Cơ sở dữ liệu của hệ thống (Supabase theo dự kiến) | Hội thoại với AI | Tài năng, quản lý | Đã xác nhận | 7-2, 8 |
 | Cơ sở dữ liệu của hệ thống | Đơn đăng ký, tài khoản, bài đăng, duyệt, thông báo, hóa đơn, cài đặt, nhật ký, từ cấm (quản lý đăng ký trên màn hình quản trị) | Theo từng loại | Giả định: tài liệu không nói nơi lưu, nhưng các chức năng cần | 6, 9-4, UC-02 前提 |
 | Cổng thanh toán (GMO theo dự kiến) | Phương thức thanh toán, thông tin thẻ, lịch sử hóa đơn | Tài năng (qua trang của cổng thanh toán) | Đã xác nhận. Hệ thống không lưu thẻ | 7-2, 10-2, 6-3 (1-1) |
 | Upload-Post | Tài năng đã đăng ký, kết nối mạng xã hội, bài đã hẹn, số liệu gốc | Hệ thống đọc và hủy qua kết nối. Quản lý không cần vào màn hình Upload-Post để hủy bài nữa | Đã xác nhận | 8, 6-10 (7-2), UC-08 前提 |
 
-**Mâu thuẫn về nơi lưu:** mục 7-2 đặt mục tiêu và số liệu trên OneDrive, nhưng mục tiêu lại được nhập trên màn hình quản trị và phải hiển thị "ngay" trên ứng dụng (chức năng 2-4, UC-02 前提). Số liệu cũng phải hiển thị trên ứng dụng (6-7, 3-10). Giả định của mình là lưu cả hai nơi: cơ sở dữ liệu là bản gốc, OneDrive là bản chép ra để AI đọc. Cần xác nhận.
+**Mâu thuẫn về nơi lưu:** mục 7-2 đặt mục tiêu và số liệu trong Supabase Storage, nhưng mục tiêu lại được nhập trên màn hình quản trị và phải hiển thị "ngay" trên ứng dụng (chức năng 2-4, UC-02 前提). Số liệu cũng phải hiển thị trên ứng dụng (6-7, 3-10). Giả định của mình là lưu cả hai nơi: cơ sở dữ liệu là bản gốc, Supabase Storage là bản chép ra để AI đọc. Cần xác nhận.
 
 ## 2. Danh sách entity và thuộc tính chính
 
@@ -123,9 +123,9 @@ Trong cột thuộc tính, phần trước dấu "|| Giả định:" là đã x�
 
 | Entity | Ý nghĩa | Nơi lưu | Thuộc tính chính | Entity có trong tài liệu? | Nguồn [YK2] |
 | --- | --- | --- | --- | --- | --- |
-| HO_SO_TAI_NANG | Các file trong thư mục riêng của tài năng | OneDrive | Profile, định hướng, sở thích, sở trường, mục tiêu tương lai (văn bản tự do). Ngày riêng. Kế hoạch nội dung. Kinh nghiệm riêng cho tài năng. File bộ nhớ do AI ghi. File số liệu \|\| Giả định: tên và định dạng từng file, lần sửa cuối | Có | 7-1, 7-5, UC-02 前提, 6-5 (3-2), 6-11 (8-8) |
-| TAI_LIEU_CHUNG | Các file trong thư mục chung | OneDrive | Kinh nghiệm đăng bài, chỉ dẫn thuật toán, chỉ dẫn cho AI (giọng điệu) | Có | 7-1, 7-5, UC-02 前提 |
-| MUC_TIEU | Mục tiêu số người theo dõi | Cơ sở dữ liệu và OneDrive (xem mâu thuẫn ở mục 1) | Tài năng, mạng xã hội, số người mục tiêu (mặc định 10.000 ⚠), hạn đạt \|\| Giả định: ngày đạt, đã báo đạt mục tiêu chưa | Có | 6-4 (2-4), UC-02 前提, 確認3, 39 |
+| HO_SO_TAI_NANG | Các file trong thư mục riêng của tài năng | Supabase Storage | Profile, định hướng, sở thích, sở trường, mục tiêu tương lai (văn bản tự do). Ngày riêng. Kế hoạch nội dung. Kinh nghiệm riêng cho tài năng. File bộ nhớ do AI ghi. File số liệu \|\| Giả định: tên và định dạng từng file, lần sửa cuối | Có | 7-1, 7-5, UC-02 前提, 6-5 (3-2), 6-11 (8-8) |
+| TAI_LIEU_CHUNG | Các file trong thư mục chung | Supabase Storage | Kinh nghiệm đăng bài, chỉ dẫn thuật toán, chỉ dẫn cho AI (giọng điệu) | Có | 7-1, 7-5, UC-02 前提 |
+| MUC_TIEU | Mục tiêu số người theo dõi | Cơ sở dữ liệu (OneDrive bỏ 02/12/2026; xem mâu thuẫn ở mục 1) | Tài năng, mạng xã hội, số người mục tiêu (mặc định 10.000 ⚠), hạn đạt \|\| Giả định: ngày đạt, đã báo đạt mục tiêu chưa | Có | 6-4 (2-4), UC-02 前提, 確認3, 39 |
 | THU_THACH (mới) | チャレンジ: mục tiêu nhỏ có thời hạn và số lần, ví dụ đăng 7 ngày liền. AI đề xuất, tài năng nhận hoặc từ chối, không cần duyệt ([KS] 確認5) | Đề xuất: cơ sở dữ liệu (cần lưu trạng thái đề xuất / đã nhận / đã từ chối) | Nội dung, thời hạn, số lần, người đề xuất (AI / quản lý qua chỉ thị), trạng thái, lúc đề xuất lại \|\| Giả định: tiến độ, đã hoàn thành chưa | Có (đề xuất) | UC-02 前提, 確認5, 14, 39 |
 | TIN_NHAN | Từng tin nhắn trong hội thoại với AI | Cơ sở dữ liệu | Tài năng, người gửi (tài năng / AI), nội dung chữ (tài năng gửi tối đa 1.000 ký tự), thời điểm \|\| Giả định: loại tin (trả lời / tin sáng / nhắc / tổng kết tuần / chúc mừng), có phải chuyện nghiêm trọng không, số token AI đã dùng | Có | 6-5 (3-4), 7-2, UC-04 前提 |
 | CHU_DE_GOI_Y | 3 chủ đề gợi ý mỗi lần đề xuất (cách đăng 要確認; nhịp theo chỉ thị cho AI, [KS] 確認14) | Cơ sở dữ liệu | Tài năng, ngày, nội dung \|\| Giả định: thứ tự (1–3), nguồn gợi ý (sở thích / bài cũ / tin tức / chỉ dẫn công ty), đã được chọn chưa | Có | 5-3, 6-6 (4-1), 確認15 |
@@ -149,8 +149,8 @@ Trong cột thuộc tính, phần trước dấu "|| Giả định:" là đã x�
 | Entity | Ý nghĩa | Nơi lưu | Thuộc tính chính | Entity có trong tài liệu? | Nguồn [YK2] |
 | --- | --- | --- | --- | --- | --- |
 | KET_NOI_MXH | Kết nối của tài năng với từng mạng xã hội | Cơ sở dữ liệu (bản gốc ở Upload-Post) | Tài năng, mạng xã hội (Instagram / TikTok / YouTube), trạng thái kết nối, hạn đường dẫn kết nối (48 giờ) \|\| Giả định: tên tài khoản mạng xã hội, lần kiểm tra cuối | Có | 6-10 (8-2, 8-6), 確認10, 11 |
-| SO_LIEU_BAI | Số liệu của từng bài trên từng mạng xã hội | Cơ sở dữ liệu và OneDrive | Kết quả đăng, ngày lấy. Các chỉ số (lượt hiển thị, lượt thích…) trong phạm vi Upload-Post cung cấp \|\| Giả định: số liệu theo khung giờ (chức năng 8-9) | Có | 6-11 (8-7, 8-9), UC-09 前提, 別紙B |
-| SO_NGUOI_THEO_DOI | Số người theo dõi của tài năng trên từng mạng, theo ngày | Cơ sở dữ liệu và OneDrive | Tài năng, mạng xã hội, ngày, số người \|\| Giả định: lưu mỗi ngày một dòng để vẽ diễn biến và phát hiện đạt mục tiêu | Có | 6-11 (8-7, 3-10, 6-7), 6-5 (3-7) |
+| SO_LIEU_BAI | Số liệu của từng bài trên từng mạng xã hội | Cơ sở dữ liệu và Supabase Storage | Kết quả đăng, ngày lấy. Các chỉ số (lượt hiển thị, lượt thích…) trong phạm vi Upload-Post cung cấp \|\| Giả định: số liệu theo khung giờ (chức năng 8-9) | Có | 6-11 (8-7, 8-9), UC-09 前提, 別紙B |
+| SO_NGUOI_THEO_DOI | Số người theo dõi của tài năng trên từng mạng, theo ngày | Cơ sở dữ liệu và Supabase Storage | Tài năng, mạng xã hội, ngày, số người \|\| Giả định: lưu mỗi ngày một dòng để vẽ diễn biến và phát hiện đạt mục tiêu | Có | 6-11 (8-7, 3-10, 6-7), 6-5 (3-7) |
 
 ### 2.5 Thu phí, thông báo, cài đặt, nhật ký
 
@@ -214,7 +214,7 @@ erDiagram
     bool dung_duyet_bai
     bool dung_dang_tu_dong
     string trang_thai "利用前 / 利用中 / 利用終了"
-    string thu_muc_onedrive
+    string thu_muc_storage
     string ma_upload_post
     string ma_khach_cong_thanh_toan "giả định"
     bool phai_doi_mat_khau "giả định"
@@ -299,7 +299,7 @@ erDiagram
     string nguoi_gui
     bool video_tu_lam
     int thu_tu_luu
-    string duong_dan_onedrive "giả định"
+    string duong_dan_storage "giả định"
   }
   LAN_TAO_VIDEO {
     uuid id PK
@@ -422,7 +422,7 @@ erDiagram
 | Quan hệ | Bội số | Xác nhận hay giả định | Căn cứ [YK2] |
 | --- | --- | --- | --- |
 | Đơn đăng ký – tài năng | 1 – 0..1 (đơn được duyệt thì thành tài năng) | Xác nhận (luồng). Lưu tách hai entity là giả định | UC-01, 6-1 (1-4) |
-| Tài năng – thư mục OneDrive | 1 – 0..1 (chỉ có sau khi thanh toán) | Xác nhận | UC-01 前提, 6-4 (2-2) |
+| Tài năng – thư mục Supabase Storage | 1 – 0..1 (chỉ có sau khi thanh toán) | Xác nhận | UC-01 前提, 6-4 (2-2) |
 | Tài năng – kết nối mạng xã hội | 1 – 0..3 (mỗi mạng một tài khoản, không bắt buộc đủ) | Xác nhận ⚠ | 6-10 (8-2), 確認10, 11 |
 | Tài năng – mục tiêu | 1 – tối đa 3 (mỗi mạng một mục tiêu) | Xác nhận | 6-4 (2-4) |
 | Tài năng – chủ đề gợi ý | 1 – nhiều (3 mỗi lần đề xuất) | Xác nhận ⚠ | 5-3, 確認15 |
@@ -514,16 +514,16 @@ Có 13 điểm. 7 điểm đầu ảnh hưởng tới cấu trúc ERD, nên cầ
 
 | STT | Giả định hoặc điểm chưa rõ | Ảnh hưởng tới ERD | Căn cứ [YK2] |
 | --- | --- | --- | --- |
-| 1 | **Bản gốc nằm ở đâu:** giả định cơ sở dữ liệu là bản gốc của mục tiêu và số liệu, OneDrive là bản chép cho AI đọc. Mục 7-2 lại ghi các dữ liệu này lưu trên OneDrive | Quyết định MUC_TIEU, SO_LIEU_BAI, SO_NGUOI_THEO_DOI có nằm trong cơ sở dữ liệu hay không | 7-2, 6-4 (2-4) |
+| 1 | **Bản gốc nằm ở đâu:** giả định cơ sở dữ liệu là bản gốc của mục tiêu và số liệu, Supabase Storage là bản chép cho AI đọc. Mục 7-2 lại ghi các dữ liệu này lưu trong Supabase Storage | Quyết định MUC_TIEU, SO_LIEU_BAI, SO_NGUOI_THEO_DOI có nằm trong cơ sở dữ liệu hay không | 7-2, 6-4 (2-4) |
 | 2 | **Đơn đăng ký là bảng riêng hay là TAI_NANG ở trạng thái chờ:** giả định tách riêng để đơn bị từ chối không lẫn vào danh sách tài năng | Thêm DON_DANG_KY, hoặc thêm trạng thái "chờ duyệt" vào TAI_NANG | UC-01, 6-1 (1-4) |
 | 3 | **Tài khoản công ty lưu chung bảng với tài năng:** giả định dùng bảng TAI_NANG với loại tài khoản là "công ty" | Cột loại tài khoản, hoặc tách thành bảng riêng | 3-1, 5-4, UC-12 前提 |
 | 4 | **6 trạng thái của bài đăng:** giả định gộp bản nháp và bài đã hẹn vào một bảng BAI_DANG có cột trạng thái. V2 cho tạo không giới hạn bản nháp nên bảng này sẽ lớn nhanh | Miền giá trị của cột trạng thái. Có tách bản nháp ra bảng riêng hay không | 5-1, 5-3 |
 | 5 | **Bài đăng và tư liệu là quan hệ nhiều – nhiều:** một bài được kèm bao nhiêu ảnh, và tư liệu có dùng lại cho nhiều bài không? | Cần bảng trung gian BAI_DANG_TU_LIEU | 6-7 (6-3, 6-4) |
 | 6 | **Thông báo cho quản lý:** một bản ghi dùng chung cho mọi quản lý, hay mỗi quản lý một bản ghi? "Đã xử lý" tính chung hay tính riêng từng người? | Cấu trúc THONG_BAO | 3-3, 6-12 (7-4), 確認46 |
-| 7 | **Chỉ dẫn cho AI, nhóm tài năng, thử thách:** đã chốt làm ([KS] 確認5, 6–8, 47). Chỉ dẫn nằm trong cơ sở dữ liệu hay vẫn là file OneDrive, và ưu tiên thế nào so với ChatGPT project. Thử thách nằm trong file hay cơ sở dữ liệu | Thêm CHI_DAN_AI, NHOM_TAI_NANG, THU_THACH và bảng trung gian tài năng – nhóm | 確認5, 6, 7, 8, 47 |
+| 7 | **Chỉ dẫn cho AI, nhóm tài năng, thử thách:** đã chốt làm ([KS] 確認5, 6–8, 47). Chỉ dẫn nằm trong cơ sở dữ liệu hay vẫn là file trong Supabase Storage, và ưu tiên thế nào so với ChatGPT project. Thử thách nằm trong file hay cơ sở dữ liệu | Thêm CHI_DAN_AI, NHOM_TAI_NANG, THU_THACH và bảng trung gian tài năng – nhóm | 確認5, 6, 7, 8, 47 |
 | 8 | **Các chỉ số của bài đăng:** phụ thuộc Upload-Post, chưa kiểm chứng với tài khoản thật | Các cột của SO_LIEU_BAI (tạm lưu dạng JSON) | 6-11 (8-7), UC-09 前提 |
 | 9 | **Thiết bị nhận thông báo đẩy:** công nghệ chưa chọn. Có thể cần bảng lưu đăng ký nhận thông báo theo từng thiết bị | Có thể thêm một entity | 8, 6-12 (6-1) |
-| 10 | **Cấu trúc file trên OneDrive:** tên file, định dạng, cách AI ghi thêm vào file bộ nhớ mà không ghi đè phần quản lý đã sửa. Bên phát triển sẽ gửi mẫu file kinh nghiệm đăng bài | HO_SO_TAI_NANG, TAI_LIEU_CHUNG | 7-5, 6-5 (3-2), UC-02 前提 |
+| 10 | **Cấu trúc file trong Supabase Storage:** tên file, định dạng, cách AI ghi thêm vào file bộ nhớ mà không ghi đè phần quản lý đã sửa. Bên phát triển sẽ gửi mẫu file kinh nghiệm đăng bài | HO_SO_TAI_NANG, TAI_LIEU_CHUNG | 7-5, 6-5 (3-2), UC-02 前提 |
 | 11 | **Thời gian giữ và xóa** cho từng loại dữ liệu (mục 5), kể cả đơn bị từ chối. Tài năng rời đi: 6 tháng ([KS] 確認55) | Thiết kế việc xóa tự động và lưu trữ | 7-3, 9-3, 9-4, [KS] 確認55 |
 | 12 | **Dữ liệu cá nhân gửi cho dịch vụ ngoài:** gửi những trường nào cho OpenAI, Upload-Post, fal.ai, cổng thanh toán? V2 thêm ngày sinh để AI biết tuổi, nên cần quyết gửi ngày sinh hay chỉ tuổi | Cần đánh dấu trường nhạy cảm | 10-2, 10-3, UC-01 前提 |
 | 13 | **Mã tài năng trên Upload-Post được tạo lúc nào:** khi duyệt đơn, khi thanh toán, hay khi bấm kết nối | Thời điểm có giá trị của cột ma_upload_post | 6-10 (8-2), UC-01 |

@@ -1,6 +1,6 @@
 # 7-6 Nhật ký xem thông tin
 
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Đối chiếu nguồn hiện hành — 20/11/2026
 
@@ -46,7 +46,7 @@ Quản lý đọc được thông tin cá nhân và hội thoại của tài nă
 | Ghi nhật ký lỗi | Không hiện dữ liệu của tài năng. Không có nhật ký thì không cho xem | [Đề xuất nội bộ] |
 | Tải lại trang, hoặc chuyển qua lại giữa các thẻ | Mỗi lần mở là một dòng | [Đề xuất nội bộ] |
 | Xem trên điện thoại | Ghi như trên máy tính | [Đề xuất nội bộ] |
-| Xem file trực tiếp trên OneDrive | Không ghi được vì không đi qua hệ thống. Ghi rõ điều này trong hướng dẫn quản lý | File 04 |
+| Xem file trực tiếp ngoài hệ thống | Không ghi được vì không đi qua hệ thống. Ghi rõ điều này trong hướng dẫn quản lý | File 04 |
 | Mở M-10 (cài đặt) hoặc M-02 (thông báo) | Không ghi | ⚠ [Đề xuất nội bộ], 確認44 chỉ nêu thông tin, hội thoại, kết quả |
 
 ## Quy tắc và giá trị

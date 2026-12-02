@@ -1,9 +1,9 @@
 {
-  "snapshot_date": "2026-11-26",
+  "snapshot_date": "2026-12-02",
   "source_root": "source_requiments",
   "catalog": "TAI_LIEU_NGUON.md",
   "file_count": 23,
-  "notice": "23 tệp; QA26/11 93Close/7Open (kiểm đếm trực tiếp); KS sống đổi, KS24 là snapshot cũ, không còn trùng byte. Thay đổi tài liệu theo phản hồi; không tự cấp G7/G8.",
+  "notice": "23 tệp trong kiểm kê; QA02/12 146 câu: 102Close/44Open (39 câu Open đã có trả lời FCP 02/12). Thay đổi tài liệu theo phản hồi; không tự cấp G7/G8.",
   "files": [
     {
       "path": "source_requiments/16112026/AI育成OS_概要要件定義書_v2.docx",
@@ -56,8 +56,8 @@
     },
     {
       "path": "source_requiments/Q&A/AI-Talent-OS_Q&A表.xlsx",
-      "bytes": 264936,
-      "sha256": "289f6964364caccd63593ab8555b1ebdc1ecc8d3fd668a7dbaa07b3bbf2ac7cf",
+      "bytes": 421153,
+      "sha256": "752d210f56721ea889bd2e1350c28b5504e264549f0f035b0e73a7cdaa09b932",
       "comparison_18nov": "unchanged",
       "sheets": [
         "Q&A",
@@ -86,14 +86,20 @@
           "bytes": 246498,
           "snapshot_date": "2026-11-25",
           "retrieval": "docs/requirement-review/corrections-2026-11-19/qa-ks-26nov-source-inventory-before.json"
+        },
+        {
+          "sha256": "289f6964364caccd63593ab8555b1ebdc1ecc8d3fd668a7dbaa07b3bbf2ac7cf",
+          "bytes": 264936,
+          "snapshot_date": "2026-11-26",
+          "retrieval": "git show HEAD:source_requiments/Q&A/AI-Talent-OS_Q&A表.xlsx"
         }
       ],
-      "checked_at": "2026-11-26T13:26:37+07:00",
-      "checked_by": "Codex",
-      "comparison_current": "So git HEAD: QA203 ô; KS15 ô; đủ5sheet; chi tiết qa-ks-update-2026-11-26.json",
-      "previous_sha256": "388b9264fe884a25956ef56523a64d597af6a939766b826cabb31b67c16f6554",
+      "checked_at": "2026-12-02T07:18:31+00:00",
+      "checked_by": "Claude",
+      "comparison_current": "So git HEAD: Q&A thêm No.102–147, sửa No.51/69–77/87/88/98/99/101; デザインFB thêm 41 dòng; 保留/お知らせ/追加要件 không đổi",
+      "previous_sha256": "289f6964364caccd63593ab8555b1ebdc1ecc8d3fd668a7dbaa07b3bbf2ac7cf",
       "received_at": "2026-11-23T09:11:28+07:00",
-      "source_review_ref": "docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md"
+      "source_review_ref": "docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md"
     },
     {
       "path": "source_requiments/Q&A/要件定義確認シート_AI育成OS.xlsx",

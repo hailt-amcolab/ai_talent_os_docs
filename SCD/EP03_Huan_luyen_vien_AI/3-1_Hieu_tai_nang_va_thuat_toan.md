@@ -1,5 +1,21 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Thứ tự ưu tiên chỉ thị AI
+
+Khi chỉ thị AI ở các tầng trùng nhau: theo Talent > theo カテゴリー (nhóm) > toàn bộ. Giữa các nhóm của cùng một Talent: theo thứ tự nhóm Manager đặt cho từng Talent (No.99, dự kiến).
+
+**Phần còn mở/giới hạn:** No.99 vẫn Open: chưa nhận kết quả xác nhận アデッソ ngày 27/11; ngày 01/12 AMCOLAB hỏi thêm (gắn nhiều nhóm; đặt thứ tự ở M-11 theo Talent hay ở M-13 chung; thứ tự mặc định là thứ tự lúc gắn). Ghi chú thiết kế "chỉ thị đã lưu dùng từ lời nhắn và bản nháp ngày hôm sau" (デザインFB mục SEQ 3) là đội suy ra từ YK3 0.3 §2-4-14, chưa có xác nhận khách. Màn xem chỉ thị cuối cùng được áp dụng (mục SEQ 24) là đề xuất giao diện mới, chưa vào phạm vi.
+
+Căn cứ: QA `Q&A!A107:J107 (No.107); Q&A!A99:J99 (No.99)`; `EV-1379` / `DEC-0041`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- DELIVERY24112026 -->
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Cập nhật nguồn24/11 — đối chiếu25/11/2026
 
@@ -9,7 +25,7 @@ Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên d
 
 G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ thị, khen, đề xuất và ghi tiến độ Challenge, nhập chỉ thị qua hội thoại M-17 trong phạm vi; dữ liệu trong DB có backup; Adesso trả token và chỉnh prompt; không bảo đảm phán đoán đúng. J101 là phân vai NỘI BỘ25/11: OS nhập dữ liệu dịch vụ ngoài; agent quyết định giờ rồi ghi lịch để OS thực thi.
 
-**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); OneDrive không chứa media, chỉ còn bản xuất hồ sơ/chỉ thị/số liệu. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
+**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); Không có OneDrive: hồ sơ, chỉ thị, số liệu nằm trong Postgres. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
 
 <!-- /DELIVERY24112026 -->
 
@@ -66,7 +82,7 @@ Ghép lời nhắc (prompt) gửi OpenAI theo thứ tự ưu tiên từ cao xu�
 5. **Kết quả:** tóm tắt kết quả gần đây do hệ thống tính (8-7).
 6. **Hội thoại gần đây:** các tin nhắn gần nhất trong giới hạn độ dài.
 
-Nội dung 2–4 lấy từ bản đọc buổi sáng (2-1). Trong ngày không đọc lại OneDrive cho mỗi tin nhắn.
+Nội dung 2–4 lấy từ bản đọc buổi sáng (2-1). Trong ngày không đọc lại hồ sơ từ kho cho mỗi tin nhắn.
 
 ## Luồng lỗi và trường hợp biên
 

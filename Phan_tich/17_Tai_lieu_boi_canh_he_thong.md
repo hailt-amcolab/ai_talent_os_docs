@@ -53,7 +53,7 @@ flowchart LR
   end
 
   CG["ChatGPT<br/>(quản lý nhập thông tin)"]
-  OD["Microsoft 365 / OneDrive<br/>(thư mục từng tài năng)"]
+  OD["Supabase Storage<br/>(thư mục từng tài năng)"]
   AI["OpenAI API"]
   UP["Upload-Post"]
   SNS["Instagram · TikTok · YouTube"]
@@ -102,8 +102,8 @@ Mọi dịch vụ ngoài đều do アデッソ ký hợp đồng đứng tên m
 | OpenAI | Hội thoại với AIコーチ, tạo bản nháp, tổng kết | Hai chiều | Bật cài đặt không cho dùng dữ liệu gửi lên để huấn luyện | EP03, EP04 |
 | fal.ai (Kling) | Tạo video từ ảnh hoặc video | Hai chiều | Đã kiểm thử: chi phí thấp, video người Nhật đẹp | EP05 |
 | GMO Payment Gateway | Thu phí qua nhà mạng và thẻ | Hai chiều | Thu được số tiền thay đổi mỗi tháng hay không: chờ 確認49 (mục cần xác nhận số 49). Hệ thống không giữ thông tin thẻ | EP08 |
-| Microsoft 365 / OneDrive | Lưu thông tin tài năng, kiến thức nghề, kết quả (ảnh, video ở Supabase Storage từ 30/11/2026) | Hai chiều | Dùng Microsoft 365 hiện có của アデッソ | EP02, EP05, EP07 |
-| ChatGPT | Quản lý trò chuyện để nhập thông tin tài năng vào OneDrive | Qua MCP (御見積書 前提条件 A4, Q&A No.45); cách ghi vào OneDrive chưa chứng minh (S02-01, rủi ro RT02) | Khoảng 5 người dùng. Phía ChatGPT ai thiết lập: câu hỏi C4 | EP02 |
+| Microsoft 365 / Supabase Storage | Lưu thông tin tài năng, kiến thức nghề, kết quả (ảnh, video ở Supabase Storage từ 30/11/2026) | Hai chiều | Dùng Microsoft 365 hiện có của アデッソ | EP02, EP05, EP07 |
+| ChatGPT | Quản lý trò chuyện để nhập thông tin tài năng vào Postgres (qua MCP) | Qua MCP (御見積書 前提条件 A4, Q&A No.45); cách ghi chưa chứng minh (OneDrive bỏ 02/12/2026) (S02-01, rủi ro RT02) | Khoảng 5 người dùng. Phía ChatGPT ai thiết lập: câu hỏi C4 | EP02 |
 | Thông báo đẩy | Gửi thông báo về điện thoại tài năng | Ra | Chưa chọn cơ chế (§8): câu hỏi C6 | EP09 |
 | Dịch vụ gửi thư | Thư mật khẩu tạm, thư từ chối, thư đặt lại mật khẩu | Ra | Chức năng 1-4 cần dịch vụ này nhưng §8 không có: câu hỏi C1 | EP01 |
 | Vercel, Supabase, Xserver VPS | Chạy hệ thống | — | Dùng tài khoản アデッソ đang có, Vercel và Supabase phải lên gói trả phí | EP10 |
@@ -118,7 +118,7 @@ Nếu Upload-Post không làm được chức năng nào, cách thay thế sẽ 
 
 | Dữ liệu | Nơi lưu | Ai xem được | Nguồn |
 |---|---|---|---|
-| Thông tin tài năng, mục tiêu, kiến thức nghề, kết quả | OneDrive, thư mục từng tài năng | Quản lý; AIコーチ (chỉ của tài năng đó) | §7-2 |
+| Thông tin tài năng, mục tiêu, kiến thức nghề, kết quả | Supabase Storage, thư mục từng tài năng | Quản lý; AIコーチ (chỉ của tài năng đó) | §7-2 |
 | Ảnh, video | Supabase Storage private (quyết định người dùng 30/11/2026) | Chính tài năng đó và quản lý | §7-2 |
 | Hội thoại với AIコーチ | Cơ sở dữ liệu của hệ thống | Chính tài năng đó và quản lý | §7-2 |
 | Thông tin thanh toán | GMO | Hệ thống không giữ thông tin thẻ | §7-2, §10-2 |
@@ -180,7 +180,7 @@ Chi tiết ở file 16 mục 3.
 | C1 | Dùng dịch vụ gửi thư nào |
 | C6 | Dùng cơ chế thông báo đẩy nào |
 | C4 | Phía ChatGPT do ai thiết lập và vận hành |
-| C2 | ~~Nơi lưu tạm ảnh và video trước khi chuyển vào OneDrive~~ Hết hiệu lực: ảnh, video lưu lâu dài ở Supabase Storage (quyết định người dùng 30/11/2026); còn mở chính sách xóa media cũ |
+| C2 | ~~Nơi lưu tạm ảnh và video trước khi chuyển vào Supabase Storage~~ Hết hiệu lực: ảnh, video lưu lâu dài ở Supabase Storage (quyết định người dùng 30/11/2026); còn mở chính sách xóa media cũ |
 | 確認49 | GMO có thu được số tiền thay đổi mỗi tháng không |
 | 確認9 | Ai kết nối mạng xã hội với Upload-Post |
 | A10 | Chọn bộ mã màn hình nào làm bộ chính thức |

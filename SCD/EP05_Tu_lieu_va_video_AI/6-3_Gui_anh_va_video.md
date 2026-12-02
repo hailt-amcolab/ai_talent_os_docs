@@ -1,5 +1,29 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Đăng tự động, đổi chủ đề và kết thúc kỳ
+
+Đăng tự động tạo bài từng ngày, không tạo trước cho cả kỳ (vì chủ đề có thể đổi giữa chừng). Đổi chủ đề giữa kỳ: bài đã đặt lịch giữ chủ đề cũ, bài tạo sau dùng chủ đề mới. Đăng hằng ngày (T-09): Talent đổi được chủ đề đã chọn cho tới khi 投稿案 (bản nháp) được 採用 và đặt lịch; sau đó không đổi (phương án C). Hết kỳ, T-10 hiện 「自動投稿の期間が終わりました」 kèm số bài đã đăng, giữ chủ đề và ảnh cũ, có nút 「もう一度設定する」 (đặt lại) (phương án A).
+
+**Phần còn mở/giới hạn:** Ngày trả lời của No.104/105 chưa rõ. No.119/120 vẫn ghi Open ở cột Status.
+
+Căn cứ: QA `Q&A!A104:J104 (No.104); Q&A!A105:J105 (No.105); Q&A!A119:J119 (No.119); Q&A!A120:J120 (No.120)`; `EV-1377` / `DEC-0039`.
+
+### Hội thoại, sửa bản nháp và gợi ý video
+
+ホーム T-09 hiện 「動画の案」 (gợi ý video) trong khung riêng, bấm mở T-14; app báo việc tạo video có phí (họp 27/11). Từ T-12 bấm 「AIコーチに直しを依頼」 sang T-11: hội thoại hiện 投稿案 cần sửa (văn bản và hashtag); AI sửa ghi đè 投稿案 gốc, không thêm bản mới; quay lại T-12 bằng nút ④「投稿案を見る」, nút này hiện cả khi AI vừa sửa xong. Khi AI đề xuất チャレンジ (thử thách) ở T-11 có hai nút 「やってみる」「今回はやめておく」, vẫn gõ trả lời được. Talent tự sửa văn bản ở T-12: giới hạn ký tự lấy mức nhỏ nhất trong các SNS đã nối, có bộ đếm. T-11 có nút ảnh: chụp bằng camera và đưa thẳng vào hội thoại; không gửi video hay PDF. Ảnh gửi qua hội thoại lưu làm tư liệu đăng bài như ảnh gửi ở T-13, cùng giới hạn số lượng và dung lượng.
+
+**Phần còn mở/giới hạn:** No.102/132 dẫn 要件定義書 0.4版 (T-09 ❻, mục 2-4-4); bản 0.4 chưa có trong source_requiments (mới có 0.3 ở 24112026/). Khách sẽ bổ sung T-11/T-12 theo No.109 — cần kiểm khi nhận bản mới. Giới hạn ký tự cụ thể từng SNS phải lấy từ tài liệu chính thức của SNS. Cột Status của các số FCP 02/12 vẫn Open.
+
+Căn cứ: QA `Q&A!A102:J102 (No.102); Q&A!A109:J109 (No.109); Q&A!A121:J121 (No.121); Q&A!A122:J122 (No.122); Q&A!A132:J132 (No.132)`; `EV-1380` / `DEC-0042`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- DELIVERY24112026 -->
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Cập nhật nguồn24/11 — đối chiếu25/11/2026
 
@@ -67,7 +91,7 @@ Tài năng chọn ảnh, video trong máy hoặc chụp ngay rồi gửi. Quá d
 | Ảnh HEIC của iPhone | Đổi sang JPEG trên worker | [Đề xuất nội bộ] |
 | Bài ảnh mà gửi thêm video, hoặc ngược lại | Hỏi tài năng muốn đổi loại bài không (4-1, B2) | [Đề xuất nội bộ] |
 | Bản nháp đã chấp nhận | Không gắn thêm được (S04-09) | 4-3 |
-| Lưu sang OneDrive lỗi | Vẫn dùng được bản trên Supabase để đăng; 6-4 thử lại | §9-3 |
+| Lưu vào Supabase Storage lỗi | Vẫn dùng được bản đã tải lên để đăng; 6-4 thử lại | §9-3 |
 
 ## Quy tắc và giá trị
 
@@ -129,4 +153,4 @@ Câu hỏi gửi khách, đề xuất và kiểm tra phạm vi của cả EP05: 
 ## Quyết định từ Q&A (bản ngày 15/11/2026)
 
 - Quyền làm thay theo GJ xác nhận27/QA No.43 chỉ dành tài khoản công ty. CR-09 cũ không còn là căn cứ cho Manager gửi thay Talent thường; thao tác office từ quản trị hay app còn No.66, không chốt hộ màn từ CR cũ.
-- Q&A No.8 (19/11: Supabase hoặc OneDrive), CR-10: từ 30/11/2026 ảnh, video lưu lâu dài ở Supabase Storage private (quyết định người dùng); không chuyển sang OneDrive. fal.ai và Upload-Post lấy tệp bằng signed URL có hạn. Không cần liên kết công khai của OneDrive. [YK2] §6-7 6-4 còn ghi OneDrive, cần báo khách.
+- Q&A No.8 (19/11: Supabase hoặc OneDrive), CR-10: từ 30/11/2026 ảnh, video lưu lâu dài ở Supabase Storage private (quyết định người dùng); không chuyển sang OneDrive. fal.ai và Upload-Post lấy tệp bằng signed URL có hạn. [YK2] §6-7 6-4 còn ghi OneDrive; khách chốt 02/12/2026 không dùng OneDrive (chờ văn bản).

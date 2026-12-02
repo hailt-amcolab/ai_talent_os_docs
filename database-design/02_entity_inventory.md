@@ -1,6 +1,6 @@
 # 02. Danh mục thực thể
 
-> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
+> **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 ## 1. Ranh giới dữ liệu
 
@@ -9,7 +9,7 @@ Theo QA `Q&A!G101:H101`: DB lưu mọi dữ liệu nghiệp vụ cho agent đọ
 | Dữ liệu | Nơi lưu | Trong DB có gì |
 |---|---|---|
 | Hồ sơ, định hướng, sở thích, sở trường, mục tiêu tương lai, know-how, chỉ thị cho AI, điều AI học được, thử thách | DB (QA101) | Hồ sơ, chỉ thị và lịch sử phiên bản đã có bảng (`talent_profiles`, `ai_instructions` + `_versions`); điều AI học được, thử thách: thiết kế đích ở 10 |
-| Bản gốc ảnh và video | Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi [QA] No.8 G9/H 9,19/11) | `media_assets` hiện thiên OneDrive; cần thiết kế tham chiếu provider/vòng đời URL, chưa sửa schema |
+| Bản gốc ảnh và video | Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi [QA] No.8 G9/H 9,19/11) | `media_assets` đã bỏ cột OneDrive; cần thiết kế tham chiếu provider/vòng đời URL |
 | Hội thoại với AI coach | Hệ thống; QA101/YK3 P612 | `agent_conversations`/`agent_session_items` cho agent; `coach_messages` legacy. Không ghi trùng cùng transcript. |
 | Mục tiêu người theo dõi | Nhập ở màn quản trị ([YK2] §6-4 2-4) | Bản chính trong DB (`follower_goals`), dùng để hiện và kiểm đạt mục tiêu |
 | Số liệu bài đăng, số người theo dõi | Lấy về hệ thống mỗi ngày ([YK2] §6-11 8-7) | Ảnh chụp số liệu theo ngày (`follower_snapshots`, `post_metric_snapshots`); quản lý xem ở màn quản trị và tải CSV |
@@ -57,7 +57,7 @@ Kiểu dữ liệu, giá trị mặc định và ràng buộc chi tiết ở `04
 |---|---|---|
 | Quản lý | người dùng Auth, đang hoạt động hay đã vô hiệu, ai tạo | 1 người dùng Auth – 1 quản lý |
 | Đơn đăng ký | tên, email, ngày sinh, trạng thái (chờ, đã duyệt, đã từ chối), ai quyết, lúc nào | 0..1 đơn – 1 tài năng (khi được duyệt); nhiều đơn – 0..1 quản lý quyết |
-| Tài năng | người dùng Auth, loại (tài năng, tài khoản công ty), tên hiển thị, ngày sinh, trạng thái, có cần duyệt bài, có đang dừng đăng tự động, thư mục OneDrive, hồ sơ Upload-Post | 1 người dùng Auth – 1 tài năng; 1 tài năng – 0..1 đăng ký thanh toán, N tài khoản mạng xã hội, 3 mục tiêu, N tin nhắn, N bài, N tư liệu, N lần tạo video, N thông báo, N máy nhận push |
+| Tài năng | người dùng Auth, loại (tài năng, tài khoản công ty), tên hiển thị, ngày sinh, trạng thái, có cần duyệt bài, có đang dừng đăng tự động, hồ sơ Upload-Post (thư mục OneDrive đã bỏ) | 1 người dùng Auth – 1 tài năng; 1 tài năng – 0..1 đăng ký thanh toán, N tài khoản mạng xã hội, 3 mục tiêu, N tin nhắn, N bài, N tư liệu, N lần tạo video, N thông báo, N máy nhận push |
 | Đăng ký thanh toán | mã thành viên ở công ty thanh toán, lúc đăng ký | 1 tài năng (chỉ loại `talent`) – 0..1 |
 | Tài khoản mạng xã hội | mạng, mã tài khoản ở mạng, trạng thái kết nối | 1 tài năng – N (mỗi mạng một tài khoản, [KS] 確認10) |
 | Mục tiêu | mạng, số người theo dõi mục tiêu, hạn đạt, lúc đạt | 1 tài năng – 1 mục tiêu cho mỗi mạng |
@@ -67,7 +67,7 @@ Kiểu dữ liệu, giá trị mặc định và ràng buộc chi tiết ở `04
 | Bài đăng | trạng thái, chú thích, hashtag, hướng dẫn chụp, kịch bản video, giờ đăng, có gửi duyệt, phát hiện từ cấm, lý do hủy | 1 tài năng – N; 0..1 chủ đề; 0..1 bài gốc (bản sửa qua AI); N tư liệu qua `post_media`; N quyết định duyệt; tối đa 1 việc đăng cho mỗi mạng |
 | Quyết định duyệt | duyệt hay trả lại, lý do, quản lý, lúc quyết | 1 bài – N; 1 quản lý – N |
 | Việc đăng lên một mạng | mạng, tài khoản mạng xã hội, trạng thái ở Upload-Post (gửi lịch, hủy lịch, kết quả đăng), lý do lỗi, mã bài trên mạng, lúc đăng | 1 bài – 1 cho mỗi mạng; 1 việc đăng – N ảnh chụp số liệu |
-| Tư liệu | loại (ảnh, video), nguồn (tải lên, AI tạo), người tải (tài năng hay quản lý), khóa object Supabase Storage (schema hiện còn mã tệp OneDrive và đường dẫn tạm, sửa theo P-24), định dạng, dung lượng | 1 tài năng – N; N bài qua `post_media`; N lần tạo video qua `video_generation_inputs` |
+| Tư liệu | loại (ảnh, video), nguồn (tải lên, AI tạo), người tải (tài năng hay quản lý), khóa object Supabase Storage (đã bỏ mã tệp OneDrive; còn đường dẫn tạm, sửa theo P-24), định dạng, dung lượng | 1 tài năng – N; N bài qua `post_media`; N lần tạo video qua `video_generation_inputs` |
 | Lần tạo video | loại video, trạng thái, có được đếm không, ai yêu cầu, video kết quả | 1 tài năng – N; N ảnh nguồn; 0..1 tư liệu kết quả |
 | Ảnh chụp người theo dõi | ngày, số người theo dõi | 1 tài khoản mạng xã hội – 1 mỗi ngày |
 | Ảnh chụp số liệu bài | ngày, số liệu (JSONB) | 1 việc đăng – 1 mỗi ngày |

@@ -6,7 +6,7 @@ Hướng dẫn dựng phần đăng bài qua Upload-Post:
 - hủy lịch, dừng đăng tự động, báo đăng lỗi và mất kết nối (7-2, 7-5, 8-5, 8-6);
 - lấy số liệu mỗi ngày và khung giờ tương tác (8-7, 8-9, 3-10).
 
-Ca kiểm thử ở [CA_KIEM_THU_VI.md](CA_KIEM_THU_VI.md) (viết tắt **CK**). Đăng nhập, phiên, quyền ở [../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md](../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md); thông báo push ở [../pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md](../pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md); nơi lưu ảnh, video ở [../KIEN_TRUC_LUU_TRU_SUPABASE.md](../KIEN_TRUC_LUU_TRU_ONEDRIVE_VA_SUPABASE.md).
+Ca kiểm thử ở [CA_KIEM_THU_VI.md](CA_KIEM_THU_VI.md) (viết tắt **CK**). Đăng nhập, phiên, quyền ở [../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md](../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md); thông báo push ở [../pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md](../pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md); nơi lưu ảnh, video ở [../KIEN_TRUC_LUU_TRU_SUPABASE.md](../KIEN_TRUC_LUU_TRU_SUPABASE.md).
 
 **Đọc trước:**
 - [TECH_STACK_VA_CAU_TRUC_DU_AN.md](../TECH_STACK_VA_CAU_TRUC_DU_AN.md): chỗ đặt mã, worker, mẫu outbox;

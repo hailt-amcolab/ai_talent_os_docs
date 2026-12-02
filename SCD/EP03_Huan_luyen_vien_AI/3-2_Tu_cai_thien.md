@@ -1,5 +1,5 @@
 <!-- DELIVERY24112026 -->
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Cập nhật nguồn24/11 — đối chiếu25/11/2026
 
@@ -9,7 +9,7 @@ Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên d
 
 G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ thị, khen, đề xuất và ghi tiến độ Challenge, nhập chỉ thị qua hội thoại M-17 trong phạm vi; dữ liệu trong DB có backup; Adesso trả token và chỉnh prompt; không bảo đảm phán đoán đúng. J101 là phân vai NỘI BỘ25/11: OS nhập dữ liệu dịch vụ ngoài; agent quyết định giờ rồi ghi lịch để OS thực thi.
 
-**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); OneDrive không chứa media, chỉ còn bản xuất hồ sơ/chỉ thị/số liệu. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
+**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); Không có OneDrive: hồ sơ, chỉ thị, số liệu nằm trong Postgres. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
 
 <!-- /DELIVERY24112026 -->
 
@@ -47,7 +47,7 @@ Căn cứ: `M19:27;T19:16;BF19:18` (T19=SD-T19, M19=SD-M19; số sau dấu hai c
 
 | R1 | R2 | R3 | R4 | R5 | R6 | R7 | R8 | R9 |
 |---|---|---|---|---|---|---|---|---|
-| ✅ | ✅ | ⚠ đội đề xuất | ⚠ tham số | ⚠ đội đề xuất | ✅ không cần màn | ⚠ ghi OneDrive (2-2) | ⚠ đội đề xuất | ⚠ 2-1, 8-7 |
+| ✅ | ✅ | ⚠ đội đề xuất | ⚠ tham số | ⚠ đội đề xuất | ✅ không cần màn | ⚠ ghi Postgres (không OneDrive) | ⚠ đội đề xuất | ⚠ 2-1, 8-7 |
 
 ## Mục đích
 
@@ -66,7 +66,7 @@ Kết quả và hội thoại đến hôm qua được dùng cho tin nhắn, ch�
 |---|---|---|
 | File vượt giới hạn độ dài | AI viết lại thành bản tóm tắt gọn hơn, giữ các mục | [Đề xuất nội bộ] |
 | Quản lý sửa file cùng lúc (eTag khác) | Đọc lại rồi cập nhật lại; không đè mất phần quản lý sửa | [Đề xuất nội bộ] |
-| Ghi OneDrive lỗi | Giữ bản mới trong cơ sở dữ liệu, ghi lại vào lần sau | §9-3 |
+| Lỗi ghi hồ sơ | Giữ bản mới trong cơ sở dữ liệu, thử lại sau | §9-3 |
 | Không có gì mới | Không ghi | [Đề xuất nội bộ] |
 
 ## Quy tắc và giá trị

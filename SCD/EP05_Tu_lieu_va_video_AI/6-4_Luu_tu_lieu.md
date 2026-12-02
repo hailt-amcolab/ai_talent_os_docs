@@ -1,5 +1,21 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Hội thoại, sửa bản nháp và gợi ý video
+
+ホーム T-09 hiện 「動画の案」 (gợi ý video) trong khung riêng, bấm mở T-14; app báo việc tạo video có phí (họp 27/11). Từ T-12 bấm 「AIコーチに直しを依頼」 sang T-11: hội thoại hiện 投稿案 cần sửa (văn bản và hashtag); AI sửa ghi đè 投稿案 gốc, không thêm bản mới; quay lại T-12 bằng nút ④「投稿案を見る」, nút này hiện cả khi AI vừa sửa xong. Khi AI đề xuất チャレンジ (thử thách) ở T-11 có hai nút 「やってみる」「今回はやめておく」, vẫn gõ trả lời được. Talent tự sửa văn bản ở T-12: giới hạn ký tự lấy mức nhỏ nhất trong các SNS đã nối, có bộ đếm. T-11 có nút ảnh: chụp bằng camera và đưa thẳng vào hội thoại; không gửi video hay PDF. Ảnh gửi qua hội thoại lưu làm tư liệu đăng bài như ảnh gửi ở T-13, cùng giới hạn số lượng và dung lượng.
+
+**Phần còn mở/giới hạn:** No.102/132 dẫn 要件定義書 0.4版 (T-09 ❻, mục 2-4-4); bản 0.4 chưa có trong source_requiments (mới có 0.3 ở 24112026/). Khách sẽ bổ sung T-11/T-12 theo No.109 — cần kiểm khi nhận bản mới. Giới hạn ký tự cụ thể từng SNS phải lấy từ tài liệu chính thức của SNS. Cột Status của các số FCP 02/12 vẫn Open.
+
+Căn cứ: QA `Q&A!A102:J102 (No.102); Q&A!A109:J109 (No.109); Q&A!A121:J121 (No.121); Q&A!A122:J122 (No.122); Q&A!A132:J132 (No.132)`; `EV-1380` / `DEC-0042`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- QA26112026 -->
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 
@@ -55,7 +71,7 @@ Căn cứ: QA `Q&A!A38:J38 (No.37); Q&A!A100:J100 (No.100)`; `EV-1351` / `DEC-00
 
 ## Đối chiếu nguồn hiện hành — 20/11/2026
 
-Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). OneDrive không chứa media.
+Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). Không dùng OneDrive (khách chốt 02/12/2026).
 
 Không tự chuyển kho lưu. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19.
 
@@ -78,12 +94,12 @@ Căn cứ: `T19:19;BF19:11,18;GJ19:14` (T19=SD-T19, M19=SD-M19; số sau dấu h
 
 ## Mục đích
 
-Lưu ảnh, video đã gửi vào Supabase Storage private, theo tài năng (quyết định người dùng 30/11/2026); [YK2] §6-7 6-4 ghi OneDrive, cần báo khách. Tài năng xem danh sách trong ứng dụng và dùng lại về sau. Video tự làm được lưu thì mỗi ngày lấy một cái, theo thứ tự lưu, làm thành bản nháp (§6-7 chức năng 6-4).
+Lưu ảnh, video đã gửi vào Supabase Storage private, theo tài năng (quyết định người dùng 30/11/2026); [YK2] §6-7 6-4 ghi OneDrive; khách chốt 02/12/2026 không dùng OneDrive (chờ văn bản). Tài năng xem danh sách trong ứng dụng và dùng lại về sau. Video tự làm được lưu thì mỗi ngày lấy một cái, theo thứ tự lưu, làm thành bản nháp (§6-7 chức năng 6-4).
 
 ## Luồng chính
 
 **A. Lưu**
-1. Nhận việc từ 6-3 (và từ 5-1 với video AI). Tệp đã nằm trong Supabase Storage (`talent-media/talents/<talent_id>/assets/<asset_id>/…`, khóa do máy chủ sinh); kiểm kích thước, loại, hash rồi đánh dấu tư liệu sẵn sàng. Không chép sang OneDrive.
+1. Nhận việc từ 6-3 (và từ 5-1 với video AI). Tệp đã nằm trong Supabase Storage (`talent-media/talents/<talent_id>/assets/<asset_id>/…`, khóa do máy chủ sinh); kiểm kích thước, loại, hash rồi đánh dấu tư liệu sẵn sàng. Không chép sang kho khác.
 2. Tạo ảnh thu nhỏ cho danh sách, lưu cùng bucket. Ghi khóa object và hash.
 
 **B. Dùng lại**
@@ -101,7 +117,7 @@ Lưu ảnh, video đã gửi vào Supabase Storage private, theo tài năng (quy
 | Supabase Storage lỗi | Tạm ngưng tải lên/đăng cần tệp, báo lỗi, thử lại qua hàng đợi; không chuyển sang kho khác | §9-3 |
 | Tệp tải dở hoặc không gắn bản ghi | Dọn sau khoảng chờ, chỉ khi không còn việc nào dùng | [Đề xuất nội bộ] |
 | Media cũ chiếm dung lượng | Không xóa chỉ vì bài đã đăng. Chính sách xóa media cũ còn mở (thay S05-03, C2 cũ); tư liệu của khoảng 自動投稿 chưa hết hoặc còn lịch thì không xóa | [GJ] việc 9, [KS] 確認25 |
-| Tài năng muốn xóa tư liệu | Không có trong ứng dụng; cách quản lý xóa trên Supabase cần thiết kế (S05-02 cũ ghi xóa trong OneDrive) | S05-02 |
+| Tài năng muốn xóa tư liệu | Không có trong ứng dụng; cách quản lý xóa trên Supabase cần thiết kế (S05-02 cũ ghi xóa trong OneDrive; nay chỉ còn Supabase Storage) | S05-02 |
 | Video tự làm trong hàng chờ bị dùng tay trước | Bỏ khỏi hàng chờ | [Đề xuất nội bộ] |
 | Hết video tự làm | Không tạo bản nháp thêm; chỉ 3 chủ đề | B4 |
 
@@ -109,7 +125,7 @@ Lưu ảnh, video đã gửi vào Supabase Storage private, theo tài năng (quy
 
 | Quy tắc | Giá trị | Loại | Nguồn |
 |---|---|---|---|
-| Nơi lưu chính thức | Supabase Storage private, bản gốc lâu dài | Chốt (quyết định người dùng 30/11/2026) | [QA] No.8; [YK2] §6-7, §7-2 còn ghi OneDrive |
+| Nơi lưu chính thức | Supabase Storage private, bản gốc lâu dài | Chốt (quyết định người dùng 30/11/2026) | [QA] No.8; [YK2] §6-7, §7-2 còn ghi OneDrive; khách chốt 02/12/2026 không dùng OneDrive |
 | Ai xem được | Tài năng đó và quản lý | Chốt | §7-2 |
 | Video tự làm | 1 video mỗi ngày, theo thứ tự lưu | Giả định (確認32) | §6-7 |
 | Xóa media cũ | Chưa chốt (không còn bản tạm 7 ngày) | Còn mở | [GJ] việc 9 |
@@ -129,7 +145,7 @@ Supabase Storage (bucket private; video tải tiếp được bằng TUS). Worke
 
 ## Tiêu chí chấp nhận [Đề xuất nội bộ]
 
-1. Cho ảnh vừa gửi, thì tệp nằm trong bucket private của Supabase Storage dưới đúng tài năng, bản ghi tư liệu ở trạng thái sẵn sàng, và không có tệp nào được tạo trên OneDrive.
+1. Cho ảnh vừa gửi, thì tệp nằm trong bucket private của Supabase Storage dưới đúng tài năng, bản ghi tư liệu ở trạng thái sẵn sàng, và không có tệp nào được tạo ở nơi khác.
 2. Cho chọn ảnh cũ ở 送ったもの, thì gắn vào bản nháp mà không tải lên lại.
 3. Cho 2 video tự làm đã lưu, thì sáng mai có bản nháp với video lưu trước, sáng kia với video lưu sau.
 4. Cho bản nháp từ video tự làm, thì không tăng số lần tạo video.

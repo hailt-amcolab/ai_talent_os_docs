@@ -1,5 +1,45 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Phân công Manager phụ trách và chuyển giao khi vô hiệu hoá
+
+Có đơn đăng ký sử dụng mới thì báo cho mọi Manager. Manager bấm 「承認する」 (duyệt) đơn tại M-03 tự trở thành Manager phụ trách của Talent đó; đổi lại được tại M-11 タレントの詳細（設定） (chi tiết Talent, phần cài đặt). Yêu cầu duyệt bài gửi Manager phụ trách (FCP 26/11). Không có thông báo bổ sung cho Manager không phụ trách. Vô hiệu hoá một Manager đang phụ trách Talent: hộp xác nhận 「使えなくする」 bắt chọn 「新しい担当のマネージャー」 (Manager phụ trách mới); toàn bộ Talent của người đó chuyển sang người được chọn.
+
+**Phần còn mở/giới hạn:** No.87/88 đóng ngày 01/12 bằng quyết định nội bộ AMCOLAB, không phải câu trả lời của FCP hay アデッソ. Câu FCP định hỏi アデッソ (dự phòng khi Manager phụ trách nghỉ hoặc bỏ sót: hiện 「承認待ち」 cho mọi người hay gửi yêu cầu cho mọi Manager) không còn được hỏi; nguy cơ bài quá giờ vì Manager phụ trách vắng mặt cần báo khách. Ý kiến thiết kế muốn chia hai cấp quyền Manager và giới hạn xem hội thoại theo phụ trách (sheet デザインFB mục SEQ 26–27) đang 「On Hold」, không đổi quy tắc một loại quyền.
+
+Căn cứ: QA `Q&A!A87:J87 (No.87); Q&A!A88:J88 (No.88); Q&A!A138:J138 (No.138)`; `EV-1375` / `DEC-0037`.
+
+### Tài khoản, màn 設定 và khung chung của app Talent
+
+Talent không tự sửa tên, ngày sinh, ảnh đại diện; chỉ Manager đăng ký và sửa (前提 UC-02-4 (tiền đề của UC-02)). Đổi mật khẩu khi đang đăng nhập (nhập mật khẩu hiện tại và mới, quy tắc như T-04): làm nếu nằm trong ngân sách, nếu không phải báo khách trước khi làm. Có đăng xuất trong menu, có hộp xác nhận, sau đó về T-03. Nút ☰ ở T-08 mở màn 「設定」 (cài đặt) gom: đổi mật khẩu, đổi email (theo kết quả No.112), SNS の接続 (T-07), ご利用とお支払い (T-19), モモのアイコン (icon モモ), ログアウト; không có đổi hồ sơ. Bỏ nút 「SNS の接続」「ご利用とお支払い」 khỏi T-08 và bỏ nút 「SNS の接続」 khỏi T-19; mở các việc này từ 設定. Mọi màn có menu dưới (T-08, T-09, T-11, T-13, T-16, T-17) dùng header chung: tên màn bên trái, chuông (mở T-18) và ☰ (mở 設定) bên phải; header T-08 ghi 「ENTAMA」 (tên app chốt họp 27/11, chữ đặt cạnh logo). Nút của SNS đã nối ở T-07 ghi 「接続を解除」. Icon モモ chọn ở hai chỗ (nút ở T-11 và mục ở 設定); đổi thì áp dụng cho mọi chỗ hiện モモ.
+
+**Phần còn mở/giới hạn:** No.112 (Talent đổi email đăng nhập) chưa có trả lời: FCP còn hỏi アデッソ có cần đổi không và ai đổi; hiện chỉ Manager đổi email của 事務所アカウント (tài khoản văn phòng) (No.66). No.113 phụ thuộc ngân sách. Số mẫu icon モモ (đề xuất 3) và quy cách file (đề xuất PNG nền trong, vuông từ 512×512) còn chờ アデッソ.
+
+Căn cứ: QA `Q&A!A108:J108 (No.108); Q&A!A111:J111 (No.111); Q&A!A112:J112 (No.112); Q&A!A113:J113 (No.113); Q&A!A114:J114 (No.114); Q&A!A118:J118 (No.118); Q&A!A127:J127 (No.127); Q&A!A128:J128 (No.128); Q&A!A129:J129 (No.129); Q&A!A131:J131 (No.131); Q&A!A135:J135 (No.135)`; `EV-1381` / `DEC-0043`.
+
+### Đăng ký của người dưới 18 tuổi và mật khẩu tạm
+
+T-01 không có ô 「保護者の同意を得ています」 (đã có đồng ý của phụ huynh). Đồng ý của phụ huynh do アデッソ lấy khi ký hợp đồng với Talent; AI育成OS không lưu bản ghi đồng ý (họp 24/11; 前提 UC-03-8; YK 3-6). M-03 chỉ hiện tham khảo "dưới 18 tuổi" tính từ ngày sinh. Mật khẩu tạm gửi sau khi duyệt không có hạn dùng và không có nút gửi lại; mất email thì Talent dùng 「パスワードを忘れたとき」 ở màn đăng nhập.
+
+**Phần còn mở/giới hạn:** No.137 là quyết định nội bộ AMCOLAB, chưa báo khách; mật khẩu tạm không hết hạn là rủi ro bảo mật đội cần đánh giá. Thiết kế đã vẽ ô đồng ý ở T-01 và dòng đồng ý ở M-03 phải bỏ.
+
+Căn cứ: QA `Q&A!A136:J136 (No.136); Q&A!A137:J137 (No.137)`; `EV-1383` / `DEC-0045`.
+
+### Màn quản lý: số hiệu màn, danh sách, số liệu và mục tiêu
+
+Số hiệu màn quản lý theo 要件定義書; 全画面案1 (bản vẽ màn quản lý 20/11) chỉ dùng làm giao diện; số hiệu và cấu trúc màn theo 要件定義書 và 画面定義書, là chuẩn cho thiết kế, phát triển, kiểm thử, nghiệm thu. Không làm M-11 「使ってはいけない言葉が入っていた投稿の確認」 của 全画面案1 (業務要件13-2). M-14 (thêm, đổi nhóm) và M-17 (nhập chỉ thị qua hội thoại AI) của 要件定義書 làm đúng mục màn. Giá ước tính mỗi lần tạo video: ô nhập số ở màn 全体の設定 (cài đặt chung), hiển thị ở T-14, không hiện số giây. M-06 hiện người đang chờ duyệt với trạng thái 「申し込み中」 (cột trạng thái và bộ lọc); bấm mở M-03; thẻ đơn ở M-02 mở M-06 đã lọc; duyệt thì thành 利用前, từ chối thì không hiện. M-11 đổi 「今月のご利用」 thành 「月ごとのご利用」 có chọn tháng, mặc định tháng hiện tại. M-07 「SNS の接続」 hiện tên tài khoản lấy lúc nối; 接続切れ (mất kết nối) vẫn hiện tên của lần nối cuối. Mục tiêu follower giữ theo từng SNS (mặc định 1 vạn mỗi SNS, Manager đổi theo Talent); thanh tiến độ ở M-07/T-08 so với mục tiêu từng SNS; không làm mục tiêu chung. Làm nếu trong ngân sách (vượt thì báo công việc và chi phí trước khi làm): bảng số liệu theo ngày và theo SNS ở M-07 (7/30/90 ngày, phân trang, xuất CSV); thẻ chỉ xem 「タレントのアプリの設定」 ở M-11.
+
+**Phần còn mở/giới hạn:** Thiết kế Figma hiện vẽ mục tiêu chung (デザインFB mục SEQ 25) — phải sửa lại theo từng SNS. Giờ chốt số follower trong thiết kế ghi 6:00, khác ghi chú "0:00 mỗi ngày" (mục SEQ 8) — chưa quyết. Bảng theo ngày (No.139) cần job lấy số liệu mỗi ngày theo SNS, đã thuộc 業務要件6-5 nhưng phần màn có điều kiện ngân sách.
+
+Căn cứ: QA `Q&A!A110:J110 (No.110); Q&A!A139:J139 (No.139); Q&A!A140:J140 (No.140); Q&A!A142:J142 (No.142); Q&A!A143:J143 (No.143); Q&A!A144:J144 (No.144); Q&A!A145:J145 (No.145)`; `EV-1384` / `DEC-0046`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- DELIVERY24112026 -->
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Cập nhật nguồn24/11 — đối chiếu25/11/2026
 
@@ -166,7 +206,7 @@ Thư và thông báo phát ra: thư mật khẩu tạm, thư từ chối, thư �
 
 ## Ngoài phạm vi của chức năng này
 
-- Tạo thư mục OneDrive: chức năng 2-2, chạy sau khi tài năng đăng ký thanh toán.
+- Tạo thư mục OneDrive: chức năng 2-2 (bỏ 30/11/2026; không còn việc này).
 - Đăng ký thanh toán: chức năng 1-1. Hướng dẫn lần đầu: chức năng 6-2.
 - Tài khoản công ty: chức năng 1-2. Đăng nhập của quản lý: chức năng 1-6.
 - Đổi email của tài năng: không làm chức năng. 7-1 chỉ hiển thị, nên màn sửa là ngoài phạm vi. Đội hỗ trợ sửa theo yêu cầu bằng văn bản (S01-06).

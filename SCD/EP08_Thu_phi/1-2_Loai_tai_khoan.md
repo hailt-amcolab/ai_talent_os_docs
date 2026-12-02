@@ -1,3 +1,19 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### 事務所アカウント không có tạm dừng
+
+事務所アカウント không có trạng thái 一時停止 (tạm dừng) (phương án A): giữ 3 trạng thái 利用前・利用中・利用終了 như No.66. Không có 支払い待ち (chờ thanh toán) vì không đăng ký phương thức thanh toán. Cần tạm ngừng đăng thì Manager dùng 「投稿の停止」 ở M-11 như với Talent.
+
+**Phần còn mở/giới hạn:** Cột Status vẫn Open.
+
+Căn cứ: QA `Q&A!A147:J147 (No.147)`; `EV-1385` / `DEC-0047`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- QA26112026 -->
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 

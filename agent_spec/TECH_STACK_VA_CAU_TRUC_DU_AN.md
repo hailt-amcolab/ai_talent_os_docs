@@ -37,7 +37,7 @@ flowchart LR
 - **BE chỉ nhận request từ FE đã khai báo:** CORS theo `CORS_ORIGINS`, và `requireOrigin` chặn request ghi có `Origin` lạ (`src/http/app.ts`, `src/http/auth.ts`).
 - **FE chỉ có giao diện.** Không có route API, server action, middleware hay rewrite `/api`. Không đặt khóa bí mật hay logic nghiệp vụ trên Vercel.
 - **BE là nơi duy nhất** đọc/ghi dữ liệu ứng dụng, cấp quyền nghiệp vụ, giữ khóa bí mật, nhận webhook và mở `/mcp`. FE chỉ gọi Supabase Auth để giữ/làm mới phiên; đăng nhập mật khẩu đi qua BE.
-- **Supabase:** Postgres (dữ liệu nghiệp vụ), Auth, Storage (ảnh, video, bucket private, bản gốc lâu dài). Hồ sơ, chỉ thị AI, kiến thức, mục tiêu, số liệu chỉ nằm trong Postgres; hệ thống không dùng OneDrive.
+- **Supabase:** Postgres (dữ liệu nghiệp vụ), Auth, Storage (ảnh, video, bucket private, bản gốc lâu dài). Hồ sơ, chỉ thị AI, kiến thức, mục tiêu, số liệu chỉ nằm trong Postgres; hệ thống không dùng OneDrive (khách chốt 02/12/2026).
 - **Một VPS** chạy `nginx` cài trên máy, và bằng Docker Compose: `api` (PM2 cluster), `worker` (một tiến trình) và `redis`; `api` và `worker` cùng image build từ repo BE. VPS chỉ giữ dữ liệu Redis (hàng đợi); hỏng VPS thì dựng lại được, reconciler của worker đọc lại trạng thái từ Postgres.
 
 ## 2. Tech stack

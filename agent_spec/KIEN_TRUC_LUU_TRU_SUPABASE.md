@@ -1,6 +1,6 @@
 # Kiến trúc lưu trữ: Postgres và Supabase Storage
 
-**Bản 1.3 — 30/11/2026.** Hệ thống chỉ dùng hai kho: **Supabase Postgres** cho mọi dữ liệu có cấu trúc (kể cả chỉ thị và kiến thức của agent) và **Supabase Storage** cho ảnh, video. **OneDrive đã bỏ hẳn** (quyết định người dùng 30/11/2026): không đọc, không ghi, không xuất bản sao. Migration `20261130000100_drop_onedrive` xóa các bảng và cột OneDrive.
+**Bản 1.3 — 30/11/2026.** Hệ thống chỉ dùng hai kho: **Supabase Postgres** cho mọi dữ liệu có cấu trúc (kể cả chỉ thị và kiến thức của agent) và **Supabase Storage** cho ảnh, video. **OneDrive đã bỏ hẳn** (quyết định người dùng 30/11/2026; khách chốt 02/12/2026): không đọc, không ghi, không xuất bản sao. Migration `20261130000100_drop_onedrive` xóa các bảng và cột OneDrive.
 
 | Dữ liệu | Kho | Ghi chú |
 |---|---|---|
@@ -16,7 +16,7 @@
 
 **Xóa khi 退会:** sau 6 tháng xóa dữ liệu trong DB và ảnh, video trên Storage, không khôi phục ([KS] 確認55/56).
 
-**Còn khác với tài liệu khách:** [YK2] §6-4 (2-1…2-4), §6-7 (6-4), §6-11 (8-8), §7-2 và YK3 §2-5 vẫn mô tả thư mục OneDrive cho từng tài năng. Căn cứ để bỏ: QA No.101 (agent đọc/ghi Supabase), QA No.8 (ảnh/video có thể lưu ở Supabase). Cần báo khách.
+**Còn khác với tài liệu khách:** [YK2] §6-4 (2-1…2-4), §6-7 (6-4), §6-11 (8-8), §7-2 và YK3 §2-5 vẫn mô tả thư mục OneDrive cho từng tài năng. Căn cứ để bỏ: QA No.101 (agent đọc/ghi Supabase), QA No.8 (ảnh/video có thể lưu ở Supabase). Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận).
 
 **Còn mở:** gói Supabase và dung lượng/egress theo số video; giới hạn kích thước/định dạng; chính sách xóa media cũ; sao lưu Storage; migration P-24 (tham chiếu Storage cho `media_assets`).
 

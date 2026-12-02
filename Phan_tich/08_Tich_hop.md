@@ -50,7 +50,7 @@ Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên d
 
 G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ thị, khen, đề xuất và ghi tiến độ Challenge, nhập chỉ thị qua hội thoại M-17 trong phạm vi; dữ liệu trong DB có backup; Adesso trả token và chỉnh prompt; không bảo đảm phán đoán đúng. J101 là phân vai NỘI BỘ25/11: OS nhập dữ liệu dịch vụ ngoài; agent quyết định giờ rồi ghi lịch để OS thực thi.
 
-**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); OneDrive không chứa media, chỉ còn bản xuất hồ sơ/chỉ thị/số liệu. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
+**Còn mở/giới hạn:** YK3 §2-5/3-3/3-8/AC chưa đồng bộ. Không suy agent được SQL tùy ý hoặc bỏ kiểm quyền. Byte ảnh/video chốt lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, trong phạm vi QA No.8 cho phép); Supabase Storage không chứa media, chỉ còn bản xuất hồ sơ/chỉ thị/số liệu. Căn cứ: `QA Q&A!G101:J101 (No.101)`; `EV-1311`; QA No.101;TR-2-1;TR-2-2;TR-2-3;TR-2-4;TR-3-1;TR-3-2;TR-3-5;TR-8-8.
 
 ### Cổng thanh toán
 
@@ -74,7 +74,7 @@ Phần dưới cập nhật hiệu lực theo nguồn mới; các mã [AG]/SD18 
 
 - **8-2** — Mở màn login/cho phép của từng SNS, không mở giao diện dịch vụ đăng; quay về T-07. Một tài khoản mỗi SNS; business/creator Instagram; không cần nối đủ 3 SNS. Còn mở: Luồng nhà cung cấp/48 h là thiết kế tích hợp phải kiểm, không hỏi khách chọn API hoặc khẳng định đã kiểm tài khoản thật. Căn cứ: `T19:10,26;BF19:5`.
 - **1-1** — Phí tháng cộng phí video; giá AI video từ lượt đầu; tạo lại tính thêm, lỗi dịch vụ không tính. Không lưu thẻ; đổi thanh toán/lịch sử qua nhà cung cấp. Còn mở: Chưa chốt trả trước/sau, ngày bắt đầu tính phí, cổng chính thức; Square ở H105 là nhận định cần provider kiểm, không tự chọn GMO hay Square/thu ngay/ngày 1/thử lại 3 ngày. Căn cứ: `T19:9,20,21,25,26;M19:15;BF19:15;KS:20261120:23,24,25,26`.
-- **6-4** — Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). OneDrive không chứa media. Còn mở: dung lượng/chi phí Storage và chính sách xóa media cũ. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
+- **6-4** — Dùng lại ảnh/video đã gửi; ảnh/video lưu ở Supabase Storage private (quyết định người dùng 30/11/2026, QA No.8 cho phép; GJ19§14 cho phép kho khác OneDrive). Supabase Storage không chứa media. Còn mở: dung lượng/chi phí Storage và chính sách xóa media cũ. Video tự làm lần lượt 1 bài/ngày vẫn KS 20261120 No.18/QA No.37; tư liệu Manager dùng trong kỳ và quyền xem còn No.19. Căn cứ: `T19:19;BF19:11,18;GJ19:14`.
 
 Chi tiết từng finding/Q&A và hiệu lực gate: [báo cáo đối chiếu hiện hành](../docs/requirement-review/corrections-2026-11-19/NEW_DELIVERY_IMPACT.md). Không dùng các giả định mâu thuẫn bên dưới làm kết luận hiện hành.
 
@@ -100,7 +100,7 @@ flowchart LR
     JOB["Xử lý tự động<br/>buổi sáng, đăng bài, thu phí"]
   end
   CG["ChatGPT project<br/>mỗi tài năng một project"]
-  OD["Microsoft 365 / OneDrive"]
+  OD["Supabase Storage"]
   OA["OpenAI API"]
   UP["Upload-Post"]
   SNS["Instagram, TikTok, YouTube"]
@@ -182,18 +182,18 @@ Upload-Post là tích hợp quan trọng nhất: mọi bài đăng và mọi s�
 
 | Hạng mục | Nội dung |
 | --- | --- |
-| Mục đích | Xác nhận: khi thư mục tài năng được tạo, quản lý tạo một ChatGPT project cho tài năng và gắn với thư mục OneDrive của tài năng đó (UC-01 前提). Quản lý trò chuyện trong project để nhập hồ sơ. ChatGPT nêu rõ sẽ ghi gì cho ai, quản lý xác nhận rồi mới ghi (6-4 chức năng 2-3, UC-02 前提). Thử thách cũng có thể nhập cách này ⚠ (確認5) |
-| Dữ liệu | Gửi đi: profile, định hướng, sở thích, sở trường, mục tiêu tương lai. Ghi vào: file hồ sơ trên OneDrive |
-| Hướng | ChatGPT → OneDrive. Không đi qua hệ thống AI育成OS |
-| API, xác thực | ⚠ Chưa thiết kế. Việc gắn project với thư mục OneDrive có vẻ dựa vào bộ kết nối có sẵn của ChatGPT [Giả định], nên phụ thuộc gói ChatGPT mà アデッソ đang dùng |
+| Mục đích | Xác nhận: khi thư mục tài năng được tạo, quản lý tạo một ChatGPT project cho tài năng và gắn với thư mục Supabase Storage của tài năng đó (UC-01 前提). Quản lý trò chuyện trong project để nhập hồ sơ. ChatGPT nêu rõ sẽ ghi gì cho ai, quản lý xác nhận rồi mới ghi (6-4 chức năng 2-3, UC-02 前提). Thử thách cũng có thể nhập cách này ⚠ (確認5) |
+| Dữ liệu | Gửi đi: profile, định hướng, sở thích, sở trường, mục tiêu tương lai. Ghi vào: file hồ sơ trong Supabase Storage |
+| Hướng | ChatGPT → Supabase Storage. Không đi qua hệ thống AI育成OS |
+| API, xác thực | ⚠ Chưa thiết kế. Phương án cũ (gắn project với thư mục OneDrive) có vẻ dựa vào bộ kết nối có sẵn của ChatGPT [Giả định], nên phụ thuộc gói ChatGPT mà アデッソ đang dùng |
 | Xử lý lỗi | Chưa nêu |
 | Chưa rõ | Gói ChatGPT nào, dùng chung hay riêng từng quản lý. Làm tay cho từng tài năng, với tốc độ thêm 10 tài năng mỗi tháng (2-2). Quản lý biết lúc nào thư mục đã được tạo. Nếu làm màn hình chỉ dẫn cho AI thì project và màn hình đó quan hệ thế nào (確認6) |
 
-## 6. Microsoft 365 / OneDrive
+## 6. Microsoft 365 / Supabase Storage
 
 | Hạng mục | Nội dung |
 | --- | --- |
-| Đã chốt | Lưu ảnh, video (CR-10) ở Supabase Storage private, bản gốc lâu dài (quyết định người dùng 30/11/2026); dịch vụ ngoài lấy tệp bằng signed URL có hạn. Không chép sang OneDrive. Kết nối và quyền: `agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` |
+| Đã chốt | Lưu ảnh, video (CR-10) ở Supabase Storage private, bản gốc lâu dài (quyết định người dùng 30/11/2026); dịch vụ ngoài lấy tệp bằng signed URL có hạn. Không chép sang Supabase Storage. Kết nối và quyền: `agent_spec/onedrive-agent-spec/HUONG_DAN_TICH_HOP_VI.md` |
 | Mục đích | Xác nhận: lưu hồ sơ, mục tiêu, kinh nghiệm đăng bài, số liệu, ảnh và video. Dùng gói Microsoft 365 mà アデッソ đang có (8, 7-2) |
 | Dữ liệu gửi đi | Xác nhận: tạo thư mục khi tài năng thanh toán xong, hoặc khi quản lý tạo tài khoản công ty (2-2). Ghi số liệu (8-8), ghi file bộ nhớ của AI (3-2), lưu ảnh và video (6-4) |
 | Dữ liệu nhận về | Xác nhận: mỗi sáng đọc thư mục tài năng và thư mục chung (2-1). Hiển thị ảnh và video trong ứng dụng (6-4) |
@@ -201,7 +201,7 @@ Upload-Post là tích hợp quan trọng nhất: mọi bài đăng và mọi s�
 | API hoặc webhook | Giả định: Microsoft Graph API. Tài liệu không nêu tên. Có thể không cần webhook vì hệ thống đọc theo lịch |
 | Xác thực | Giả định: đăng ký một ứng dụng trong Microsoft Entra ID của アデッソ, quản trị viên bên アデッソ cấp quyền. Giới hạn quyền trong đúng thư mục của hệ thống |
 | Xử lý lỗi | Chỉ có quy tắc chung 9-3 (dừng chức năng liên quan) |
-| Chưa rõ | OneDrive cá nhân của ai hay SharePoint dùng chung. Tạo thư mục lỗi sau khi thanh toán thì sao. Đọc lỗi trong xử lý buổi sáng thì AI dùng dữ liệu cũ hay bỏ qua tài năng đó. Giới hạn tốc độ khi đọc cho nhiều tài năng. AI, ChatGPT và quản lý cùng ghi một file. Dung lượng còn trống |
+| Chưa rõ | (OneDrive đã bỏ 02/12/2026; không còn cần chọn OneDrive cá nhân hay SharePoint.) Tạo thư mục lỗi sau khi thanh toán thì sao. Đọc lỗi trong xử lý buổi sáng thì AI dùng dữ liệu cũ hay bỏ qua tài năng đó. Giới hạn tốc độ khi đọc cho nhiều tài năng. AI, ChatGPT và quản lý cùng ghi một file. Dung lượng còn trống |
 
 ## 7. fal.ai (Kling)
 
@@ -256,15 +256,15 @@ Mức ưu tiên dưới đây là đề xuất của mình: **Gấp** là việc
 | 3 | Tài khoản Upload-Post, bảng giá theo số tài năng, khóa API, logo để hiển thị trên màn hình kết nối ([SM] tr.39) | Upload-Post | Gấp | 8, UC-08 前提 |
 | 4 | Tài khoản Instagram (doanh nghiệp hoặc nhà sáng tạo), TikTok, YouTube dùng để kiểm thử | Upload-Post | Gấp | 12-4 |
 | 5 | Tổ chức và khóa API OpenAI, đã tắt việc dùng dữ liệu để huấn luyện. Mức chi tiêu tối đa hằng tháng (quan trọng vì trò chuyện chưa giới hạn, 確認23) | OpenAI | Cao | 8, 10-2, 確認23, 29 |
-| 6 | Thông tin Microsoft 365: loại lưu trữ (OneDrive của ai, hay SharePoint), thư mục gốc. Quản trị viên đăng ký ứng dụng trong Microsoft Entra ID và cấp quyền | OneDrive | Gấp | 8, 7-2 |
-| 7 | Gói ChatGPT đang dùng, số tài khoản, dùng chung hay riêng. Cách gắn ChatGPT project với thư mục OneDrive | ChatGPT | Gấp | 8, 6-4 (2-3), UC-01 前提 |
+| 6 | Thông tin Microsoft 365: loại lưu trữ (Supabase Storage của ai, hay SharePoint), thư mục gốc. Quản trị viên đăng ký ứng dụng trong Microsoft Entra ID và cấp quyền | Supabase Storage | Gấp | 8, 7-2 |
+| 7 | Gói ChatGPT đang dùng, số tài khoản, dùng chung hay riêng. Cách gắn ChatGPT project với thư mục Supabase Storage | ChatGPT | Gấp | 8, 6-4 (2-3), UC-01 前提 |
 | 8 | Tài khoản fal.ai và khóa API. Mức chi tiêu tối đa. Đơn giá mỗi lần tạo video thu tài năng | fal.ai | Cao | 8, UC-06 前提 |
 | 9 | Quyền quản trị hoặc tài khoản thành viên trên Vercel, Supabase, VPS Xserver. Chấp thuận nâng lên gói trả phí | Hạ tầng | Cao | 8 |
 | 10 | Tên miền cho ứng dụng và cho email gửi đi, quyền chỉnh DNS. Chọn dịch vụ gửi email | Hạ tầng, email | Gấp (email nay bắt buộc cho đăng ký) | 6-1 (1-4), UC-01. Tên miền: giả định |
 | 11 | Văn bản điều khoản sử dụng hiển thị trên màn hình đăng ký, mẫu email từ chối | Giao diện, email | Cao | 2-3, UC-01 前提, 確認1 |
 | 12 | Ứng dụng nhắn tin Instagram đang chạy dùng tài khoản, máy chủ và API nào | Hệ thống hiện có | Trung bình | 9-1 |
 | 13 | Ảnh logo, mã màu, hình nhân vật モモ (Momo) | Giao diện | Trung bình | 6-14 |
-| 14 | Kinh nghiệm đăng bài, chỉ dẫn thuật toán, danh sách từ cấm đã xem lại và cách nói công ty không dùng, dữ liệu ban đầu | OneDrive, hệ thống | Trung bình | 7-4, 確認4 |
+| 14 | Kinh nghiệm đăng bài, chỉ dẫn thuật toán, danh sách từ cấm đã xem lại và cách nói công ty không dùng, dữ liệu ban đầu | Supabase Storage, hệ thống | Trung bình | 7-4, 確認4 |
 | 15 | Xác nhận phạm vi ủy thác dữ liệu trong hợp đồng với tài năng thuộc công ty có bao gồm gửi dữ liệu cho các dịch vụ ngoài không. Cách xử lý với người ngoài công ty | Mọi dịch vụ | Cao | 2-3, 10-3, 確認1 |
 
 ## 11. Rủi ro tích hợp
@@ -274,9 +274,9 @@ Mức ưu tiên dưới đây là đề xuất của mình: **Gấp** là việc
 | Cổng thanh toán không thu được số tiền thay đổi, hoặc thẩm định không kịp | Mọi tài năng phải thanh toán mới dùng được AI, nên cả luồng chính bị chặn | 確認49, 12-1, 14-4, UC-03 前提 |
 | Upload-Post là công ty mới (TONVI TECH, Tây Ban Nha, thành lập 2024), các khả năng chưa kiểm chứng | Toàn bộ việc đăng bài, hủy lịch và số liệu phụ thuộc một nhà cung cấp | [SM] tr.39, [YK2] 8 |
 | Đăng ký tài năng với Upload-Post quá sớm (ví dụ ngay khi có đơn) | Tốn phí cho người chưa thanh toán hoặc bị từ chối | UC-08 前提, 8-2 |
-| Luồng ChatGPT project → OneDrive chưa có cơ chế, lại làm tay cho từng tài năng | Chức năng 高 (cao) 2-3 không làm được, hoặc quản lý quá tải khi thêm 10 tài năng mỗi tháng | 6-4 (2-3), UC-01 前提, 2-2 |
+| Luồng ChatGPT project → OneDrive (cũ) chưa có cơ chế, lại làm tay cho từng tài năng | Chức năng 高 (cao) 2-3 không làm được, hoặc quản lý quá tải khi thêm 10 tài năng mỗi tháng | 6-4 (2-3), UC-01 前提, 2-2 |
 | Email không tới (vào thư rác, sai địa chỉ) | Người được duyệt không nhận mật khẩu tạm, không bắt đầu dùng được | 6-1 (1-4) |
-| OneDrive và OpenAI bị giới hạn tốc độ khi xử lý cho nhiều tài năng cùng khung giờ (sáng, trưa, tối, [KS] 確認18) | Tin nhắn bị trễ | 9-2, [KS] 確認18 |
+| Supabase Storage và OpenAI bị giới hạn tốc độ khi xử lý cho nhiều tài năng cùng khung giờ (sáng, trưa, tối, [KS] 確認18) | Tin nhắn bị trễ | 9-2, [KS] 確認18 |
 | Chưa chọn cách gửi thông báo đẩy, và trên iPhone phải thêm ứng dụng vào màn hình chính | Huấn luyện viên AI mất tác dụng nếu tin nhắn không tới được tài năng | 8, 9-1, 11 |
 | Dịch vụ ngoài đổi đặc tả, giá hoặc điều khoản | Do hợp đồng bảo trì xử lý, nằm ngoài phạm vi dự án | 11 |
 

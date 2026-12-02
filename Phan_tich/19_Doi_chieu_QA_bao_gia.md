@@ -1,3 +1,27 @@
+<!-- QA02122026 -->
+## Cập nhật Q&A — 02/12/2026
+
+Sheet Q&A tăng từ 100 lên 146 câu chính (thêm No.102–147): **102 Close / 44 Open**. Trong 44 câu Open, 39 câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status chưa đổi; chỉ No.2, 4, 49, 99, 112 thực sự chưa có trả lời. No.87/88 đóng bằng quyết định nội bộ AMCOLAB (01/12); No.137 là quyết định nội bộ, không gửi khách. Sheet 保留 và 追加要件 (danh sách CR) không đổi; sheet デザインFB (phản hồi thiết kế) thêm 29 mục ngày 01/12.
+
+**Điều kiện ngân sách (chưa vào phạm vi):** No.113 đổi mật khẩu khi đang đăng nhập, No.130 hiện thẻ đã đăng ký (cần Square cho lấy), No.133 lọc và sắp xếp T-16/17/18, No.139 bảng số liệu theo ngày ở M-07, No.144 thẻ cài đặt app ở M-11. FCP yêu cầu báo trước nếu vượt ngân sách.
+
+| DEC | Q&A | Chủ đề | Người quyết |
+|---|---|---|---|
+| DEC-0037 | No.87, No.88, No.138 | Phân công Manager phụ trách và chuyển giao khi vô hiệu hoá | No.87/88: AMCOLAB (cột G ghi 「2026/12/01 AMCOLAB 決定」, đóng theo chỉ đạo PM); No.138: FCP 02/12 |
+| DEC-0038 | No.103, No.141 | Bài cần Manager duyệt mà quá giờ đăng | FCP 02/12 |
+| DEC-0039 | No.104, No.105, No.119, No.120 | Đăng tự động, đổi chủ đề và kết thúc kỳ | No.104/105: khách trả lời qua Chatwork (chưa rõ ngày); No.119/120: FCP 02/12 |
+| DEC-0040 | No.106, No.134 | Giờ đăng và Talent tự huỷ lịch | FCP 02/12 |
+| DEC-0041 | No.107, No.99 | Thứ tự ưu tiên chỉ thị AI | No.107: khách trả lời qua Chatwork (chưa rõ ngày); No.99: FCP 26/11 ghi dự kiến, còn Open |
+| DEC-0042 | No.102, No.109, No.121, No.122, No.132 | Hội thoại, sửa bản nháp và gợi ý video | No.109: 白川様 trả lời câu hỏi về 要件定義書 (chưa rõ ngày); các số khác: FCP 02/12 |
+| DEC-0043 | No.108, No.111, No.112, No.113, No.114, No.118, No.127, No.128, No.129, No.131, No.135 | Tài khoản, màn 設定 và khung chung của app Talent | FCP 02/12 (No.108 trả lời theo câu hỏi về 要件定義書); No.112 chưa có trả lời |
+| DEC-0044 | No.115, No.116, No.117, No.124, No.125, No.126, No.133, No.135, No.146 | Trang chủ, thông báo và số liệu của Talent | FCP 02/12 |
+| DEC-0045 | No.136, No.137 | Đăng ký của người dưới 18 tuổi và mật khẩu tạm | No.136: FCP 02/12; No.137: AMCOLAB nội bộ (OI-169, đóng 30/11, không gửi khách) |
+| DEC-0046 | No.110, No.139, No.140, No.142, No.143, No.144, No.145 | Màn quản lý: số hiệu màn, danh sách, số liệu và mục tiêu | No.110: 白川様 trả lời câu hỏi về 要件定義書 (chưa rõ ngày); các số khác: FCP 02/12 |
+| DEC-0047 | No.147 | 事務所アカウント không có tạm dừng | FCP 02/12 |
+
+[Báo cáo đầy đủ, hash và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- DELIVERY24112026 -->
 ## Cập nhật nguồn24/11 — đối chiếu25/11/2026
 
@@ -68,7 +92,7 @@ Câu đóng nào khớp với SCD hiện tại thì ghi "Khớp". Câu đóng n�
 | 19 | Không có nút hủy dịch vụ trong ứng dụng; tài năng liên lạc quản lý, quản lý đổi trạng thái. Lịch sử thanh toán xem qua liên kết sang trang của công ty thanh toán | Khách | Khớp 7-3; PWA F19 |
 | 20 | Tài khoản công ty: quản lý đăng nhập lại từng tài khoản; thông tin nhập qua ChatGPT; không duyệt | Khách | Khớp 9-1 (A1, A2) |
 | 21 | Nhật ký xem lưu ngày giờ, quản lý, tài năng; lọc theo khoảng thời gian và tài năng | AMCOLAB | Khớp 7-6 |
-| 22 | Đọc file OneDrive lỗi định dạng: xử lý như lỗi trong thiết kế của AMCOLAB, **hiện tình trạng đọc ở màn chi tiết tài năng** trong màn quản trị. Mẫu file do FutureCore đưa | AMCOLAB | Sửa 2-1 và 7-1: thêm tình trạng đọc file; đóng S02-07; S02-04 (mẫu file) do khách đưa |
+| 22 | Đọc tệp trong Supabase Storage lỗi định dạng: xử lý như lỗi trong thiết kế của AMCOLAB, **hiện tình trạng đọc ở màn chi tiết tài năng** trong màn quản trị. Mẫu file do FutureCore đưa | AMCOLAB | Sửa 2-1 và 7-1: thêm tình trạng đọc file; đóng S02-07; S02-04 (mẫu file) do khách đưa |
 | 26 | Không còn 3 phương án trang chủ; ứng dụng giống Instagram, マイページ (trang của tôi) là điểm xuất phát | Khách | Khớp 6-8 |
 | 27 | FutureCore làm sổ tay thao tác cho quản lý và mẫu danh sách từ cấm | Khách | Bàn giao: không thuộc việc của AMCOLAB |
 | 28 | AMCOLAB đã nhận 確認シート và [YK2] bản 13/11; hình trạng thái sẽ có ở bản cuối | — | **Xin bản 確認シート để đưa vào thư mục dự án** |
@@ -100,7 +124,7 @@ Cột "Kết luận" lấy từ cột CR判定 (đánh giá thay đổi) và c�
 | Nhóm | Các CR | Kết luận | Việc của mình |
 |---|---|---|---|
 | **Ngoài báo giá, nhưng bù bằng phần bị cắt nên không thu thêm** | CR-01 tự đăng ký; CR-09 quản lý gửi tư liệu và tạo video thay tài năng (phí video tính vào hóa đơn của tài năng đó) | Làm ở SP1 | 1-4; 6-3, 5-1 (đóng B8) |
-| **Trong phạm vi** (chi tiết hóa của SOW) | CR-02 ba chủ đề; CR-03 trả lại kèm lý do; CR-04 hai loại video; CR-05 tìm tin tức; CR-06 màn sửa bài dính từ cấm; CR-07 màn cài đặt chung; CR-08 thông báo đạt mục tiêu và thu lỗi; CR-10 lưu ảnh và video ở OneDrive (nay: Supabase Storage, quyết định người dùng 30/11/2026) | Làm ở SP1 | Như mục 2 |
+| **Trong phạm vi** (chi tiết hóa của SOW) | CR-02 ba chủ đề; CR-03 trả lại kèm lý do; CR-04 hai loại video; CR-05 tìm tin tức; CR-06 màn sửa bài dính từ cấm; CR-07 màn cài đặt chung; CR-08 thông báo đạt mục tiêu và thu lỗi; CR-10 lưu ảnh và video ở Supabase Storage (nay: Supabase Storage, quyết định người dùng 30/11/2026) | Làm ở SP1 | Như mục 2 |
 | **Cắt bớt so với báo giá** (bù cho CR-01, CR-09) | CR-11 bỏ phân loại trả phí và miễn phí; CR-12 bỏ trần tháng tạo video; CR-13 một loại quản lý; CR-14 bỏ người duyệt chỉ định cho từng tài năng; CR-15 bỏ tự đăng lại; CR-16 bỏ trần phí AI | Không làm | Khớp SCD |
 | **Thay đổi (CR) thật, chưa làm tới khi khách quyết** | CR-17 nhóm tài năng (カテゴリー) M-10; CR-18 màn chỉ thị cho AI M-11; CR-19 gửi yêu cầu duyệt cho quản lý phụ trách nhóm; CR-20 nhiều tài khoản trên một mạng; CR-21 tài năng sửa chữ trực tiếp; CR-22 màn theo dõi thử thách và yếu tố trò chơi (thử thách ghi trong file cho AI đọc vẫn trong phạm vi); CR-23 video tự làm, mỗi ngày 1 video thành bản nháp; CR-24 hội thoại riêng tư (nếu khách chọn B ở No.7); CR-25 AMCOLAB làm 画面定義書 (tài liệu định nghĩa màn hình) (nếu khách chọn B ở No.68) | Chờ No.50 | Không giao agent làm các phần này (mục 5) |
 
@@ -159,12 +183,12 @@ AMCOLAB đã gửi các câu này cho khách. Câu nào trùng thì **không h�
 
 | No. | Chủ đề | Đề xuất của AMCOLAB | Ảnh hưởng tới tài liệu của mình |
 |---|---|---|---|
-| 69 | Đăng ký lại trong 6 tháng sau khi 退会; xóa gì sau 6 tháng | A: không cho đăng ký lại bằng email cũ trong 6 tháng; xóa bài đăng, hội thoại, số liệu, thư mục OneDrive, kết nối mạng xã hội | 06 Workflow 7, SCD 7-3, DB P-18, OneDrive §7.7 |
+| 69 | Đăng ký lại trong 6 tháng sau khi 退会; xóa gì sau 6 tháng | A: không cho đăng ký lại bằng email cũ trong 6 tháng; xóa bài đăng, hội thoại, số liệu, thư mục Supabase Storage, kết nối mạng xã hội | 06 Workflow 7, SCD 7-3, DB P-18, Supabase Storage §7.7 |
 | 70 | Hoạt động trong khoảng đăng tự động | Ảnh dùng theo thứ tự tải lên, mỗi bài một ảnh; hết ảnh thì không đăng và báo tài năng; có nút dừng trong ứng dụng; soạn trước một ngày. Kèm 確認24: AI đọc ảnh để viết chú thích (tăng phí AI) | 06 Workflow 2, SCD 4-3, C-01, DB P-12, U-16 |
 | 71 | 自動投稿 / 要確認 và duyệt, từ cấm | Hỏi ô cài đặt và lựa chọn "自動投稿 / 1回の投稿" khi bắt đầu có phải một không; bài công việc vẫn qua duyệt; thời điểm kiểm từ cấm; 要確認 chưa xác nhận tới giờ đăng | như No.70 |
 | 72 | Xác định đạt thử thách; đếm ngày đăng liên tục | Chỉ tính thử thách đếm được bằng số; 6 trạng thái; mỗi lúc một thử thách; ngày đăng liên tục = ngày có ít nhất một bài trên một mạng | DB P-17, SCD 3-7, 6-7 |
 | 73 | Giờ và nội dung khung sáng, trưa, tối | Sáng 8 giờ, trưa 12 giờ, tối 20 giờ, đổi được ở cài đặt chung | SCD 3-4, C-02, DB P-14 |
-| 74 | "Màn nhập thông tin tài năng cho AI" (確認8) là gì | A: giữ nhập qua ChatGPT, màn quản trị chỉ hiển thị (đợt 1) | SCD 2-3, DB R02-09, OneDrive §7.6 |
+| 74 | "Màn nhập thông tin tài năng cho AI" (確認8) là gì | A: giữ nhập qua ChatGPT, màn quản trị chỉ hiển thị (đợt 1) | SCD 2-3, DB R02-09, Supabase Storage §7.6 |
 | 75 | Gửi thêm email cho quản lý | Chỉ 3 loại gấp (duyệt, từ cấm, chuyện nghiêm trọng), chỉ tiêu đề và liên kết | SCD 7-4, C-05 |
 | 76 | Cách hiểu các dòng bảng xác nhận có ý kiến nhưng không có quyết định (確認23, 24, 33, 39, 41, 46, 50) | Ví dụ 確認23: không giới hạn số lần nhắn, AI không trả lời chuyện riêng; 確認46: có công tắc "hiện cả đã xử lý" | CSV 15, SCD 3-3, 7-4 |
 | 77 | Nút dừng toàn bộ đăng tự động (前提 UC-08-6) | Dừng cả khoảng đăng tự động; mở lại thì tài năng tự bắt đầu lại | SCD 7-5 |

@@ -70,7 +70,7 @@ flowchart LR
     A2["Soạn / viết lại / phân loại / nhận xét / bộ nhớ"]
     A1 --> A2
   end
-  EXT["OneDrive · OpenAI · Upload-Post<br/>fal.ai · cổng thanh toán · email / Web Push"]
+  EXT["Supabase Storage · OpenAI · Upload-Post<br/>fal.ai · cổng thanh toán · email / Web Push"]
   M2 -->|"lệnh + phạm vi + dữ liệu + xác nhận"| SYS
   T2 -->|"tin nhắn + lựa chọn + tư liệu + 採用"| SYS
   T1 -->|"đơn / phiên / kết quả onboarding"| SYS
@@ -129,7 +129,7 @@ flowchart LR
   CHECK -->|"利用終了"| STOP["Chặn login / phiên, dừng AI nhắn<br/>ngừng tác vụ mới và thu phí tương lai"]
   STOP --> CANCEL["7-2 / 7-5: hủy lịch Upload-Post<br/>lưu kết quả từng tác vụ, C-03"]
   STOP --> KEEP["Giữ dữ liệu 6 tháng từ khi rời"]
-  KEEP --> PURGE["Xóa đúng phạm vi, không khôi phục<br/>DB / Supabase Storage / OneDrive / bên tích hợp"]
+  KEEP --> PURGE["Xóa đúng phạm vi, không khôi phục<br/>DB / Supabase Storage / bên tích hợp"]
   END["Không chuyển 利用終了 về 利用中"]
   CHECK -.-> END
   GAP["CHỜ G17: phạm vi xóa, đăng ký lại email,<br/>ngắt SNS, khoản phí còn phải thu,<br/>hủy thất bại hoặc tác vụ đang chạy"]
@@ -166,7 +166,7 @@ flowchart TB
   class GAP gap
 ```
 
-**Nguồn dữ liệu không được nhập nhằng:** hồ sơ/file chung nằm OneDrive; hội thoại, quyền, trạng thái nghiệp vụ và bản ghi kết quả nằm hệ thống; mục tiêu được nhập ở M-10 và đồng bộ ra file cho AI. Đồng bộ lỗi phải được thể hiện là lỗi/chưa cập nhật, không coi DB và file luôn giống nhau. Tài liệu cần xác định rõ dữ liệu nào được dùng khi các nguồn chưa đồng bộ.
+**Nguồn dữ liệu không được nhập nhằng:** hồ sơ/file chung nằm Supabase Storage; hội thoại, quyền, trạng thái nghiệp vụ và bản ghi kết quả nằm hệ thống; mục tiêu được nhập ở M-10 và đồng bộ ra file cho AI. Đồng bộ lỗi phải được thể hiện là lỗi/chưa cập nhật, không coi DB và file luôn giống nhau. Tài liệu cần xác định rõ dữ liệu nào được dùng khi các nguồn chưa đồng bộ.
 
 ## 4. EP03 — AI Core: ngữ cảnh, hội thoại, chủ động và phản hồi
 
@@ -275,7 +275,7 @@ flowchart TB
   SLIDE --> FORMAT
   FAL -->|"lỗi / chưa rõ kết quả"| ERR["Ghi lỗi/chờ đối soát, báo người dùng<br/>lỗi xác định → điều chỉnh lượt 5-4"]
   ERR --> ADJUST["5-4: điều chỉnh lượt khi xác định lỗi<br/>không đi ngược về bước gọi tạo video"]
-  SAVE -->|"archive lỗi"| ARCHIVE["G11: báo chưa lưu OneDrive, đối soát/bù<br/>không đồng nhất upload xong với archive xong"]
+  SAVE -->|"archive lỗi"| ARCHIVE["G11: báo chưa lưu Supabase Storage, đối soát/bù<br/>không đồng nhất upload xong với archive xong"]
   CHECK -->|"file sai / upload lỗi"| UERR["Báo lỗi upload/validation, chưa sẵn sàng<br/>không phát sinh lượt tạo video"]
   FORMAT --> VIEW["5-3 / T-12: xem video<br/>dùng → T-09; tạo lại → T-11; không dùng → lưu kho"]
   VIEW --> LABEL["5-5: giữ thông tin nguồn AI<br/>→ EP06 áp nhãn đúng từng mạng"]
@@ -364,7 +364,7 @@ flowchart TB
   FETCH -->|"không có / thiếu quyền / lỗi"| MISSING["Hiện thiếu/chưa cập nhật, không gán bằng 0<br/>8-6 xử lý disconnect nếu đúng nguyên nhân"]
   STORE --> FOLLOW["3-10: followers / mục tiêu / hạn<br/>T-06, M-06, M-07"]
   STORE --> STATS["6-7: kết quả từng bài/mạng T-13<br/>tiến độ/diễn biến/chuỗi ngày đăng ở T-06"]
-  STORE --> FILE["8-8: xuất thực tích OneDrive<br/>tóm tắt + lịch sử theo định dạng đã thống nhất"]
+  STORE --> FILE["8-8: xuất thực tích vào Postgres<br/>tóm tắt + lịch sử theo định dạng đã thống nhất"]
   FILE --> NEXT["2-1 → 3-1, 3-2, 3-6, 3-7, 3-8, 3-9<br/>nhận xét, bộ nhớ, mục tiêu, nhắc"]
   BEST["8-9: best-times / audience<br/>theo mạng, confidence và điều kiện dữ liệu"] --> TIME["8-1: AI chọn giờ trong chỉ thị đã cho<br/>đầu ra giờ dự kiến → T-07/T-09 và 6-5/8-3"]
   STORE --> TIME
@@ -450,17 +450,17 @@ flowchart TB
   INS["CR-18 / M-14,M-15: scope, chỉ thị,<br/>Talent thử, lịch sử / bật tắt / khôi phục"] --> PRE["確認: chạy thử chỉ thị chưa lưu<br/>không gửi thật cho Talent"]
   PRE -->|"Manager chấp nhận"| VERSION["指示: lưu phiên bản chỉ thị<br/>danh sách M-14, nhật ký C-03"]
   VERSION --> AI["3-1: chọn chỉ thị hiệu lực<br/>→ AI Core → lời nhắn/nháp/giờ đăng"]
-  OD["OneDrive / ChatGPT: file chung<br/>và 個別の指示 có eTag"] --> AI
+  OD["Supabase Storage / ChatGPT: file chung<br/>và 個別の指示 có eTag"] --> AI
   SET["C-02 / M-17,M-10: giờ/mốc/giá<br/>danh sách từ cấm dùng chung"] --> VALID["Kiểm giá trị, lưu cũ/mới, C-03<br/>áp dụng lần chạy theo quy tắc đã chốt"]
   VALID --> JOB["3-4 / 3-9 / 6-5: lịch và mốc nhắc<br/>4-4: từ cấm; 5-4: đơn giá yêu cầu mới"]
   G4["CHỜ G04: đa nhóm, đổi/xóa nhóm,<br/>fallback người phụ trách, nguồn lưu quan hệ"] -.-> SAVEGROUP
-  G5["CHỜ G05: hiệu lực ngay/sáng sau,<br/>ưu tiên M-15 vs OneDrive/MCP,<br/>đa nhóm và phiên bản cho job đang chạy"] -.-> AI
+  G5["CHỜ G05: hiệu lực ngay/sáng sau,<br/>ưu tiên M-15 vs Supabase Storage/MCP,<br/>đa nhóm và phiên bản cho job đang chạy"] -.-> AI
   G10["CHỜ G10: đổi từ cấm có kiểm lại bài đã hẹn?<br/>không tự đổi quyết định cũ"] -.-> VALID
   classDef gap fill:#fff4e6,stroke:#d9480f,stroke-dasharray:5 5
   class G4,G5,G10 gap
 ```
 
-Thứ tự **Talent > nhóm > toàn bộ** có căn cứ ở [AG]/SCD, nhưng chưa giải quyết xung đột **giữa các kênh M-15 / file OneDrive / ChatGPT** hoặc Talent thuộc nhiều nhóm. Không ghi thứ tự tuyệt đối nếu G05 chưa đóng. Nút mẫu câu 「書き出しの部品」 không làm ([KS] 確認8); màn nhập riêng hồ sơ No.74 không được mặc định thay bằng M-15.
+Thứ tự **Talent > nhóm > toàn bộ** có căn cứ ở [AG]/SCD, nhưng chưa giải quyết xung đột **giữa các kênh M-15 / tệp Supabase Storage / ChatGPT** hoặc Talent thuộc nhiều nhóm. Không ghi thứ tự tuyệt đối nếu G05 chưa đóng. Nút mẫu câu 「書き出しの部品」 không làm ([KS] 確認8); màn nhập riêng hồ sơ No.74 không được mặc định thay bằng M-15.
 
 ### 11.2. Trạng thái, nhật ký, lỗi và chất lượng giao diện
 
@@ -491,7 +491,7 @@ Các G dưới đây là **kết quả rà soát**, không phải mã yêu cầu
 | **G02** | Điều kiện activation, khi nào mở AI/khởi tạo folder/SNS; không ép đủ 3 mạng/push; T-06 hay T-07 mở đầu | Khách + đội; [KS] 確認11–13,48; QA No.53; B13; liên quan EP08 còn thiếu quy tắc thu phí | §2.1, §3, §9 |
 | **G03** | MCP có căn cứ hợp đồng nhưng phạm vi/gói/xác thực/quyền/xác nhận ghi chưa được mô tả và thống nhất đầy đủ; màn nhập hồ sơ No.74 chưa rõ. Cần chốt schema file, source-of-truth, lỗi đọc/cache cũ/thiếu hồ sơ và đồng bộ mục tiêu | Khách/FutureCore + đội làm rõ giới hạn và quy tắc nền tảng; QA No.22,45,54,74, [KS] 確認8; cần đặc tả đầy đủ provisioning/context và lỗi đọc/ghi | §3, §11.1 |
 | **G04** | Nhóm/phụ trách đã chốt hướng nhưng thiếu quan hệ/màn đầy đủ, fallback khi không có phụ trách, đa nhóm/xóa nhóm, quyền người không nhận yêu cầu có được duyệt không | FutureCore thiết kế + khách xác nhận; [KS] 確認34,47, CR-17/19, QA No.6 | §1, §7.1, §11.1 |
-| **G05** | Có thứ tự scope nhưng chưa có thứ tự giữa M-15/OneDrive/MCP; hiệu lực ngay hay hôm sau, job đang chạy dùng phiên bản nào, xung đột nhiều nhóm, lưu ở đâu | Đội/FutureCore + khách; [KS] 確認6–8, D9, P-17 | §4.1, §11.1 |
+| **G05** | Có thứ tự scope nhưng chưa có thứ tự giữa M-15/Supabase Storage/MCP; hiệu lực ngay hay hôm sau, job đang chạy dùng phiên bản nào, xung đột nhiều nhóm, lưu ở đâu | Đội/FutureCore + khách; [KS] 確認6–8, D9, P-17 | §4.1, §11.1 |
 | **G06** | Giới hạn chuyện riêng/số lần chưa chốt; tiêu chí chuyện nghiêm trọng/nguy hiểm, lời phản hồi, người nhận và vận hành khẩn cấp chưa khép kín | Khách + đội; QA No.18,75,76, [KS] 確認17,23; S03-02/S03-04. Chỉ dẫn tuổi không giải quyết toàn bộ quy trình an toàn | §4.1 |
 | **G07** | Giờ/nội dung sáng–trưa–tối, nhịp đề xuất, mốc nhắc và cách tính ngày đăng liên tiếp chưa hoàn thiện; thử thách thiếu loại/tiêu chí đạt/trạng thái/màn | Khách + FutureCore; QA No.72,73, [KS] 確認5,14,18,19,22; 3/7 ngày, 8/12/20 giờ là mặc định/đề xuất từng phần | §4.2 |
 | **G08** | Nháp cũ, hết hạn, 採用 quá giờ, không gửi ảnh trong ngày, nhắc đã có media nhưng chưa 採用; phiên bản được khóa/kiểm tra cần rõ | Khách + đội; QA No.55,56, [KS] 確認26,29; B1/B2, S04-03; T-09/T-13 | §5 |
@@ -544,7 +544,7 @@ Các tên dữ liệu dưới đây là **khái niệm nghiệp vụ**, không t
 |---|---|---|---|---|
 | [2-1](../SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-1_Doc_thong_tin_tai_nang.md) | AI Core/job; M-07 xem lỗi | Thư mục đúng người, file/eTag, trạng thái sử dụng, thời điểm | Đọc dữ liệu thay đổi và nội dung chung; kiểm đủ hồ sơ, lưu snapshot và tình trạng đọc | Snapshot cho 3-1/3-2/4-1; trạng thái M-07; G03 |
 | [2-2](../SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-2_Tao_thu_muc_rieng_cho_tai_nang.md) | Hệ thống; Manager M-06,M-07 | Sự kiện payment xong hoặc office tạo xong, Talent ID | Tạo cây/file mẫu an toàn khi chạy lại, lưu Graph IDs và trạng thái | Thư mục cho 2-3, 2-1, 6-4, 8-8; UI link/trạng thái; G02/G03 |
-| [2-3](../SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-3_Nhap_thong_tin_tu_ChatGPT.md) | Manager qua ChatGPT/MCP | Talent đích, nội dung đổi, bản trước/sau, xác nhận, eTag | Xác định đích, preview, ghi có kiểm phiên bản và quyền; audit | Hồ sơ OneDrive; M-07 đọc; 2-1 lấy ở lần sau; G03/G05 |
+| [2-3](../SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-3_Nhap_thong_tin_tu_ChatGPT.md) | Manager qua ChatGPT/MCP | Talent đích, nội dung đổi, bản trước/sau, xác nhận, eTag | Xác định đích, preview, ghi có kiểm phiên bản và quyền; audit | Hồ sơ Supabase Storage; M-07 đọc; 2-1 lấy ở lần sau; G03/G05 |
 | [2-4](../SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-4_Dang_ky_muc_tieu.md) | Manager M-10; Talent T-06 đọc | Mục tiêu và hạn từng mạng, giá trị hiện tại | Kiểm/lưu mục tiêu, giá trị đầu 10.000; đồng bộ 目標.md | UI 3-10/6-7 đổi theo dữ liệu; AI 2-1/3-7 dùng đúng phiên bản; G03/G15 |
 | [7-1](../SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/7-1_Xem_thong_tin_tai_nang.md) | Manager M-06..M-09 | Từ khóa/bộ lọc/nhóm/Talent; profile, metrics, conversation | Tổng hợp read model, phân quyền, ghi nhật ký xem | Danh sách/chi tiết/link bài và cảnh báo; nối 2-1, 2-4, 3-10, 7-6; G03/G04/G15 |
 
@@ -606,7 +606,7 @@ Các tên dữ liệu dưới đây là **khái niệm nghiệp vụ**, không t
 | [6-7](../SCD/EP07_Ket_qua_va_phan_tich/6-7_So_lieu_va_muc_dat_cho_tai_nang.md) | Talent T-06/T-13 | Số liệu bài/mạng, followers/history, mục tiêu, ngày đăng | Tổng hợp/hiển thị metrics, progress/biểu đồ/chuỗi ngày theo rule | Thành tích cá nhân, deeplink bài, dữ liệu không có hiển thị đúng; G07/G15/G20 |
 | [8-1](../SCD/EP07_Ket_qua_va_phan_tich/8-1_Phan_tich_gio_dang.md) | AI Core/hệ thống; T-07/T-09 hiển thị | Chỉ thị khung giờ, số liệu/độ tin cậy, mạng đích | Chọn giờ theo chỉ thị và thuật toán được thống nhất, ghi nguồn/phiên bản | Giờ dự kiến → 4-1/6-5/8-3; Talent không tự đổi giờ; G08/G15 |
 | [8-7](../SCD/EP07_Ket_qua_va_phan_tich/8-7_Lay_so_lieu.md) | Hệ thống/Upload-Post; không màn riêng | Tài khoản kết nối, mã bài, khoảng thời gian, API permissions | Lấy/lưu chỉ số theo mạng + timestamp; bài ngoài hệ thống nếu hỗ trợ | Snapshots → 8-8/3-10/6-7/3-6/3-7/3-9; G15 |
-| [8-8](../SCD/EP07_Ket_qua_va_phan_tich/8-8_Ghi_so_lieu_vao_file.md) | Hệ thống/OneDrive; không màn riêng | Metrics đã thu, Talent folder, schema/phiên bản file | Xuất tóm tắt và lịch sử, eTag, không ghi đè mù | File thực tích → 2-1/AI Core/Manager; lỗi sync hiện trạng thái; G03/G15 |
+| [8-8](../SCD/EP07_Ket_qua_va_phan_tich/8-8_Ghi_so_lieu_vao_file.md) | Hệ thống/Postgres; không màn riêng | Metrics đã thu, Talent folder, schema/phiên bản file | Xuất tóm tắt và lịch sử, eTag, không ghi đè mù | File thực tích → 2-1/AI Core/Manager; lỗi sync hiện trạng thái; G03/G15 |
 | [8-9](../SCD/EP07_Ket_qua_va_phan_tich/8-9_Lay_khung_gio_tuong_tac.md) | Hệ thống; không màn riêng | Network, quyền insights, dữ liệu lịch sử, APIbest-times/audience | Lấy theo khả năng từng mạng, giữ confidence/sample/warnings | Nguồn khung giờ → 8-1; không coi không có dữ liệu là 0; G15 |
 
 ### EP08 — 4 chức năng
@@ -662,7 +662,7 @@ Các tên dữ liệu dưới đây là **khái niệm nghiệp vụ**, không t
 |---|---|
 | T-01 → M-03 → email → T-03 → T-04 | Từ chối dừng; duyệt nhưng gửi thư lỗi không mất trạng thái; không vượt first-password/consent |
 | Payment hoặc office → folder/profile SNS → đủ điều kiện AI | Callback lặp không tạo trùng; thiếu payment/profile không tự mở AI; office bỏ payment đúng quy tắc |
-| M-13/M-15/M-17 + OneDrive → context AI | Đúng Talent/nhóm/version; preview không gửi thật; conflict không mất file, thay đổi có hiệu lực theo rule |
+| M-13/M-15/M-17 + Supabase Storage → context AI | Đúng Talent/nhóm/version; preview không gửi thật; conflict không mất file, thay đổi có hiệu lực theo rule |
 | T-08/T-07 → nháp → T-10/T-12 → T-09 | Media đúng owner, nháp đúng version, giới hạn rewrite, giá/lượt và nhãn AI không bị mất |
 | 採用 → từ cấm → duyệt → cờ dừng → SNS | Nhánh bị chặn không tới provider; approve/expiry/stop đồng thời chỉ có kết quả hợp lệ |
 | Provider → kết quả từng mạng → retry/cancel | Partial success, timeout, webhook lặp/đến muộn; không tự repost, không giả hủy thành công |

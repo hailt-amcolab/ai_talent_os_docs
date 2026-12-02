@@ -1,6 +1,6 @@
 # C-03 Nhật ký thao tác và xử lý
 
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Đợt23112026 — đề nghị và điểm cần đối chiếu
 
@@ -40,7 +40,7 @@ Ghi ba loại nhật ký (§9-4):
 
 1. Một hàm chung `audit(kind, actor, action, target, before, after, result)`.
 2. **Thao tác** được ghi: duyệt, trả lại (7-7); đổi trạng thái (7-3); dừng, chạy lại (7-5); hủy bài, hẹn lại (7-2, 8-5); sửa bài dính từ cấm (4-4); sửa cài đặt, danh sách từ cấm (C-02); thêm, vô hiệu hóa quản lý (1-6); duyệt, từ chối đơn (1-4); tạo tài khoản công ty (1-2); ghi hồ sơ qua ChatGPT (2-3).
-3. **Xử lý** được ghi: hẹn giờ và kết quả từng mạng (8-3); lấy số liệu (8-7); tạo video (5-1); thu phí (1-1); đọc, ghi OneDrive lỗi (2-1, 8-8); gửi thư lỗi (1-4).
+3. **Xử lý** được ghi: hẹn giờ và kết quả từng mạng (8-3); lấy số liệu (8-7); tạo video (5-1); thu phí (1-1); đọc, ghi hồ sơ lỗi (2-1, 8-8); gửi thư lỗi (1-4).
 4. Bảng chỉ được thêm dòng, không sửa, không xóa (trừ việc xóa theo thời hạn giữ).
 
 ## Quy tắc và giá trị

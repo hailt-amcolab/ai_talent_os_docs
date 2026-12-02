@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiến trúc triển khai trên VPS · AI育成OS</title>
+<style>
+:root{--bg:#f6f7fa;--surface:#fff;--fg:#1c2230;--muted:#5b6475;--line:#d9dde6;--accent:#2f5fd0;--accent-soft:#e6edfb;--ai:#6a3fc0;--ai-soft:#f0eafb;--no:#b3261e;--no-soft:#fbe7e5;--ok:#1f7a4d;--ok-soft:#e3f3ea;--sunk:#eef0f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1240px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:1.8rem;margin:0 0 6px}
+h2{font-size:1.25rem;margin:36px 0 10px}
+p{margin:0 0 10px;max-width:110ch}
+.lede{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;overflow-x:auto}
+svg{display:block;width:100%;height:auto;min-width:980px}
+.t1{fill:var(--fg);font-size:13px;font-weight:600}
+.t2{fill:var(--muted);font-size:11.5px}
+.lbl{fill:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em}
+.box{fill:var(--surface);stroke:var(--line)}
+.vps{fill:var(--sunk);stroke:var(--muted);stroke-width:1.2}
+.edge{fill:none;stroke:var(--muted);stroke-width:1.5}
+.edge-a{fill:none;stroke:var(--accent);stroke-width:1.8}
+.edge-d{fill:none;stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 4}
+.edge-w{fill:none;stroke:var(--ok);stroke-width:1.6}
+.el{fill:var(--muted);font-size:10.5px}
+.bad{fill:var(--no-soft);stroke:var(--no);stroke-dasharray:5 4}
+.badt{fill:var(--no);font-size:12px;font-weight:600}
+.acc{fill:var(--accent-soft);stroke:var(--accent)}
+.ai{fill:var(--ai-soft);stroke:var(--ai)}
+.ok{fill:var(--ok-soft);stroke:var(--ok)}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{background:var(--sunk);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:22px;height:10px;border-radius:3px;display:inline-block}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:var(--sunk);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>Kiến trúc triển khai trên VPS</h1>
+<p class="lede">Sơ đồ cho phần BE (API, worker, Redis) chạy trên VPS Xserver. Khớp với <code>agent_spec/TECH_STACK_VA_CAU_TRUC_DU_AN.md</code> §1 và §7.3, và với <code>agent_spec/ai-core/AI_CORE_ARCHITECTURE.md</code> §10–10.1. FE chạy trên Vercel và không thuộc sơ đồ này.</p>
+
+<h2>1. Sơ đồ</h2>
+<div class="diagram">
+<svg viewBox="0 0 1220 780" role="img" aria-labelledby="vt vd">
+  <title id="vt">Kiến trúc triển khai BE trên VPS</title>
+  <desc id="vd">Trình duyệt và ChatGPT vào VPS qua nginx, chỉ mở cổng 80 và 443. nginx chuyển tới API ở 127.0.0.1:8080. API và worker dùng chung Redis trong mạng nội bộ Docker, Redis không mở cổng. Cả API và worker kết nối ra Supabase Postgres, Storage và các dịch vụ ngoài. Webhook đi vào qua nginx.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5b6475"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#2f5fd0"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#1f7a4d"/></marker>
+  </defs>
+
+  <!-- Người dùng và dịch vụ gọi vào -->
+  <text class="lbl" x="20" y="24">NGƯỜI DÙNG VÀ DỊCH VỤ GỌI VÀO</text>
+  <rect class="box" x="20" y="40" width="200" height="66" rx="10"/>
+  <text class="t1" x="36" y="64">Trình duyệt / PWA</text><text class="t2" x="36" y="84">Talent, Manager</text>
+  <rect class="box" x="20" y="124" width="200" height="56" rx="10"/>
+  <text class="t1" x="36" y="148">ChatGPT (MCP)</text><text class="t2" x="36" y="166">của Manager</text>
+  <rect class="box" x="20" y="200" width="200" height="66" rx="10"/>
+  <text class="t1" x="36" y="224">Webhook đi vào</text><text class="t2" x="36" y="244">Upload-Post, GMO, fal.ai</text>
+
+  <!-- VPS -->
+  <rect class="vps" x="262" y="28" width="700" height="740" rx="14"/>
+  <text class="lbl" x="280" y="52">VPS · 4 vCPU · 8 GB RAM · SSD NVMe 100 GB · Ubuntu 24.04 · Docker + Compose</text>
+
+  <!-- Biên -->
+  <rect class="box" x="290" y="70" width="644" height="92" rx="10" style="stroke:var(--accent);stroke-width:1.6"/>
+  <text class="t1" x="306" y="94">nginx (cài trên máy, không nằm trong compose)</text>
+  <text class="t2" x="306" y="114">cổng 80 chuyển sang HTTPS · cổng 443: HTTPS, chứng chỉ Let's Encrypt (certbot tự gia hạn)</text>
+  <text class="t2" x="306" y="132">proxy_pass 127.0.0.1:8080 · TRUST_PROXY=true · /mcp và webhook đi qua cùng cổng 443</text>
+  <text class="t2" x="306" y="150">giới hạn kích thước và thời gian chờ · chỉ chuyển tên miền BE</text>
+
+  <!-- Mạng Docker -->
+  <rect class="box" x="290" y="184" width="644" height="330" rx="10" style="stroke-dasharray:4 3"/>
+  <text class="lbl" x="306" y="204">MẠNG DOCKER NỘI BỘ · docker compose</text>
+
+  <rect class="ok" x="306" y="216" width="200" height="128" rx="10"/>
+  <text class="t1" x="320" y="240">api</text>
+  <text class="t2" x="320" y="258">Hono · PM2 cluster 4 process</text>
+  <text class="t2" x="320" y="330">~2 GB RAM</text>
+  <text class="t2" x="320" y="276">bind 127.0.0.1:8080</text>
+  <text class="t2" x="320" y="294">REST, SSE, /mcp, webhook</text>
+  <text class="t2" x="320" y="312">kiểm tra sức khỏe: GET /health</text>
+
+  <rect class="ok" x="530" y="216" width="200" height="128" rx="10"/>
+  <text class="t1" x="544" y="240">worker</text>
+  <text class="t2" x="544" y="258">dist/worker.js · 1 tiến trình</text>
+  <text class="t2" x="544" y="330">~2 GB RAM</text>
+  <text class="t2" x="544" y="276">không mở cổng nào</text>
+  <text class="t2" x="544" y="294">dispatcher · scheduler</text>
+  <text class="t2" x="544" y="312">reconciler · /health/jobs</text>
+
+  <rect class="ok" x="754" y="216" width="164" height="128" rx="10"/>
+  <text class="t1" x="768" y="240">redis 7.4</text>
+  <text class="t2" x="768" y="258">BullMQ, không mở cổng</text>
+  <text class="t2" x="768" y="276">AOF everysec</text>
+  <text class="t2" x="768" y="294">maxmemory 256mb</text>
+  <text class="t2" x="768" y="312">noeviction</text>
+  <text class="t2" x="768" y="330">~256 MB RAM</text>
+
+  <rect class="box" x="306" y="368" width="200" height="50" rx="8" style="stroke-dasharray:4 3"/>
+  <text class="t1" x="320" y="390">migrate (chạy một lần)</text><text class="t2" x="320" y="408">trước khi api khởi động</text>
+
+  <rect class="box" x="530" y="368" width="388" height="36" rx="8"/>
+  <text class="t2" x="544" y="391">volume redis_data (bền) · .env có quyền 600, không vào git</text>
+
+  <!-- Máy chủ -->
+  <rect class="box" x="290" y="530" width="644" height="46" rx="8"/>
+  <text class="t2" x="306" y="550">OS + Docker ~1,5 GB RAM · nhật ký container và nginx trên máy chủ · không có dữ liệu nghiệp vụ, chỉ có Redis volume</text>
+  <text class="t2" x="306" y="566">SSH cổng 22, chỉ đăng nhập bằng khóa · tường lửa chỉ mở 80, 443, 22</text>
+
+  <!-- Chiều ra -->
+  <rect class="box" x="290" y="598" width="644" height="132" rx="10"/>
+  <text class="lbl" x="306" y="618">CHIỀU RA (chỉ gọi ra, không ai gọi vào)</text>
+  <text class="t2" x="306" y="642">OpenAI · Upload-Post · fal.ai · GMO · SMTP của khách · Web Push</text>
+  <text class="t2" x="306" y="662">Supabase Postgres (Prisma) · Supabase Auth · Supabase Storage</text>
+  <text class="t2" x="306" y="688">Khóa dịch vụ chỉ nằm trong .env của VPS. Không ghi khóa vào nhật ký.</text>
+  <text class="t2" x="306" y="708">Mỗi môi trường (dev, production) có bộ khóa và bộ compose riêng.</text>
+
+  <!-- Supabase -->
+  <rect class="acc" x="1000" y="150" width="200" height="200" rx="12"/>
+  <text class="t1" x="1016" y="176">Supabase (Tokyo)</text>
+  <text class="t2" x="1016" y="198">Postgres · dữ liệu nghiệp vụ</text>
+  <text class="t2" x="1016" y="216">Auth · phiên và danh tính</text>
+  <text class="t2" x="1016" y="234">Storage · ảnh, video (private)</text>
+  <text class="t2" x="1016" y="252">RLS trên mọi bảng</text>
+  <text class="t2" x="1016" y="270">sao lưu tự động của Supabase</text>
+
+  <rect class="ai" x="1000" y="380" width="200" height="150" rx="12"/>
+  <text class="t1" x="1016" y="406">Dịch vụ ngoài</text>
+  <text class="t2" x="1016" y="428">OpenAI (model)</text>
+  <text class="t2" x="1016" y="446">Upload-Post (đăng bài)</text>
+  <text class="t2" x="1016" y="464">fal.ai (video AI)</text>
+  <text class="t2" x="1016" y="482">GMO (thu phí)</text>
+  <text class="t2" x="1016" y="500">SMTP · Web Push</text>
+
+  <!-- Người dùng → nginx -->
+  <path class="edge-a" d="M220 73 H262 V105 H290" marker-end="url(#b)"/>
+  <text class="el" x="228" y="66">HTTPS, JSON, SSE</text>
+  <path class="edge-a" d="M220 152 H250 V118 H290" marker-end="url(#b)"/>
+  <text class="el" x="228" y="146">/mcp</text>
+  <path class="edge" d="M220 233 H250 V140 H290" marker-end="url(#a)"/>
+  <text class="el" x="228" y="222">webhook</text>
+
+  <!-- nginx → api -->
+  <path class="edge-a" d="M406 162 V216" marker-end="url(#b)"/>
+  <text class="el" x="414" y="194">127.0.0.1:8080</text>
+
+  <!-- api/worker ↔ redis -->
+  <path class="edge" d="M506 280 H530" marker-end="url(#a)"/>
+  <path class="edge" d="M730 280 H754" marker-end="url(#a)"/>
+  <text class="el" x="700" y="270">hàng đợi</text>
+
+  <!-- migrate → Postgres -->
+  <path class="edge-d" d="M406 418 V458 H1000" marker-end="url(#a)"/>
+  <text class="el" x="700" y="452">migrate chạy schema vào Postgres</text>
+
+  <!-- api/worker → Supabase -->
+  <path class="edge-w" d="M860 230 H1000" marker-end="url(#g)"/>
+  <text class="el" x="880" y="222">Postgres, Auth, Storage (TLS)</text>
+
+  <!-- api/worker → dịch vụ ngoài -->
+  <path class="edge-d" d="M900 300 H940 V455 H1000" marker-end="url(#a)"/>
+  <text class="el" x="906" y="318">gọi ra</text>
+
+  <!-- Chú giải -->
+  <g transform="translate(20,700)">
+    <rect class="bad" x="0" y="0" width="210" height="60" rx="8"/>
+    <text class="badt" x="12" y="22">Không mở ra Internet</text>
+    <text class="t2" x="12" y="40">Redis, worker, cổng 8080 và mọi cổng trừ 80, 443, 22</text>
+  </g>
+</svg>
+</div>
+
+<div class="legend">
+  <span><span class="sw" style="background:var(--accent)"></span>Luồng từ người dùng vào BE</span>
+  <span><span class="sw" style="background:var(--ok)"></span>BE kết nối Supabase</span>
+  <span><span class="sw" style="background:var(--muted)"></span>Gọi ra hoặc nội bộ</span>
+  <span><span class="sw" style="border:1px dashed var(--muted);background:none"></span>Chỉ khi triển khai hoặc chạy một lần</span>
+</div>
+
+<h2>2. Ai được vào cổng nào</h2>
+<div class="card">
+<table class="tbl">
+<tr><th>Cổng / thành phần</th><th>Mở ra Internet</th><th>Ai gọi</th><th>Ghi chú</th></tr>
+<tr><td>nginx 80, 443</td><td>Có</td><td>Trình duyệt, ChatGPT, dịch vụ webhook</td><td>Cổng vào duy nhất. HTTP chuyển sang HTTPS.</td></tr>
+<tr><td>api 127.0.0.1:8080</td><td>Không</td><td>Chỉ nginx</td><td>Bind localhost; không mở cổng ra ngoài.</td></tr>
+<tr><td>worker</td><td>Không</td><td>Không ai gọi vào</td><td>Chỉ gọi ra, và tới Redis, Supabase.</td></tr>
+<tr><td>redis 6379</td><td>Không</td><td>api, worker (mạng Docker)</td><td>AOF everysec, noeviction; không publish cổng.</td></tr>
+<tr><td>SSH 22</td><td>Có, giới hạn IP nếu được</td><td>Người vận hành</td><td>Đăng nhập bằng khóa; tắt đăng nhập mật khẩu.</td></tr>
+</table>
+</div>
+
+<h2>3. Ghi chú thiết kế</h2>
+<div class="card">
+<p><b>VPS không giữ dữ liệu nghiệp vụ.</b> Dữ liệu nằm trong Supabase Postgres và Storage. Redis chỉ là hàng đợi. Nếu VPS hỏng, dựng lại từ image và <code>.env</code>; worker đối soát lại việc còn dở từ Postgres (AI Core §10.1).</p>
+<p><b>Một worker là đủ để bắt đầu.</b> Lô buổi sáng chạy song song bên trong một worker. Thêm worker hoặc tách Redis khi đo thấy queue wait vượt mục tiêu, không phải dự đoán trước.</p>
+<p><b>Đường gọi:</b> webhook và /mcp đều qua nginx, nên cần HTTPS và <code>TRUST_PROXY=true</code> để giới hạn theo IP thật.</p>
+<p><b>Cấp tài nguyên tham khảo:</b> 4 vCPU, 8 GB RAM, dành dung lượng SSD cho OS, image, log và Redis. Con số thật phải đo khi có tải.</p>
+</div>
+
+<h2>4. Phần cứng đề xuất</h2>
+<div class="card">
+<table class="tbl">
+<tr><th>Hạng mục</th><th>Đề xuất ban đầu</th><th>Lý do</th></tr>
+<tr><td>CPU</td><td>4 vCPU</td><td>Tải chủ yếu là I/O (chờ OpenAI, Upload-Post, Supabase). PM2 cluster của api chạy 4 process, worker 1 tiến trình.</td></tr>
+<tr><td>RAM</td><td>8 GB</td><td>OS và Docker khoảng 1,5 GB; api khoảng 2 GB; worker khoảng 2 GB; Redis 256 MB; còn lại làm đệm cho đỉnh buổi sáng và cho log.</td></tr>
+<tr><td>Đĩa</td><td>SSD NVMe 100 GB</td><td>OS và image khoảng 20 GB; log container và nginx khoảng 10 GB (đã bật xoay vòng); Redis AOF và snapshot vài GB; dự phòng khi cập nhật image.</td></tr>
+<tr><td>Băng thông</td><td>Không giới hạn (XServer VPS クラウド)</td><td>Ảnh và video đi thẳng lên Supabase Storage, nên VPS chỉ truyền JSON, SSE và lời gọi ra ngoài. Nguồn: <a href="https://vpscloud.xserver.ne.jp/">vpscloud.xserver.ne.jp</a>, ghi "データ転送量無制限".</td></tr>
+<tr><td>Gói Xserver</td><td>Gói 8GB của XServer VPS クラウド: 8 vCPU, 8 GB RAM, NVMe SSD 100 GB, 4.540 JPY/tháng (hợp đồng 1 tháng, tính cả thuế)</td><td>Đáp ứng 4 vCPU, 8 GB RAM, 100 GB SSD đề xuất và còn dư CPU. Gói 4GB của cloud (4 vCPU, 4 GB) quá nhỏ cho api, worker và Redis cùng chạy. Không dùng gói VPS thường 8GB (đang ngừng nhận đơn). Giá theo hợp đồng 12 tháng khoảng 3.784 JPY/tháng; giá cặp dung lượng và giá đọc theo thứ tự trên trang, cần kiểm lại trên trang giá trước khi đặt. Nguồn: <a href="https://vpscloud.xserver.ne.jp/price/">vpscloud.xserver.ne.jp/price</a>.</td></tr>
+<tr><td>Máy chủ</td><td>Dành riêng cho BE</td><td>Không chạy chung với ứng dụng tin nhắn đang có, để worker không làm chậm ứng dụng đó và ngược lại.</td></tr>
+<tr><td>Hệ điều hành</td><td>Ubuntu LTS 24.04</td><td>Hỗ trợ lâu dài; cài Docker, nginx và certbot theo hướng dẫn chính thức.</td></tr>
+</table>
+<p><b>Khi nào tăng cấp:</b> RAM dùng trên 70% kéo dài, hoặc swap được dùng liên tục → lên 16 GB. CPU trên 80% trong lô buổi sáng, hoặc queue wait vượt mục tiêu → thêm vCPU hoặc thêm worker. Đĩa trên 70% → lên 200 GB hoặc sửa lại chính sách log.</p>
+<p><b>Cách kiểm chứng:</b> chạy script tải buổi sáng VT-09 (<code>npm run load:morning</code>, 300 Talent) trên đúng cấu hình này trước khi chốt. Kết quả đo thay thế các con số ước tính ở trên.</p>
+</div>
+
+<h2>5. Điều còn mở</h2>
+<div class="card">
+<ul>
+<li><b>Mua VPS mới hay dùng máy đang có:</b> đội kỹ thuật quyết theo mục 4 (đề xuất: VPS riêng cho BE). Việc này không cần khách trả lời.</li>
+<li><b>Sao lưu Supabase Storage</b> không nằm trong sao lưu DB, cần phương án riêng.</li>
+<li><b>Đường đẩy image lên VPS</b> (registry hay build trên máy chủ) chưa chốt. Cần một quy trình tích hợp liên tục.</li>
+<li><b>Chỗ chưa khớp:</b> <code>Phan_tich/18_Ha_tang_he_thong.md</code> (bản đề xuất cũ) ghi pg-boss trên Postgres, không có Redis, và Caddy lo HTTPS. Sơ đồ này theo <code>TECH_STACK_VA_CAU_TRUC_DU_AN.md</code> và AI Core (BullMQ + Redis, nginx). Cần cập nhật bản cũ hoặc chốt lại với Tech Lead.</li>
+</ul>
+</div>
+</main>
+</body>
+</html>

@@ -1,3 +1,51 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Bài cần Manager duyệt mà quá giờ đăng
+
+Bài cần Manager duyệt mà tới giờ đăng vẫn chưa duyệt thì không đăng: huỷ lịch; muốn đăng thì Talent 採用 (chấp nhận) lại (phương án A, theo 確認36 (mục cần xác nhận số 36)). M-02 thêm loại thông báo 「承認の期限切れ」 (hết hạn duyệt), bấm vào mở M-09 của Talent đó; đây chính là thông báo 「承認されなかった投稿」 trong 別紙B (phụ lục B), gửi cả Talent và Manager. M-09 thêm trạng thái 「期限切れ」 (nhãn xám), cột kết quả ghi 「承認されなかったため、投稿していません」, có nút 「予約し直す」 (đặt lịch lại).
+
+**Phần còn mở/giới hạn:** Câu trả lời trước qua Chatwork (giữ chờ duyệt, duyệt xong mới đăng) bị phương án A thay. Bấm 「予約し直す」 với bài hết hạn thì quay về chờ duyệt và đặt hạn duyệt mới hay không còn mở (デザインFB mục SEQ 29). Văn bản thông báo chờ アデッソ cung cấp. Cột Status của No.103/141 vẫn ghi Open dù đã có trả lời.
+
+Căn cứ: QA `Q&A!A103:J103 (No.103); Q&A!A141:J141 (No.141)`; `EV-1376` / `DEC-0038`.
+
+### Đăng tự động, đổi chủ đề và kết thúc kỳ
+
+Đăng tự động tạo bài từng ngày, không tạo trước cho cả kỳ (vì chủ đề có thể đổi giữa chừng). Đổi chủ đề giữa kỳ: bài đã đặt lịch giữ chủ đề cũ, bài tạo sau dùng chủ đề mới. Đăng hằng ngày (T-09): Talent đổi được chủ đề đã chọn cho tới khi 投稿案 (bản nháp) được 採用 và đặt lịch; sau đó không đổi (phương án C). Hết kỳ, T-10 hiện 「自動投稿の期間が終わりました」 kèm số bài đã đăng, giữ chủ đề và ảnh cũ, có nút 「もう一度設定する」 (đặt lại) (phương án A).
+
+**Phần còn mở/giới hạn:** Ngày trả lời của No.104/105 chưa rõ. No.119/120 vẫn ghi Open ở cột Status.
+
+Căn cứ: QA `Q&A!A104:J104 (No.104); Q&A!A105:J105 (No.105); Q&A!A119:J119 (No.119); Q&A!A120:J120 (No.120)`; `EV-1377` / `DEC-0039`.
+
+### Giờ đăng và Talent tự huỷ lịch
+
+Talent không chọn hay đổi ngày giờ đăng (phương án A, 確認30); chỉ huỷ lịch ở T-16. Huỷ thì bài rời 「予定」 (lịch), quay về 投稿案, không xoá; T-16 hiện 「予約を取り消しました」 kèm liên kết mở 投稿案 (giống Manager huỷ ở No.61). Bài đã huỷ không tự đặt lịch lại, kể cả khi Talent chọn 「確認しないで投稿」 (đăng không cần xác nhận); muốn đăng thì mở T-12 và 採用. Bài của đăng tự động: chỉ bỏ lượt đó; ảnh/video vẫn còn trong danh sách T-10 và có thể được chọn cho ngày khác.
+
+**Phần còn mở/giới hạn:** No.83 (không dùng một ảnh hai lần trong cùng kỳ) vẫn giữ; ảnh của lượt bị huỷ chưa đăng nên dùng lại được — thiết kế phải đếm "đã dùng" theo bài đã đăng, không theo bài đã tạo. Cột Status vẫn Open.
+
+Căn cứ: QA `Q&A!A106:J106 (No.106); Q&A!A134:J134 (No.134)`; `EV-1378` / `DEC-0040`.
+
+### Thứ tự ưu tiên chỉ thị AI
+
+Khi chỉ thị AI ở các tầng trùng nhau: theo Talent > theo カテゴリー (nhóm) > toàn bộ. Giữa các nhóm của cùng một Talent: theo thứ tự nhóm Manager đặt cho từng Talent (No.99, dự kiến).
+
+**Phần còn mở/giới hạn:** No.99 vẫn Open: chưa nhận kết quả xác nhận アデッソ ngày 27/11; ngày 01/12 AMCOLAB hỏi thêm (gắn nhiều nhóm; đặt thứ tự ở M-11 theo Talent hay ở M-13 chung; thứ tự mặc định là thứ tự lúc gắn). Ghi chú thiết kế "chỉ thị đã lưu dùng từ lời nhắn và bản nháp ngày hôm sau" (デザインFB mục SEQ 3) là đội suy ra từ YK3 0.3 §2-4-14, chưa có xác nhận khách. Màn xem chỉ thị cuối cùng được áp dụng (mục SEQ 24) là đề xuất giao diện mới, chưa vào phạm vi.
+
+Căn cứ: QA `Q&A!A107:J107 (No.107); Q&A!A99:J99 (No.99)`; `EV-1379` / `DEC-0041`.
+
+### Đăng ký của người dưới 18 tuổi và mật khẩu tạm
+
+T-01 không có ô 「保護者の同意を得ています」 (đã có đồng ý của phụ huynh). Đồng ý của phụ huynh do アデッソ lấy khi ký hợp đồng với Talent; AI育成OS không lưu bản ghi đồng ý (họp 24/11; 前提 UC-03-8; YK 3-6). M-03 chỉ hiện tham khảo "dưới 18 tuổi" tính từ ngày sinh. Mật khẩu tạm gửi sau khi duyệt không có hạn dùng và không có nút gửi lại; mất email thì Talent dùng 「パスワードを忘れたとき」 ở màn đăng nhập.
+
+**Phần còn mở/giới hạn:** No.137 là quyết định nội bộ AMCOLAB, chưa báo khách; mật khẩu tạm không hết hạn là rủi ro bảo mật đội cần đánh giá. Thiết kế đã vẽ ô đồng ý ở T-01 và dòng đồng ý ở M-03 phải bỏ.
+
+Căn cứ: QA `Q&A!A136:J136 (No.136); Q&A!A137:J137 (No.137)`; `EV-1383` / `DEC-0045`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- QA26112026 -->
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 
@@ -15,7 +63,7 @@ Căn cứ: QA `Q&A!A52:J52 (No.52); Q&A!A53:J53 (No.53); Q&A!A54:J54 (No.54); Q&
 
 Manager nhập/sửa 5 nhóm thông tin tại M-08 (YK3 bản 0.3), có lịch sử thay đổi; ChatGPT cũng xem/sửa cùng thông tin. Thông tin ngoài M-08 như sinh nhật/lịch xuất hiện được truyền qua hội thoại M-17 và lưu MD trong thư mục Talent trên OneDrive; không có thao tác sửa file OneDrive trực tiếp. Khi thông tin Talent mâu thuẫn chỉ thị AI, ưu tiên chỉ thị AI.
 
-**Phần còn mở/giới hạn:** No.74 là đối chiếu YK3 ngày25/11; No.92 là trả lời FCP26/11. Giữ QA101 về DB và backup: không suy toàn bộ dữ liệu chuyển về OneDrive; phạm vi đồng bộ DB/MD là thiết kế đội cần làm rõ. Phạm vi/chi phí màn mới chưa tự được duyệt thương mại.
+**Phần còn mở/giới hạn:** No.74 là đối chiếu YK3 ngày25/11; No.92 là trả lời FCP26/11. Giữ QA101 về DB và backup: không suy toàn bộ dữ liệu cần sao lưu riêng ngoài Postgres/Storage; phạm vi đồng bộ DB/MD là thiết kế đội cần làm rõ. Phạm vi/chi phí màn mới chưa tự được duyệt thương mại.
 
 Căn cứ: QA `Q&A!A74:J74 (No.74); Q&A!A92:J92 (No.92)`; `EV-1332` / `DEC-0016`.
 
@@ -307,7 +355,7 @@ Có 71 quy tắc nghiệp vụ, chia thành 10 nhóm. Một phần nằm ở m�
 | BR-B02 | Nhắc gửi tư liệu | Chưa có ảnh hoặc video trước giờ đăng | Gửi lời nhắc | Mặc định trước giờ đăng 2 tiếng. Tối đa 1 lần mỗi ngày | — | 5-2, 6-7 (6-5) |
 | BR-B03 | Ngưỡng số ngày không đăng bài | Số ngày liên tục không đăng bài | Đủ ngưỡng thứ nhất thì AI hỏi han tài năng. Đủ ngưỡng thứ hai thì báo quản lý | Mặc định 3 ngày và 7 ngày; xác nhận lại ([KS] 確認19). Chỉ áp cho cách đăng 要確認 | Bài tài năng tự đăng ngoài hệ thống vẫn tính là có đăng, nếu Upload-Post đọc được | 5-2, 6-5 (3-9), UC-09, 確認19 |
 | BR-B04 | Ngày tổng kết tuần | Mỗi tuần | Gửi bản tổng kết tuần và còn bao nhiêu tới mục tiêu | Mặc định thứ Hai | — | 5-2, 6-5 (3-8), 確認14 |
-| BR-B05 | Các giá trị quản lý được tự đổi, không cần lập trình | Quản lý đổi trên màn hình quản trị hoặc sửa file trên OneDrive | Theo từng tài năng: có dùng duyệt bài không, dừng hoặc chạy lại đăng tự động, mục tiêu và hạn. Chung cho tất cả: từ cấm, giờ nhắn tin, giờ nhắc, ngưỡng số ngày, dừng toàn bộ đăng tự động. Qua file: giọng điệu, hồ sơ, ngày riêng, kế hoạch nội dung, kinh nghiệm đăng bài, チャレンジ (thử thách) ⚠ | Sửa file thì có tác dụng từ sáng hôm sau | Chỉ quản lý đổi được hồ sơ và mục tiêu. Tài năng không đổi được | 5-6, 7-5, UC-02 前提, UC-04 前提, 確認5 |
+| BR-B05 | Các giá trị quản lý được tự đổi, không cần lập trình | Quản lý đổi trên màn hình quản trị hoặc sửa file trong Supabase Storage | Theo từng tài năng: có dùng duyệt bài không, dừng hoặc chạy lại đăng tự động, mục tiêu và hạn. Chung cho tất cả: từ cấm, giờ nhắn tin, giờ nhắc, ngưỡng số ngày, dừng toàn bộ đăng tự động. Qua file: giọng điệu, hồ sơ, ngày riêng, kế hoạch nội dung, kinh nghiệm đăng bài, チャレンジ (thử thách) ⚠ | Sửa file thì có tác dụng từ sáng hôm sau | Chỉ quản lý đổi được hồ sơ và mục tiêu. Tài năng không đổi được | 5-6, 7-5, UC-02 前提, UC-04 前提, 確認5 |
 
 ## C. Chủ đề và bản nháp
 
@@ -356,7 +404,7 @@ Có 71 quy tắc nghiệp vụ, chia thành 10 nhóm. Một phần nằm ở m�
 | BR-F02 | Phí video tính từ lần đầu tiên | Mỗi lần tài năng xác nhận giá và gửi yêu cầu tạo | Tính một lần, tạo lại cũng tính | Không có lượt miễn phí. Không có mức trần hằng tháng | Dịch vụ tạo video lỗi thì không tính | 5-4, 6-3 (5-4), UC-06 前提, 別紙B số 12, 14 |
 | BR-F03 | Tháng đầu thu trọn tháng | Bắt đầu dùng giữa tháng | Thu đủ phí tháng đầu; chu kỳ một tháng tính từ ngày đăng ký ([KS] 確認48, chờ đơn vị thanh toán) | — | — | 5-4, 確認48 |
 | BR-F04 | Không có loại miễn phí | Mọi người đăng ký qua ứng dụng | Đều là tài năng có trả phí. Không chuyển sang miễn phí | Chức năng 1-3 (đổi loại) không dùng nữa | Tài khoản công ty (xem BR-A11) | 5-4, 6-3 (1-2, 1-3), UC-11 前提 |
-| BR-F05 | Tài năng phải đăng ký thanh toán mới dùng được huấn luyện viên AI | Lần đầu dùng | Đăng ký qua màn hình của cổng thanh toán. Đăng ký xong thì hệ thống tạo thư mục OneDrive | 2 cách: cước nhà mạng và thẻ. Kết nối với một cổng thanh toán duy nhất. Hệ thống không lưu thông tin thẻ | Tài khoản công ty không phải đăng ký | UC-03 前提, UC-01 前提, 6-1 (6-2), 6-4 (2-2) |
+| BR-F05 | Tài năng phải đăng ký thanh toán mới dùng được huấn luyện viên AI | Lần đầu dùng | Đăng ký qua màn hình của cổng thanh toán. Đăng ký xong thì hệ thống tạo thư mục Supabase Storage | 2 cách: cước nhà mạng và thẻ. Kết nối với một cổng thanh toán duy nhất. Hệ thống không lưu thông tin thẻ | Tài khoản công ty không phải đăng ký | UC-03 前提, UC-01 前提, 6-1 (6-2), 6-4 (2-2) |
 | BR-F06 | Thanh toán lỗi thì không tự dừng sử dụng | Cổng thanh toán thu lỗi | Báo tài năng và quản lý. Quản lý quyết có dừng sử dụng không ⚠ | — | — | 6-3 (1-1), UC-11, 確認48 |
 | BR-F07 | Hiển thị giá trước khi tạo video | Màn hình tạo video | Hiện độ dài dự kiến và đơn giá tham khảo, kèm ghi chú số tiền thực thu có thể khác | Đơn giá do アデッソ quyết | — | 5-7, UC-06 前提, 別紙B số 15 |
 | BR-F08 (mới) | Phí video của tài khoản công ty quyết toán nội bộ | Tài khoản công ty tạo video | Không thu qua cổng thanh toán. Hệ thống đếm số lần và hiện trên màn hình quản trị | — | — | UC-12 前提, 6-3 (5-4) |
@@ -391,7 +439,7 @@ Có 71 quy tắc nghiệp vụ, chia thành 10 nhóm. Một phần nằm ở m�
 
 | Mã | Quy tắc | Điều kiện áp dụng | Cách xử lý | Giới hạn | Ngoại lệ | Nguồn [YK2] |
 | --- | --- | --- | --- | --- | --- | --- |
-| BR-I01 | Nơi lưu và người được xem | Mọi dữ liệu | Hồ sơ, mục tiêu, kinh nghiệm đăng bài, số liệu: OneDrive, quản lý và AI xem. Ảnh và video: Supabase Storage private (quyết định người dùng 30/11/2026), tài năng và quản lý xem. Hội thoại: trong hệ thống, tài năng và quản lý xem. Thanh toán: cổng thanh toán giữ | Hệ thống không lưu thông tin thẻ | — | 7-2, 10-2, UC-03 前提 |
+| BR-I01 | Nơi lưu và người được xem | Mọi dữ liệu | Hồ sơ, mục tiêu, kinh nghiệm đăng bài, số liệu: Supabase Storage, quản lý và AI xem. Ảnh và video: Supabase Storage private (quyết định người dùng 30/11/2026), tài năng và quản lý xem. Hội thoại: trong hệ thống, tài năng và quản lý xem. Thanh toán: cổng thanh toán giữ | Hệ thống không lưu thông tin thẻ | — | 7-2, 10-2, UC-03 前提 |
 | BR-I02 | Bảo vệ dữ liệu | Luôn áp dụng | Mã hóa đường truyền và dữ liệu lưu. Khóa kết nối dịch vụ ngoài không hiện ra. Chỉ gửi cho AI phần thông tin cần thiết và cài đặt không cho AI dùng dữ liệu để huấn luyện | — | — | 10-2, 8 |
 | BR-I03 | Đồng ý về dữ liệu cá nhân và quyền hình ảnh | Trước khi gửi dữ liệu tài năng cho dịch vụ ngoài | Tài năng thuộc công ty đã ủy thác việc xử lý dữ liệu cá nhân và 肖像権 (quyền hình ảnh) khi ký hợp đồng. Người vị thành niên thì アデッソ lấy đồng ý của phụ huynh khi ký hợp đồng | Hệ thống không lưu bằng chứng đồng ý | ⚠ Người ngoài công ty tự đăng ký thì không có hợp đồng. Tài liệu chưa nói xử lý thế nào | 2-3, 5-5, 10-3, UC-03 前提 |
 | BR-I04 | Giữ dữ liệu, ghi nhật ký, dùng dữ liệu khi kiểm thử | Tài năng rời đi. Thao tác và xử lý của hệ thống. Giai đoạn phát triển | Dữ liệu tài năng rời đi giữ **6 tháng** rồi tự xóa, không khôi phục ([KS] 確認55). Ghi nhật ký xem, thao tác và xử lý. Khi phát triển, cơ bản dùng dữ liệu giả | Thời gian lưu nhật ký chưa có | Muốn dùng dữ liệu thật của tài năng thì phải được アデッソ đồng ý bằng văn bản trước | 7-3, 9-4, 10-3, [KS] 確認55 |

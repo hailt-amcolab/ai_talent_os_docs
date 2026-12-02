@@ -173,5 +173,5 @@ Các quyết định ở mục 2 và 3 được **sửa thẳng vào đúng ch�
 - **確認34:** gửi theo nhóm hay theo quản lý phụ trách, và khi chưa có người phụ trách thì sao, còn hỏi (No.6).
 - **Còn hỏi:** chi tiết 自動投稿 (No.70, 71, 77), thử thách và ngày đăng liên tục (No.72), giờ các khung (No.73), email cho quản lý (No.75), phạm vi xóa và đăng ký lại sau 退会 (No.69).
 
-Các tài liệu đã sửa thẳng theo các điểm này: CSV 15, tệp 06, 10, 16, 17, 19, 20, SCD 2-3, 3-4, 4-3, 7-7, C-01, C-02, `database-design/01`, `04`, tài liệu OneDrive, CLAUDE.md.
+Các tài liệu đã sửa thẳng theo các điểm này: CSV 15, tệp 06, 10, 16, 17, 19, 20, SCD 2-3, 3-4, 4-3, 7-7, C-01, C-02, `database-design/01`, `04`, tài liệu về OneDrive (nay Supabase Storage), CLAUDE.md.
 

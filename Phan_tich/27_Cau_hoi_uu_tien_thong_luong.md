@@ -77,7 +77,7 @@ Có thể xử lý song song hoặc ngay sau bộ chính; **phải chốt trư�
 | BA + thiết kế | Bảng tổ hợp mode, ví dụ media/bài/khoảng, sơ đồ dừng/mở lại; ghi rõ phần nào cần khách chọn | RV-13, RV-19 |
 | BA + kiến trúc | Bảng điều kiện sử dụng theo hồ sơ/thanh toán/SNS/loại tài khoản; tách activation và tính phí | RV-15, RV-06 |
 | BA + QA | Một luồng chung từ sửa từ cấm tới duyệt/đặt lịch; trường hợp quá giờ, sửa lại và đăng lỗi | RV-05, RV-04, RV-03 |
-| Đội tích hợp + provider | Khả năng/gói/quyền/tài khoản thử của cổng thanh toán, SNS/Upload-Post, OneDrive/ChatGPT; kết quả đối soát và giới hạn thực tế | RV-17, RV-18, RV-20, RV-32 |
+| Đội tích hợp + provider | Khả năng/gói/quyền/tài khoản thử của cổng thanh toán, SNS/Upload-Post, Supabase Storage/ChatGPT; kết quả đối soát và giới hạn thực tế | RV-17, RV-18, RV-20, RV-32 |
 | BA + dev + QA | Sau câu trả lời: đồng bộ SCD, màn, trạng thái kỹ thuật và AC; gắn bằng chứng vào workbook15 | RV-29, RV-31; các RV của nhánh tương ứng |
 | Chủ dự án + phía có thẩm quyền | Chốt riêng tác động phạm vi/chi phí/lịch và quyền phát hành nếu lựa chọn thay đổi phạm vi | RV-12, RV-32 |
 

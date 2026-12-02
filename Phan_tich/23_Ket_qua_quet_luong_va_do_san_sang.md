@@ -60,7 +60,7 @@ Phát hiện **33 vấn đề: 26 HIGH, 7 MEDIUM**. Không gán CRITICAL chỉ t
 - Workbook **AI-Talent-OS_Q&A表.xlsx**: đọc cell text của **mọi sheet**; Q&A có **76 câu (43 Close, 33 Open)**, sheet `保留` có **No.50 Open**, `追加要件` có **CR-01–CR-25**. Hai sheet `デザインFB` và `お知らせ・メール文章` hiện chỉ có header; không coi là đã có nội dung thiết kế/copy hoàn chỉnh.
 - Workbook **要件定義確認シート_AI育成OS.xlsx**, tất cả sheet hiện có, 118 dòng dữ liệu sheet `確認事項`; đối chiếu proposal/ý kiến/đánh dấu OK/quyết định mới, không chỉ dựa tick OK.
 - Biên bản **17/11/2026**, 60 tệp chức năng SCD, 10 tệp câu hỏi theo EP, README SCD, tài liệu phân tích 00–22 và bảng CSV 15; đặc biệt quyền, phạm vi, workflow, business rule, edge case, màn hình và NFR.
-- Tài liệu `database-design` và hướng dẫn/ca kiểm thử Auth, PWA, OneDrive, Upload-Post được đọc như **hợp đồng thiết kế/tài liệu kiểm thử**. Không dùng các dòng “đã chạy”, mã ví dụ hoặc tham chiếu test phần mềm để đóng yêu cầu nghiệp vụ. Không đọc code ngoài các đoạn minh họa có sẵn trong tài liệu; không triển khai hay sửa DB.
+- Tài liệu `database-design` và hướng dẫn/ca kiểm thử Auth, PWA, Supabase Storage, Upload-Post được đọc như **hợp đồng thiết kế/tài liệu kiểm thử**. Không dùng các dòng “đã chạy”, mã ví dụ hoặc tham chiếu test phần mềm để đóng yêu cầu nghiệp vụ. Không đọc code ngoài các đoạn minh họa có sẵn trong tài liệu; không triển khai hay sửa DB.
 
 Danh mục 128 gồm cả hướng dẫn repo/vận hành/tiếp tục công việc, không phải 128 nguồn yêu cầu độc lập. Các bản sao mô tả cùng quyết định không được tính thành nhiều xác nhận.
 
@@ -98,7 +98,7 @@ Các chuỗi dưới đây đều còn điều kiện mở; xem dòng chi tiết
 | UC gốc v2 | Chuỗi và tác nhân | Điểm chặn nổi bật |
 |---|---|---|
 | UC-01 Chọn/đăng ký Talent | Talent T-01 → Manager M-03 → email/tài khoản → first login → folder | RV-15/27/30: TTL/resend, consent, eligibility và lỗi tạo tài nguyên |
-| UC-02 Nhập hồ sơ/mục tiêu | Manager ChatGPT hoặc màn còn chờ → OneDrive/DB → snapshot → AI Core | RV-11/16/31: kênh nhập, completeness, ưu tiên/version và đồng bộ |
+| UC-02 Nhập hồ sơ/mục tiêu | Manager ChatGPT hoặc màn còn chờ → Supabase Storage/DB → snapshot → AI Core | RV-11/16/31: kênh nhập, completeness, ưu tiên/version và đồng bộ |
 | UC-03 Bắt đầu sử dụng | Talent T-03/T-04/T-05 → payment/SNS → đủ điều kiện AI | RV-15/17: mốc active, provider profile, OAuth/TTL và phần thiếu |
 | UC-04 Hội thoại/duy trì đăng | Talent T-07/T-08 ↔ AI Core → nhận xét/chủ đề/thử thách/nhắc | RV-14/21/23/30: challenge, ba khung, limits, safety và dữ liệu nguồn |
 | UC-05 Xem nháp/gửi tư liệu | AI Core → T-09 → T-10/media → rewrite/edit → adopt → NG/approval | RV-01/05/13/25: giới hạn rewrite, gate, auto mode và media readiness |
@@ -487,7 +487,7 @@ Chức năng: [7-6](../SCD/EP01_Danh_tinh_va_quyen_truy_cap/7-6_Nhat_ky_xem_thon
 | Đồng bộ quyết định đã có | RV-01/02/08/09/22: cập nhật các thân SCD, AC, scope và hướng dẫn đang giữ quyết định cũ; RV-10/11: chốt hợp đồng kỹ thuật nhất quán | Chỉ thêm một đoạn cuối file nhưng phần main/AC vẫn trái nhau |
 | Chờ khách theo câu đã gửi | Theo No.6, 49, 51–63, 65–67, 69–77 và những mục mở tương ứng file15; không gửi lại như câu mới | Q&A Close nhưng câu gộp chưa trả lời hết, hoặc chưa có quyết định phạm vi |
 | Đội thiết kế | Version/state projection, eligibility, event contract, source of truth, idempotency/reconcile, screen contract, runbook, AC | Chỉ đặt tham số mặc định để che rule chưa chốt |
-| Provider/POC | Các POC trong guide Upload-Post, OneDrive, payment/video; account/gói/quota/consent/callback/cancel/media cần evidence thật | Chỉ đọc docs provider, dùng mock, hoặc thấy một response HTTP thành công |
+| Provider/POC | Các POC trong guide Upload-Post, Supabase Storage, payment/video; account/gói/quota/consent/callback/cancel/media cần evidence thật | Chỉ đọc docs provider, dùng mock, hoặc thấy một response HTTP thành công |
 | BA/QA xác nhận | Đọc lại mỗi chain với khách/FutureCore; đi qua happy path và nhánh điều kiện từ file25; chốt pass/fail/owner | Chỉ có số lượng 60 chức năng, 34 màn hay 84 scenario |
 | Chủ dự án quyết định đợt | Manifest chỉ gồm phần đã chốt và đủ dependency; đánh dấu rõ phần hoãn và tác động | Gỡ chặn kỹ thuật để chạy được khi nghiệp vụ cốt lõi chưa xác nhận |
 

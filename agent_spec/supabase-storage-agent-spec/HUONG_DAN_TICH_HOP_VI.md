@@ -2,7 +2,7 @@
 
 **Bản nháp nội bộ · 01/12/2026 · Trạng thái: thiết kế đề xuất, chưa triển khai/kiểm chứng tenant thật.**
 
-Đây là thiết kế kỹ thuật nội bộ. Quyết định dùng Supabase Storage làm kho media đích ngày 30/11 không đồng nghĩa khách đã duyệt thay đổi so với YK2/YK3, vốn còn mô tả OneDrive.
+Đây là thiết kế kỹ thuật nội bộ. Quyết định dùng Supabase Storage làm kho media đích ngày 30/11 không đồng nghĩa khách đã duyệt thay đổi so với YK2/YK3, vốn còn mô tả OneDrive. Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận).
 
 ## 1. Mục tiêu và phạm vi
 

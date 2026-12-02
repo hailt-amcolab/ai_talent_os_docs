@@ -1,3 +1,19 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Trang chủ, thông báo và số liệu của Talent
+
+Khi AI coach bắt đầu (Manager bấm 「登録完了」) thì đưa ngay 3 chủ đề và チャレンジ đầu tiên, không đợi sáng hôm sau. Trước khi AI coach bắt đầu, ホーム hiện lời kiểu 「モモが準備しています。準備ができたらお知らせします」. Dải thông báo chung ngay dưới header ở các màn có menu dưới khi chưa nối SNS, SNS bị ngắt, hoặc không xác nhận được thanh toán: bấm mở T-07 hoặc T-19; mỗi lúc chỉ một dải, ưu tiên lỗi thanh toán; tự ẩn khi xử lý xong; vẫn gửi thông báo ở T-18. Nhắc nối SNS ở ホーム dùng chính dải này, không hiện trùng. T-19 hiện thông báo lỗi thanh toán, văn bản kiểu 「お支払いを確認できなかったため、ご利用を止めています。お支払いを確認できたら、自動で再開します」 (việc dừng theo No.63). T-18: thông báo chưa đọc có nền hồng và chấm; chỉ chuyển đã đọc khi bấm từng thông báo. T-17: hiện tổng 4 số (見られた回数・いいね・コメント・保存) và mở ra bảng từng SNS; SNS không lấy được ghi 「—」, tổng chỉ cộng các SNS lấy được. Lọc và sắp xếp ở T-16/T-17/T-18: làm nếu trong ngân sách. T-08 thôi hiện 「続けて投稿（◯日）」 (số ngày đăng liên tục), thay bằng 「目標達成（%）」 (mức đạt mục tiêu); số ngày đăng liên tục vẫn tính để dùng ở chỗ khác.
+
+**Phần còn mở/giới hạn:** Cách tính 目標達成(%) chưa có: mục tiêu theo từng SNS (No.145) nên đội phải trình cách tính kèm thiết kế. No.133 phụ thuộc ngân sách. Cột Status vẫn Open.
+
+Căn cứ: QA `Q&A!A115:J115 (No.115); Q&A!A116:J116 (No.116); Q&A!A117:J117 (No.117); Q&A!A124:J124 (No.124); Q&A!A125:J125 (No.125); Q&A!A126:J126 (No.126); Q&A!A133:J133 (No.133); Q&A!A135:J135 (No.135); Q&A!A146:J146 (No.146)`; `EV-1382` / `DEC-0044`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- QA26112026 -->
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 

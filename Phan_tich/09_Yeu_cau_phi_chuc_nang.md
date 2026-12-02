@@ -79,7 +79,7 @@ Trong 7 nhóm yêu cầu phi chức năng, chỉ có bảo mật là được n�
 | Upload-Post cần gói đủ cho số tài năng. Vercel và Supabase phải là gói trả phí | Nêu rõ | 8 |
 | Dung lượng tối đa của mỗi ảnh hoặc video, và tổng dung lượng lưu | Cần xác nhận ("sẽ quyết khi thiết kế") | 9-2, 6-7 (6-3) |
 | Phạm vi mở rộng sau này: suất cho công ty trong tập đoàn, người hâm mộ dùng, doanh nghiệp đối tác, X, TikTok Live | Nêu rõ là để sau, mức làm trong đợt này sẽ bàn | 13, UC-01 前提 |
-| Khả năng mở rộng của OneDrive, OpenAI, Upload-Post (giới hạn tốc độ, giới hạn số lần gọi) khi lên 1.000 tài năng | Cần xác nhận (tài liệu không nêu) | — |
+| Khả năng mở rộng của Supabase Storage, OpenAI, Upload-Post (giới hạn tốc độ, giới hạn số lần gọi) khi lên 1.000 tài năng | Cần xác nhận (tài liệu không nêu) | — |
 | Việc làm tay của quản lý (duyệt đơn, tạo ChatGPT project, nhập hồ sơ) có theo kịp tốc độ thêm 10 tài năng mỗi tháng không | Cần xác nhận | UC-01 前提, 2-2 |
 
 ## 3. Tính sẵn sàng
@@ -118,7 +118,7 @@ Trong 7 nhóm yêu cầu phi chức năng, chỉ có bảo mật là được n�
 | Đồng ý về dữ liệu, quyền hình ảnh, đồng ý của phụ huynh với người ngoài công ty tự đăng ký | Cần xác nhận | 2-3, 10-3, 確認1 |
 | Thời hạn của mật khẩu tạm, chuẩn mã hóa, cách lưu mật khẩu | Cần xác nhận | — |
 | Kiểm thử bảo mật (dò lỗ hổng) có nằm trong phạm vi không | Cần xác nhận | — |
-| Quyền trên OneDrive và ChatGPT project (nằm ngoài hệ thống) được kiểm soát thế nào | Cần xác nhận | 7-2, 6-4 (2-3), UC-01 前提 |
+| Quyền trong Supabase Storage và ChatGPT project (nằm ngoài hệ thống) được kiểm soát thế nào | Cần xác nhận | 7-2, 6-4 (2-3), UC-01 前提 |
 | Xử lý khi quản lý mất điện thoại xác thực | Cần xác nhận | — |
 | Quy định pháp lý về dữ liệu cá nhân của Nhật mà hệ thống phải tuân thủ | Cần xác nhận | 10-3 |
 
@@ -128,7 +128,7 @@ Trong 7 nhóm yêu cầu phi chức năng, chỉ có bảo mật là được n�
 | --- | --- | --- |
 | Sao lưu những gì, bao lâu một lần, giữ bao lâu | Cần xác nhận ("sẽ quyết khi thiết kế") | 9-3 |
 | Khôi phục dữ liệu: ai được yêu cầu, chấp nhận mất dữ liệu trong bao lâu, khôi phục trong bao lâu | Cần xác nhận (tài liệu không nêu) | — |
-| Dữ liệu trên OneDrive có được sao lưu riêng không, hay dựa vào Microsoft 365 của アデッソ | Cần xác nhận | 7-2 |
+| Dữ liệu trong Supabase Storage có được sao lưu riêng không, hay dựa vào Microsoft 365 của アデッソ | Cần xác nhận | 7-2 |
 | Dữ liệu nằm ở Upload-Post và cổng thanh toán (kể cả lịch sử hóa đơn) có cần lưu bản sao trong hệ thống không | Cần xác nhận | 8, 6-3 (1-1) |
 | Dữ liệu của tài năng đã rời đi giữ 6 tháng rồi tự xóa, không khôi phục | Chốt | 7-3, [KS] 確認55 |
 
@@ -151,7 +151,7 @@ Trong 7 nhóm yêu cầu phi chức năng, chỉ có bảo mật là được n�
 | Yêu cầu | Loại | Nguồn [YK2] |
 | --- | --- | --- |
 | Quản lý tự đổi được các cài đặt trên màn hình quản trị mà không cần lập trình (theo từng tài năng và chung) | Nêu rõ | 5-6 |
-| Giọng điệu, hồ sơ, kế hoạch nội dung, kinh nghiệm đăng bài đổi bằng file trên OneDrive, không cần lập trình, có tác dụng từ sáng hôm sau | Nêu rõ | 7-5, 5-5 |
+| Giọng điệu, hồ sơ, kế hoạch nội dung, kinh nghiệm đăng bài đổi bằng file trong Supabase Storage, không cần lập trình, có tác dụng từ sáng hôm sau | Nêu rõ | 7-5, 5-5 |
 | Nếu làm màn hình chỉ dẫn cho AI: lưu lịch sử phiên bản và quay lại bản cũ được | Đề xuất trong 確認, cần xác nhận | 確認7 |
 | Bàn giao tài liệu hướng dẫn cho quản lý (8 nhóm thao tác) | Nêu rõ | 12-5 |
 | Giao diện ưu tiên dễ dùng. Màn hình hiển thị rõ khi lỗi, khi không có dữ liệu, khi đang tải | Nêu rõ | 6-14 |
@@ -184,4 +184,4 @@ Có 12 câu hỏi, gom từ các dòng "Cần xác nhận" ở trên. Mức ưu 
 - [ ] **(Trung bình)** Có yêu cầu kiểm thử bảo mật, và có chuẩn bảo mật nào của アデッソ phải tuân theo không?
 - [ ] **(Trung bình)** Danh sách hệ điều hành và trình duyệt được hỗ trợ.
 - [ ] **(Trung bình)** Sau khi phát hành và trước khi ký hợp đồng bảo trì, ai theo dõi hệ thống và xử lý sự cố?
-- [ ] **(Thấp)** Những tài liệu nào được bàn giao để bảo trì? Dữ liệu trên OneDrive có cần sao lưu riêng không?
+- [ ] **(Thấp)** Những tài liệu nào được bàn giao để bảo trì? Dữ liệu trong Supabase Storage có cần sao lưu riêng không?

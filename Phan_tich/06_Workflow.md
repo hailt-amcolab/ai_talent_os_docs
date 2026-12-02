@@ -1,3 +1,27 @@
+<!-- QA02122026 -->
+## Nội dung hiện hành theo Q&A — 02/12/2026
+
+Áp dụng trả lời trong file Q&A nhận ngày 02/12/2026 theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn; chưa tự cấp G7/G8, phê duyệt thiết kế hoặc thương mại. Nhiều câu đã có trả lời 「2026/12/02 FCP」 nhưng cột Status vẫn ghi Open; nội dung trả lời có ngày được dùng, trạng thái cột thì không. Mục ghi "trong ngân sách" chưa phải đã vào phạm vi. Khối 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Đăng tự động, đổi chủ đề và kết thúc kỳ
+
+Đăng tự động tạo bài từng ngày, không tạo trước cho cả kỳ (vì chủ đề có thể đổi giữa chừng). Đổi chủ đề giữa kỳ: bài đã đặt lịch giữ chủ đề cũ, bài tạo sau dùng chủ đề mới. Đăng hằng ngày (T-09): Talent đổi được chủ đề đã chọn cho tới khi 投稿案 (bản nháp) được 採用 và đặt lịch; sau đó không đổi (phương án C). Hết kỳ, T-10 hiện 「自動投稿の期間が終わりました」 kèm số bài đã đăng, giữ chủ đề và ảnh cũ, có nút 「もう一度設定する」 (đặt lại) (phương án A).
+
+**Phần còn mở/giới hạn:** Ngày trả lời của No.104/105 chưa rõ. No.119/120 vẫn ghi Open ở cột Status.
+
+Căn cứ: QA `Q&A!A104:J104 (No.104); Q&A!A105:J105 (No.105); Q&A!A119:J119 (No.119); Q&A!A120:J120 (No.120)`; `EV-1377` / `DEC-0039`.
+
+### Giờ đăng và Talent tự huỷ lịch
+
+Talent không chọn hay đổi ngày giờ đăng (phương án A, 確認30); chỉ huỷ lịch ở T-16. Huỷ thì bài rời 「予定」 (lịch), quay về 投稿案, không xoá; T-16 hiện 「予約を取り消しました」 kèm liên kết mở 投稿案 (giống Manager huỷ ở No.61). Bài đã huỷ không tự đặt lịch lại, kể cả khi Talent chọn 「確認しないで投稿」 (đăng không cần xác nhận); muốn đăng thì mở T-12 và 採用. Bài của đăng tự động: chỉ bỏ lượt đó; ảnh/video vẫn còn trong danh sách T-10 và có thể được chọn cho ngày khác.
+
+**Phần còn mở/giới hạn:** No.83 (không dùng một ảnh hai lần trong cùng kỳ) vẫn giữ; ảnh của lượt bị huỷ chưa đăng nên dùng lại được — thiết kế phải đếm "đã dùng" theo bài đã đăng, không theo bài đã tạo. Cột Status vẫn Open.
+
+Căn cứ: QA `Q&A!A106:J106 (No.106); Q&A!A134:J134 (No.134)`; `EV-1378` / `DEC-0040`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md).
+<!-- /QA02122026 -->
+
 <!-- QA26112026 -->
 ## Nội dung hiện hành theo Q&A — 26/11/2026
 
@@ -139,20 +163,20 @@ Có 11 workflow chính, dựng lại từ 13 tình huống sử dụng (UC-01 đ
 | 6 | Thu phí hằng tháng | Hệ thống, cổng thanh toán, quản lý | UC-11, 6-3 |
 | 7 | Trạng thái tài năng | Quản lý, hệ thống | UC-13, 6-2 (7-3) |
 | 8 | Nhắc nhở và báo quản lý | AI, quản lý | UC-04, UC-10, 6-5 (3-3, 3-9) |
-| 9 | Xử lý buổi sáng và số liệu | Hệ thống, Upload-Post, OneDrive, OpenAI | UC-09, 6-4 (2-1), 6-11 |
+| 9 | Xử lý buổi sáng và số liệu | Hệ thống, Upload-Post, Supabase Storage, OpenAI | UC-09, 6-4 (2-1), 6-11 |
 | 10 | Kết nối mạng xã hội | Tài năng, hệ thống, Upload-Post | UC-03, 6-10 (8-2, 8-6) |
 | 11 | Chỉ dẫn cho AI | Quản lý, hệ thống | UC-02 前提, [KS] 確認6, 7, 8 |
 
 **Tài khoản công ty (UC-12)** đi đúng workflow 2, chỉ khác 4 điểm:
 
-- Quản lý tạo tài khoản trên màn hình quản trị, không qua đơn đăng ký. Thư mục OneDrive được tạo ngay lúc đó.
+- Quản lý tạo tài khoản trên màn hình quản trị, không qua đơn đăng ký. Thư mục Supabase Storage được tạo ngay lúc đó.
 - Quản lý thao tác thay tài năng. ⚠ UC-12 前提 nói quản lý đăng nhập ứng dụng tài năng bằng mã của tài khoản công ty, còn 6-10 (9-1) nói thao tác trên màn hình quản trị.
 - Không duyệt bài (確認52). ⚠ Mục 7-4 lại ghi có "duyệt cho tài khoản công ty".
 - Không thu phí tháng. Phí tạo video do アデッソ quyết toán nội bộ, hệ thống chỉ đếm số lần (6-3, chức năng 5-4).
 
 ## Workflow 1. Đăng ký và bắt đầu sử dụng
 
-Tài năng tự đăng ký trên ứng dụng, quản lý duyệt, rồi tài năng tự cài đặt và thanh toán. Thư mục OneDrive chỉ được tạo sau khi thanh toán xong. Huấn luyện viên AI chỉ đưa bản nháp sau khi quản lý nhập hồ sơ.
+Tài năng tự đăng ký trên ứng dụng, quản lý duyệt, rồi tài năng tự cài đặt và thanh toán. Thư mục Supabase Storage chỉ được tạo sau khi thanh toán xong. Huấn luyện viên AI chỉ đưa bản nháp sau khi quản lý nhập hồ sơ.
 
 ```mermaid
 flowchart TD
@@ -170,7 +194,7 @@ flowchart TD
     C1["Báo mọi quản lý: có người đăng ký"]
     C2["Email mật khẩu tạm"]
     C3["Email mẫu từ chối, không nêu lý do"]
-    C4["Tạo thư mục OneDrive"]
+    C4["Tạo thư mục Supabase Storage"]
     C5["⚠ Đăng ký tài năng với Upload-Post<br/>lúc nào? (8-2)"]
   end
   subgraph QL["Quản lý"]
@@ -477,7 +501,7 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- |
 | Đơn → 利用前 | Quản lý duyệt, cài có dùng duyệt bài hay không | Quản lý | Gửi email mật khẩu tạm | UC-01, 6-1 (1-4) |
 | Đơn → bị từ chối | Quản lý từ chối | Quản lý | Gửi email mẫu, không nêu lý do | UC-01 前提 |
-| Tạo tài khoản công ty | — | Quản lý | Tạo thư mục OneDrive | UC-01 前提, 6-4 (2-2) |
+| Tạo tài khoản công ty | — | Quản lý | Tạo thư mục Supabase Storage | UC-01 前提, 6-4 (2-2) |
 | 利用前 → 利用中 | ⚠ chưa nêu | ⚠ | — | 6-2 (7-3) |
 | 利用中 → 利用終了 | Tài năng xin ngừng với quản lý. Quản lý xác nhận | Quản lý | Dừng nhắn tin, dừng thu phí, hủy bài đã hẹn, chặn đăng nhập | 6-2 (7-3), UC-13, 確認53, 確認54 |
 | 利用終了 → 利用中 | **Không cho phép** | — | — | [KS] 確認56 |
@@ -525,14 +549,14 @@ Nguồn: [YK2] UC-04, UC-10, 5-2, 6-5 (chức năng 3-3, 3-9), 6-12 (chức năn
 
 ## Workflow 9. Xử lý buổi sáng và số liệu
 
-Số liệu phải được lấy về và ghi vào OneDrive trước khi AI đọc. Nếu sai thứ tự, nhận xét buổi sáng sẽ dùng số liệu cũ. Tài liệu chưa quy định thứ tự và giờ chạy. V2 nói giờ nhắn tin sáng (mặc định trong khoảng 8 giờ) có gửi cùng lúc cho mọi người hay không sẽ quyết sau khi thử tải (確認18).
+Số liệu phải được lấy về và ghi vào Postgres trước khi AI đọc. Nếu sai thứ tự, nhận xét buổi sáng sẽ dùng số liệu cũ. Tài liệu chưa quy định thứ tự và giờ chạy. V2 nói giờ nhắn tin sáng (mặc định trong khoảng 8 giờ) có gửi cùng lúc cho mọi người hay không sẽ quyết sau khi thử tải (確認18).
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant HT as Hệ thống (xử lý tự động)
   participant UP as Upload-Post
-  participant OD as OneDrive
+  participant OD as Supabase Storage
   participant AI as OpenAI
   participant TN as Tài năng
   Note over HT: ⚠ Giờ bắt đầu và thứ tự chưa có
@@ -580,7 +604,7 @@ Nguồn: [YK2] UC-03 前提, 6-10 (chức năng 8-2, 8-3, 8-6), 確認9, 10, 11.
 
 ## Workflow 11. Chỉ dẫn cho AI
 
-Quản lý chỉ dẫn cho huấn luyện viên AI qua màn hình "AIへの指示" (chỉ dẫn cho AI; M-11 thiết kế khách = M-14, M-15 [AG]), qua ChatGPT project (MCP) và file OneDrive (UC-02 前提). Màn hình này **làm** theo bảng xác nhận 17/11 (CR-18; [KS] 確認6, 7, 8). Cách làm chỉ dẫn theo nhóm do FutureCore thiết kế ([KS] 確認6). Chức năng chưa có mã ở mục 6 của [YK2]. Ngoài ra [KS] 確認8 ghi cần **một màn riêng để nhập thông tin tài năng cho AI**; màn đó là gì đang hỏi ở Q&A No.74 (AMCOLAB đề xuất đợt 1 giữ cách nhập qua ChatGPT).
+Quản lý chỉ dẫn cho huấn luyện viên AI qua màn hình "AIへの指示" (chỉ dẫn cho AI; M-11 thiết kế khách = M-14, M-15 [AG]), qua ChatGPT project (MCP) và tệp trong Supabase Storage (UC-02 前提). Màn hình này **làm** theo bảng xác nhận 17/11 (CR-18; [KS] 確認6, 7, 8). Cách làm chỉ dẫn theo nhóm do FutureCore thiết kế ([KS] 確認6). Chức năng chưa có mã ở mục 6 của [YK2]. Ngoài ra [KS] 確認8 ghi cần **một màn riêng để nhập thông tin tài năng cho AI**; màn đó là gì đang hỏi ở Q&A No.74 (AMCOLAB đề xuất đợt 1 giữ cách nhập qua ChatGPT).
 
 ```mermaid
 flowchart TD
@@ -594,14 +618,14 @@ flowchart TD
   E -- "Ổn" --> F["Bấm 「保存」 (khách muốn ghi là 「指示」). Giữ lịch sử, quay lại bản cũ được"]
   F --> G["Sáng hôm sau AI dùng chỉ dẫn<br/>ưu tiên: tài năng, rồi nhóm, rồi toàn bộ<br/>luôn kiểm tra từ cấm (確認6)"]
   B -.-> U["⚠ Cách làm chỉ dẫn theo nhóm: FutureCore thiết kế ([KS] 確認6)"]
-  G -.-> V["⚠ Quan hệ với ChatGPT project và file OneDrive:<br/>nguồn nào được ưu tiên?"]
+  G -.-> V["⚠ Quan hệ với ChatGPT project và tệp trong Supabase Storage:<br/>nguồn nào được ưu tiên?"]
   classDef unclear stroke:#d9480f,stroke-width:2px,stroke-dasharray:5 5
   class U,V unclear
 ```
 
 **Luồng chưa rõ:**
 
-- Chỉ dẫn trên màn hình này và chỉ dẫn trong ChatGPT, OneDrive cùng tồn tại thì nguồn nào được ưu tiên.
+- Chỉ dẫn trên màn hình này và chỉ dẫn trong ChatGPT, Supabase Storage cùng tồn tại thì nguồn nào được ưu tiên.
 - Góp ý của quản lý cho tài năng cũng đi qua đây (確認43). Vậy có cần lần chạy ngay, không chờ sáng hôm sau không.
 
 ## Tổng hợp các luồng chưa rõ

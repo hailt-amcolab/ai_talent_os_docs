@@ -1,6 +1,6 @@
 > **Hiện hành — Q&A/KS kiểm26/11/2026:** 23 tệp nguồn; đủ5sheet mỗi workbook; QA100câu chính: **93 Close / 7 Open**. Đã cập nhật tài liệu theo từng ý trả lời/chấp thuận; No.24/34 chỉ đổi Close, chưa dùng làm bằng chứng trả lời. KS24 là snapshot cũ, không còn trùng byte KS sống. No.87/88/98/99 còn phần chờ Adesso; No.2/4/49 còn đầu vào giá/provider/chu kỳ. [Nội dung đã sửa, hash và giới hạn](../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). G1 BLOCKED chờ duyệt phạm vi; G2–G4 phụ thuộc nguồn cũ STALE; G5/G7/G8 chưa PASS. Các thông báo cũ bên dưới là lịch sử ở phần đã được thay.
 
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101; khách chốt 02/12/2026). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 > **Hiện hành — nguồn24/11, kiểm25/11/2026:** 23 tệp; QA đủ5sheet, KS đủ5sheet. YK3 bản0.3 và14slide EXT24; KS24 trùng byte KS đang sống. QA No.101 xác nhận agent/DB/backup; actionKS No.16 ghi Square sau họp. CR hiện hành01–14 đổi nghĩa so với snapshot cũ. [Kết quả, phần còn mở và tác động](../docs/requirement-review/corrections-2026-11-19/DELIVERY_24112026_REVIEW.md). G1 BLOCKED, phần phụ thuộc G2–G4 STALE, G5/G6 BLOCKED; chưa cấp G7/G8 PASS. Những thông báo “hiện hành” cũ bên dưới là lịch sử ở phần đã thay.
 
@@ -112,9 +112,9 @@ Câu hỏi gửi khách của module: [00_Cau_hoi_cho_khach.md](EP02_Thong_tin_t
 | Mã | Chức năng | Mức | Khách | Kiểm chứng | Đội |
 |---|---|---|---|---|---|
 | 2-2 | [Tạo thư mục riêng cho tài năng](EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-2_Tao_thu_muc_rieng_cho_tai_nang.md) | 🔴 Đỏ | I3 (quyền Microsoft Graph, vị trí thư mục); báo quản lý khi thư mục đã tạo | Tạo thư mục qua Microsoft Graph | Cấu trúc thư mục |
-| 2-3 | [Nhập thông tin từ ChatGPT](EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-3_Nhap_thong_tin_tu_ChatGPT.md) | 🔴 Đỏ | C4 (ai thiết lập phía ChatGPT); 確認5 | Gắn dự án ChatGPT với thư mục OneDrive | Định dạng file hồ sơ |
+| 2-3 | [Nhập thông tin từ ChatGPT](EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-3_Nhap_thong_tin_tu_ChatGPT.md) | 🔴 Đỏ | C4 (ai thiết lập phía ChatGPT); 確認5 | Kết nối ChatGPT với Postgres qua MCP | Định dạng file hồ sơ |
 | 2-4 | [Đăng ký mục tiêu](EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-4_Dang_ky_muc_tieu.md) | 🟡 Vàng | 確認3, 5; B12 | — | — |
-| 2-1 | [Đọc thông tin tài năng](EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-1_Doc_thong_tin_tai_nang.md) | 🟡 Vàng | I3 | Tốc độ đọc OneDrive cho 1.000 người | Định dạng file, xử lý khi đọc lỗi |
+| 2-1 | [Đọc thông tin tài năng](EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-1_Doc_thong_tin_tai_nang.md) | 🟡 Vàng | I3 | Tốc độ đọc hồ sơ cho 1.000 người | Định dạng file, xử lý khi đọc lỗi |
 | 7-1 | [Xem thông tin tài năng](EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/7-1_Xem_thong_tin_tai_nang.md) | 🟡 Vàng | 確認2, 47; cột hiển thị trong danh sách | — | — |
 
 ### EP03 – Huấn luyện viên AI

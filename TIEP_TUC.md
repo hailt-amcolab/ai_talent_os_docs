@@ -1,6 +1,6 @@
 # Tiếp tục công việc – bàn giao phiên 16/11/2026
 
-> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
+> **30/11/2026: OneDrive đã bỏ hẳn** (quyết định người dùng, căn cứ QA No.101). **02/12/2026: khách đã chốt không dùng OneDrive** (báo qua người dùng, chờ văn bản xác nhận). Mọi chỗ nhắc OneDrive trong file này hết hiệu lực: hồ sơ, chỉ thị, kiến thức, mục tiêu, số liệu chỉ ở Postgres; ảnh, video ở Supabase Storage. [YK2] còn ghi OneDrive, cần báo khách.
 
 ## Quy ước nguồn mới nhất theo người dùng
 
@@ -21,7 +21,7 @@ File này để mở lại công việc ở máy khác hoặc phiên Claude Code
 | Chia module phát triển | [16_Chia_module_phat_trien.md](Phan_tich/16_Chia_module_phat_trien.md): EP01–EP10 |
 | Bối cảnh hệ thống (SCD mức hệ thống) | [17_Tai_lieu_boi_canh_he_thong.md](Phan_tich/17_Tai_lieu_boi_canh_he_thong.md) |
 | Mã nguồn | `apps/web` (Next.js 16, PWA, chỉ giao diện) và `apps/api` (Hono, PM2, Docker Compose, Caddy; có API `POST /api/v1/dev/push-test`). Quyết định tách FE và BE ghi ở đầu file 18 |
-| Rủi ro kỹ thuật | [20_Rui_ro_ky_thuat.md](Phan_tich/20_Rui_ro_ky_thuat.md): RT01–RT12, kế hoạch 4 POC (Upload-Post, OneDrive/Graph, GMO, AI và video) đề xuất xong trước 01/12/2026 |
+| Rủi ro kỹ thuật | [20_Rui_ro_ky_thuat.md](Phan_tich/20_Rui_ro_ky_thuat.md): RT01–RT12, kế hoạch 4 POC (Upload-Post, GMO, AI và video) đề xuất xong trước 01/12/2026; POC OneDrive/Graph không còn cần (khách chốt 02/12/2026) |
 | Đối chiếu Q&A (bản 15/11) | [19_Doi_chieu_QA_bao_gia.md](Phan_tich/19_Doi_chieu_QA_bao_gia.md); cột "Q&A AMCOLAB" trong file 15; mục "Cập nhật theo Q&A" trong 26 file SCD và mục "Đối chiếu với file Q&A" trong 10 file câu hỏi module |
 | Tra lại Graph và Upload-Post (17/11) | Bộ OneDrive §4.2, §9.1, §11.1; bộ Upload-Post §13.2a (nay là §11 của bản 2.0); SCD 3-10, 8-1, 8-9; đóng S07-08. Xem `agent_spec/KET_QUA_KIEM_CHUNG_17-11.md` §7 |
 | Hạ tầng | [18_Ha_tang_he_thong.md](Phan_tich/18_Ha_tang_he_thong.md): API trên Vercel, dữ liệu trên Supabase, worker trên VPS; câu hỏi I1–I8 (đã đưa vào file 15) |
@@ -55,4 +55,4 @@ Trích chữ: `.docx` bằng `python3` + `zipfile` (đọc `word/document.xml`);
 | 5 | Cập nhật file 18: đổi dòng n8n thành "không dùng" kèm lý do (đã đề xuất, người dùng chưa trả lời) |
 | 6 | Các tab Claude Doc (nguồn của file 00–12) chưa được cập nhật theo bản markdown trong máy. File 00–14 có thêm khối "Cập nhật ngày 17/11/2026" ở đầu file (theo Q&A bản 15/11); khối này cũng cần đưa vào tab Claude Doc |
 
-Việc chưa quyết với khách nhưng ảnh hưởng nhiều module: kiểm chứng Upload-Post (8-2, 8-7, 8-9, 5-5, 7-7), cách ChatGPT ghi vào OneDrive (S02-01), quyền Microsoft Graph (S02-02).
+Việc chưa quyết với khách nhưng ảnh hưởng nhiều module: kiểm chứng Upload-Post (8-2, 8-7, 8-9, 5-5, 7-7), cách ChatGPT ghi dữ liệu hồ sơ (S02-01, nay theo MCP tới Postgres), quyền Microsoft Graph (S02-02, không còn cần sau khi khách chốt 02/12/2026).
