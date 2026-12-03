@@ -158,7 +158,7 @@ Mình đề xuất 27 entity [Đề xuất], trong đó 3 entity chỉ cần n�
 | Dịch vụ | Vai trò | Mức rõ ràng |
 | --- | --- | --- |
 | Upload-Post | Đăng bài, hủy lịch, số liệu, cho tài năng tự kết nối tài khoản | Phí theo tháng, tính theo số tài năng đã đăng ký (UC-08 前提). Các khả năng và thời điểm đăng ký tài năng chưa rõ |
-| OpenAI API | Huấn luyện viên AI, bản nháp, kiểm tra từ cấm | Rõ về mục đích. Viết lại không giới hạn số lần ([KS] 確認29); trò chuyện: khách muốn đặt giới hạn, chưa chốt (確認23), nên chưa có trần chi phí |
+| OpenAI API | Huấn luyện viên AI, bản nháp, kiểm tra từ cấm | Rõ về mục đích. Viết lại không giới hạn số lần ([KS] 確認29); trò chuyện: khách muốn đặt giới hạn, chưa chốt (確認23), nên chưa có trần chi phí. Thiết kế v2 (03/12/2026, [ai-core-v2](../agent_spec/ai-core-v2/README.md)): gọi model OpenAI qua Codex app-server bằng một tài khoản ChatGPT dùng chung, không dùng khóa OpenAI API; chi phí theo hạn mức tuần của gói. Trái điều kiện A3 của 御見積書 (bản báo giá), chờ khách đồng ý bằng văn bản |
 | ChatGPT | Quản lý tạo một project cho mỗi tài năng, nhập hồ sơ | Đã đổi hướng: ghi qua MCP vào Postgres (OneDrive bỏ, khách chốt 02/12/2026) |
 | Microsoft 365 / OneDrive | Bỏ (khách chốt 02/12/2026) | — |
 | fal.ai (Kling) | Tạo video | Gửi qua API ([SM] tr.9) |
