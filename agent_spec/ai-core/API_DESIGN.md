@@ -1,5 +1,7 @@
 # AI Talent OS — Thiết kế API và MCP
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. API giữ hợp đồng `/me/agent/*`, `/admin/agent/*`, SSE. Thêm `POST /api/v1/me/proposals/{id}/confirm` (thẻ xác nhận của talent) và công cụ `sql_read` trên `/mcp` ([CONG_CU_VA_MA_PHIEN.md](../ai-core-v2/CONG_CU_VA_MA_PHIEN.md) §4, §5.2a).
+
 **Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Route **đang có** trong `apps/api/src/http/` và `src/mcp/`: hội thoại agent, SSE, đề xuất/xác nhận ở `/api/v1/admin/proposals/*` (Control Plane chung, trả receipt ngay), sandbox chỉ thị, MCP. Hợp đồng chính xác: `apps/web/lib/api/openapi.json` (sinh bằng `npm run api:types` trong `apps/web`).
 
 ## 1. Quy ước chung

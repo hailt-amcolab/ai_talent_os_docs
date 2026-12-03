@@ -6,6 +6,8 @@ Bản 1.2 · 01/12/2026 · **MCP chạy với token dev; OAuth với ChatGPT th�
 
 Mục đích: để ChatGPT gọi công cụ nghiệp vụ do BE cung cấp; không phải cài Supabase MCP quản trị database vào ChatGPT.
 
+> **AI Core v2 (03/12/2026), V2-ADR-13:** thêm công cụ `sql_read {query}` để Manager hỏi tự do về dữ liệu. Câu SQL chỉ đọc đi qua cổng SQL của worker (lọc, chặn bảng bí mật, cắt số dòng, ghi `db_read_logs`) rồi tới Supabase MCP `read_only`; grant cần quyền `db.read_sql`. Đây là đề xuất, cần khách đồng ý trước khi mở trên dữ liệu thật (rủi ro R13). Chi tiết: [CONG_CU_VA_MA_PHIEN.md §5.2a](../ai-core-v2/CONG_CU_VA_MA_PHIEN.md#52a-chatgpt-của-manager-qua-mcp).
+
 Đọc theo thứ tự:
 
 1. [Hướng dẫn tích hợp](HUONG_DAN_TICH_HOP_VI.md): nguồn, phạm vi, kiến trúc, OAuth, quyền, hợp đồng công cụ, vận hành và điều kiện mở tính năng.

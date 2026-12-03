@@ -1,5 +1,7 @@
 # AI Talent OS — Ranh giới và ràng buộc các module nghiệp vụ
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Ranh giới module không đổi; công cụ ghi của AIコーチ nay nhận danh tính từ mã phiên ([CONG_CU_VA_MA_PHIEN.md](../ai-core-v2/CONG_CU_VA_MA_PHIEN.md) §3).
+
 > **Đồng bộ Q&A26/11:** hành vi nghiệp vụ theo trả lời từng ý tại [hồ sơ cập nhật](../../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md); chưa tự duyệt G7/G8 hoặc thương mại.
 
 **Bản 1.0 · 26/11/2026.** Thuộc bộ [AI Core](AI_CORE_ARCHITECTURE.md). Tài liệu này là **đầu vào** để viết đặc tả từng module (SCD `SCD/EPxx` hoặc tài liệu module), **không phải** đặc tả để giao lập trình. Một module chỉ được giao cho AI agent khi đã có đặc tả đạt hợp đồng ở §3. Cách AI Core gọi vào module (tool, task, mã lỗi) nằm ở [Runtime §2.4, §3.2](AI_RUNTIME_DESIGN.md) và [Kiến trúc §9](AI_CORE_ARCHITECTURE.md#9-luồng-chính).

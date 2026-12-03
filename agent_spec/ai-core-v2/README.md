@@ -4,7 +4,7 @@
 
 AI Core v2 thay phần gọi model của [AI Core v1](../ai-core/README.md) (Agents SDK + Responses API, cần API key) bằng **Codex app-server** cài trên VPS. Codex đăng nhập bằng **một tài khoản ChatGPT dùng chung** của khách. Lý do: khách không đăng ký OpenAI API key, và sẽ không đăng ký.
 
-Bản trình bày cho người ngoài nhóm: phần tiếng Việt của [THIET_KE_NEN_TANG_TRINH_KHACH.html](../THIET_KE_NEN_TANG_TRINH_KHACH.html), đăng tại https://claude.ai/artifact/4uqXdVxzRMmzzHbYYxL5tm (trang cũ 76utNMXH1qrqHTyUADkthX đã xóa ngày 03/12/2026). Bản HTML của trang cũ, đã sửa theo khung sáng/trưa/tối: [TRANG_KIEN_TRUC_CODEX.html](TRANG_KIEN_TRUC_CODEX.html). Bộ tài liệu này là bản chi tiết để giao lập trình. Khi trang trình bày và bộ tài liệu khác nhau, bộ tài liệu đúng.
+Bản trình bày cho người ngoài nhóm: phần tiếng Việt của [THIET_KE_NEN_TANG_TRINH_KHACH.html](../THIET_KE_NEN_TANG_TRINH_KHACH.html), đăng tại https://claude.ai/artifact/4uqXdVxzRMmzzHbYYxL5tm (trang cũ 76utNMXH1qrqHTyUADkthX đã xóa ngày 03/12/2026). Bản HTML của trang cũ (đã cũ, chỉ để tra lại): [TRANG_KIEN_TRUC_CODEX.html](TRANG_KIEN_TRUC_CODEX.html). Bộ tài liệu này là bản chi tiết để giao lập trình. Khi trang trình bày và bộ tài liệu khác nhau, bộ tài liệu đúng.
 
 ## Đọc theo thứ tự
 

@@ -1,5 +1,7 @@
 # AI Talent OS — Kế hoạch triển khai AI Core
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Kế hoạch mới: [KE_HOACH_POC_VA_TRIEN_KHAI.md](../ai-core-v2/KE_HOACH_POC_VA_TRIEN_KHAI.md) (POC trước, rồi giai đoạn 1–6). Việc T8.x (Supabase MCP của trợ lý Manager) chuyển thành cổng SQL của worker.
+
 **Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Lõi AI Core (P0–P4, một phần P6) **đã làm xong** ngày 26/11/2026; các giai đoạn đã xong, đánh giá code demo cũ và cách chuyển đổi nằm ở [Lịch sử triển khai](LICH_SU_TRIEN_KHAI.md). File này giữ: cấu trúc mã hiện tại, quy tắc phụ thuộc, việc còn lại và ánh xạ ca kiểm. Muốn thêm tool, task hay lệnh mới: [Hướng dẫn mở rộng](HUONG_DAN_MO_RONG.md). Ước lượng tính bằng ngày công, sai số ±30%, không phải cam kết lịch phát hành.
 
 ## 1. Cấu trúc mã hiện tại

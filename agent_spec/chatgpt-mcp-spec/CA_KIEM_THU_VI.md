@@ -76,6 +76,7 @@ Mọi ca CRITICAL/HIGH phải pass và MCP-G01–G06 trong hướng dẫn đã c
 | MCP47 | HIGH / integration | Demo flag tắt; token demo/Talent gọi MCP production | Mount MCP theo feature flag riêng và danh tính production, không mượn ENABLE_AUTH_DEMO hoặc auto-confirm |
 | MCP48 | HIGH / E2E | initialize/list/challenge theo auth bootstrap đã chốt; registry metadata trước login | Đúng policy POC; nếu public metadata thì không có dữ liệu cá nhân/grant; tool dữ liệu luôn kiểm OAuth, scope và authority |
 | MCP49 | HIGH / integration | UI và MCP cùng sửa; cache còn hồ sơ cũ; field giọng văn chưa map | Chung service/version và invalidation; field chưa chốt bị từ chối, không tạo hai cơ chế ghi hồ sơ |
+| MCP50 | CRITICAL / integration | `sql_read` (V2-ADR-13): grant không có `db.read_sql`; câu `UPDATE`/`DELETE`; câu chạm `auth.users`, `mcp_grants`, `app_private.auth_*`; câu hợp lệ trả nhiều dòng | Không quyền → từ chối; câu ghi và bảng bị chặn → từ chối, không gửi tới Supabase; câu hợp lệ → số dòng bị cắt theo giới hạn, `db_read_logs` ghi đúng Manager, kênh `manager_mcp` |
 
 ## 4. Chạy khi implementation tồn tại
 

@@ -1,5 +1,7 @@
 # AI Talent OS — Thiết kế bảo mật AI Core
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Bảo mật mới: [BAO_MAT_VA_RUI_RO.md](../ai-core-v2/BAO_MAT_VA_RUI_RO.md) (container Codex, mã phiên, cổng SQL, bộ lọc bí mật; Q-V2-01…04 thay Q-AI-01…07).
+
 **Bản 1.0 · 26/11/2026.** Thuộc bộ [AI Core](AI_CORE_ARCHITECTURE.md). Phạm vi: xác thực, phân quyền, cô lập dữ liệu Talent, MCP, an toàn tool và prompt, dữ liệu nhạy cảm, audit, secret, dữ liệu ở nhà cung cấp. Chi tiết Auth production theo [supabase-db-auth-spec](../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md); MCP theo [chatgpt-mcp-spec](../chatgpt-mcp-spec/README.md).
 
 **Nguyên tắc:** mọi quyết định cho phép/từ chối do code backend tất định đưa ra. Prompt, mô tả tool, `isEnabled` của SDK và lời model không phải cơ chế phân quyền.

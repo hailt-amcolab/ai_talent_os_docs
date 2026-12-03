@@ -1,5 +1,7 @@
 # AI Talent OS — Quyết định kiến trúc (ADR)
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. ADR-02, 03, 06, 10, 12, 18 bị thay bởi [V2-ADR-01…13](../ai-core-v2/ADR.md). ADR-01, 04, 05, 07, 08, 11, 14, 15, 16, 17 còn hiệu lực.
+
 **Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Mỗi ADR (bản ghi quyết định kiến trúc) có trạng thái **Chấp nhận** (đội kỹ thuật quyết theo ủy quyền) hoặc **Có điều kiện** (phụ thuộc một việc kiểm chứng VT-xx ở [sổ rủi ro](TECHNICAL_RISK_REGISTER.md)). Không ADR nào thay đổi hành vi nghiệp vụ đã được khách xác nhận.
 
 ## 1. Phạm vi

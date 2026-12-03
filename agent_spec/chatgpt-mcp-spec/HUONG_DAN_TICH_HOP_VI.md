@@ -52,7 +52,7 @@ Xây MCP nghiệp vụ trên BE hiện có: tìm Talent được phép, đọc p
 
 Đề xuất allowlist trường: `profile`, `direction`, `hobbies`, `skills`, `futureGoal` (văn bản mục tiêu dài hạn, không phải chỉ tiêu followers). Năm nhóm dự kiến của SD-M19 M-21 còn có giọng văn; `hobbies`/`skills` là cách tách kỹ thuật, chưa coi tương đương mọi trường nguồn. Phạm vi tối thiểu ở đây chỉ là profile; chưa hỗ trợ giọng văn/chỉ thị nếu chưa có mapping. Mapping sang template phải được chốt theo S02-04, KS No.39 và QA No.92 trước khi mở ghi. Chưa có mapping thì preview trả `PROFILE_TEMPLATE_UNAVAILABLE`, không đoán vị trí.
 
-Không cung cấp tool SQL, truy vấn tổng quát, ghi đè thô bản ghi, sửa quyền, duyệt đơn, thanh toán, đăng SNS, đổi KPI, chỉ thị toàn hệ thống/category, challenge, AI memory hoặc xuất dữ liệu hàng loạt. Mở rộng sau bằng tool/capability được review riêng. Không dùng tên Project hoặc lời nhắn của mô hình để xác định quyền.
+Không cung cấp ghi đè thô bản ghi, sửa quyền, duyệt đơn, thanh toán, đăng SNS, đổi KPI, chỉ thị toàn hệ thống/category, challenge, AI memory hoặc xuất dữ liệu hàng loạt. Mở rộng sau bằng tool/capability được review riêng. Không dùng tên Project hoặc lời nhắn của mô hình để xác định quyền.
 
 **Phần mở rộng chưa thuộc MVP:** chỉ thị cá nhân/category/toàn bộ, mục tiêu/challenge và thống kê SNS có căn cứ riêng nhưng phải thêm capability/schema/approval/AC theo từng use case. Việc chưa có tool trong MVP không có nghĩa khách đã bỏ chức năng. Dùng cùng service với quản trị; không mở truy vấn tổng quát để thay các tool còn thiếu.
 
@@ -148,7 +148,7 @@ Thời hạn phiên, idle timeout, recent MFA và revoke bám bộ Auth. Chưa c
 
 ## 7. Danh mục công cụ và dữ liệu
 
-Danh mục tool hiện hành ở [AI Core — API §6.2](../ai-core/API_DESIGN.md#62-tool-mcp): `talent_search`, `context_read`, `instruction_history`, `profile_prepare`, `instruction_prepare`, `proposal_status`. Cùng schema zod với tool agent; không nhận actorId, raw path hoặc token qua arguments; không có tool commit/confirm/reject.
+Danh mục tool hiện hành ở [AI Core — API §6.2](../ai-core/API_DESIGN.md#62-tool-mcp): `talent_search`, `context_read`, `instruction_history`, `profile_prepare`, `instruction_prepare`, `proposal_status`. AI Core v2 (03/12/2026, V2-ADR-13) thêm `sql_read {query}`: chỉ `SELECT`/`WITH`, đi qua cổng SQL của worker (chặn `auth`, `storage`, `vault`, `app_private.auth_*`, `idempotency_requests`, `mcp_grants`; cắt số dòng; ghi `db_read_logs` với `actor_kind='manager'`, kênh `manager_mcp`) rồi tới Supabase MCP `read_only`. Chỉ grant có quyền `db.read_sql` mới gọi được; thu hồi grant là tắt ngay. Còn rủi ro: bộ lọc chỉ theo chữ, dữ liệu mọi talent (kể cả dưới 18 tuổi) đi vào tài khoản ChatGPT của Manager, ChatGPT có thể đem sang công cụ khác của nó (R13); cần khách đồng ý trước khi mở trên dữ liệu thật. Cùng schema zod với tool agent; không nhận actorId, raw path hoặc token qua arguments; không có tool commit/confirm/reject.
 
 Hints chỉ hỗ trợ client, không cấp quyền. Tool chỉ đọc/ghi Postgres của hệ thống, không gọi kho ngoài.
 
@@ -243,3 +243,9 @@ Hoàn tất kỹ thuật khi [AC/ca kiểm thử](CA_KIEM_THU_VI.md) có kết q
 ## 14. Bản 1.2 (01/12/2026)
 
 Bỏ OneDrive theo quyết định người dùng 30/11/2026: thay adapter Graph, ghi tệp `プロフィール.md`, eTag/If-Match, worker/BullMQ/outbox và `outcome_unknown` bằng luồng đề xuất → xác nhận → ghi đồng bộ có kiểm phiên bản đã chạy trong AI Core. Danh mục tool theo code (`profile_prepare`…, không có commit). Xóa `examples/commit-profile.ts` (mã thật ở `apps/api/src/control/`). Phần OAuth (§5), quyền (§6), lỗi và gate còn nguyên.
+
+## 15. AI Core v2 (03/12/2026)
+
+- Thêm công cụ `sql_read` (§7, V2-ADR-13 trong [ai-core-v2/ADR.md](../ai-core-v2/ADR.md)). Thay quy tắc cũ "không có tool SQL hay truy vấn tổng quát" ở §2; các giới hạn còn lại của §2 giữ nguyên (không ghi thô, không sửa quyền, không đăng SNS…).
+- AIコーチ trong hệ thống nay chạy bằng Codex app-server; không ảnh hưởng hợp đồng `/mcp` ngoài công cụ `sql_read`. Đường đọc SQL của ChatGPT và của AIコーチ dùng chung một cổng và chung giới hạn 120 lời gọi/phút của Supabase.
+- Ca kiểm mới: MCP50 ([CA_KIEM_THU_VI.md](CA_KIEM_THU_VI.md)), V2-T16 ([ai-core-v2/KE_HOACH_POC_VA_TRIEN_KHAI.md](../ai-core-v2/KE_HOACH_POC_VA_TRIEN_KHAI.md)).

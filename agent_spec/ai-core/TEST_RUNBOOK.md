@@ -1,5 +1,7 @@
 # AI Core — Runbook kiểm thử
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Kiểm thử mới: V2-T01…T16 ở [KE_HOACH_POC_VA_TRIEN_KHAI.md §3](../ai-core-v2/KE_HOACH_POC_VA_TRIEN_KHAI.md#3-kiểm-thử-bắt-buộc); Codex thật không chạy trong CI, dùng app-server giả.
+
 **Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Gom mọi việc kiểm thử của AI Core vào một chỗ:
 - phần **chạy được ngay** bằng một lệnh;
 - phần **chờ đầu vào** (ghi rõ cần gì, ai cung cấp, các bước chạy, tiêu chí đạt).

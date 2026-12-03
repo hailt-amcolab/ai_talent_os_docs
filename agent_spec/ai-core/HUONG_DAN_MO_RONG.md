@@ -1,5 +1,7 @@
 # AI Core — Hướng dẫn mở rộng
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Công thức thêm tool và AI task ở đây theo Agents SDK. Với v2: tool ghi là adapter trên cổng MCP của worker, bắt buộc `sessionCode` ([CONG_CU_VA_MA_PHIEN.md](../ai-core-v2/CONG_CU_VA_MA_PHIEN.md) §2–3); task là một lượt Codex trên thread riêng ([RUNTIME_CODEX.md](../ai-core-v2/RUNTIME_CODEX.md) §8).
+
 **Bản 1.0 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Viết cho lập trình viên và AI agent làm tính năng mới trên AI Core. Có ba công thức: **thêm tool cho agent** (§2), **thêm AI task** (§3), **thêm lệnh nghiệp vụ** (§4); mỗi công thức có danh sách file phải chạm và test phải có. Code mẫu là code đang chạy; đọc file mẫu trước khi viết. Đường dẫn tính từ `apps/api/src/`.
 
 ## 1. Chọn công thức nào

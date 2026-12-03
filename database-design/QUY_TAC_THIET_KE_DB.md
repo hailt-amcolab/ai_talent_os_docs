@@ -59,8 +59,8 @@ if (n !== 1) throw new AppError('VERSION_CONFLICT', 409)
 - Manager xem dữ liệu Talent → ghi `manager_view_logs` trong cùng transaction.
 - Role tối thiểu cho tác vụ nền (ví dụ `talent_dispatcher` chỉ đụng outbox).
 - **Không** dùng owner, `BYPASSRLS`, `SECURITY DEFINER` để né thiếu quyền.
-- **Không** lưu bí mật dạng rõ. Bảng chứa bí mật phải thêm vào danh sách bảng bị chặn trong bộ lọc SQL của đường đọc Supabase MCP (trợ lý Manager), để model không đọc được.
-- Đường đọc của trợ lý Manager qua Supabase MCP: chế độ `read_only`, chỉ `SELECT`; worker lọc SQL theo chữ (không thay được quyền DB) và ghi `db_read_logs`.
+- **Không** lưu bí mật dạng rõ. Bảng chứa bí mật phải thêm vào danh sách bảng bị chặn trong bộ lọc SQL của cổng `sql_read`, để model không đọc được.
+- Đường đọc bằng SQL (AI Core v2, 03/12/2026, [CONG_CU_VA_MA_PHIEN.md §5](../agent_spec/ai-core-v2/CONG_CU_VA_MA_PHIEN.md)): AIコーチ của talent, AIコーチ của Manager và ChatGPT của Manager (`/mcp`) đều gọi `sql_read` trên cổng của worker; cổng chỉ cho `SELECT`/`WITH`, lọc theo chữ (không thay được quyền DB), ghi `db_read_logs` (người đọc, talent, câu SQL, số dòng), rồi chuyển sang Supabase MCP chế độ `read_only`. Token Supabase chỉ ở worker. Với talent, việc chỉ đọc dữ liệu của mình **chưa** được DB bảo đảm (rủi ro R1).
 
 ## 6. Thao tác có hiệu ứng ngoài: operation + outbox
 

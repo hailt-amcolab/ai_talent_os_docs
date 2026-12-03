@@ -1,5 +1,7 @@
 # AI Talent OS — Thiết kế runtime AI
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Runtime mới: [RUNTIME_CODEX.md](../ai-core-v2/RUNTIME_CODEX.md) (bộ chạy Codex, thread ngày, tác vụ nền là một lượt trên thread riêng). Phần prompt registry và gói ngữ cảnh ở đây vẫn dùng.
+
 > **Đồng bộ Q&A26/11:** hành vi nghiệp vụ theo trả lời từng ý tại [hồ sơ cập nhật](../../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md); chưa tự duyệt G7/G8 hoặc thương mại.
 
 **Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Mô tả runtime **đang chạy** trong `apps/api/src/ai/` và các module coach; đoạn mã là trích gọn từ code thật (khi khác nhau, code đúng). Tài liệu này mô tả Agent Mode, AI Task Mode, context và memory, prompt registry, phục hồi, chi phí và đánh giá chất lượng. Khả năng SDK/API được đối chiếu với tài liệu chính thức đọc ngày 26/11/2026; điểm chưa xác minh được đánh dấu **VT-xx** (việc kiểm chứng kỹ thuật, [danh sách](TECHNICAL_RISK_REGISTER.md#3-việc-kiểm-chứng-kỹ-thuật)).

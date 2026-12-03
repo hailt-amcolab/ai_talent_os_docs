@@ -137,7 +137,7 @@ flowchart LR
 | STT | Hệ thống ngoài | Mục đích | Hướng dữ liệu | Cách kết nối | Trong tài liệu? | Nguồn |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Upload-Post | Đăng bài hẹn giờ lên các mạng đã kết nối, hủy lịch, lấy số liệu và số người theo dõi, cho tài năng tự kết nối tài khoản | Hai chiều | API (xác nhận) | Có | [YK2] 8, UC-08 前提, [SM] tr.39–40 |
-| 2 | OpenAI API | Huấn luyện viên AI, bản nháp, nhận xét, kiểm tra từ cấm | Hệ thống gọi, nhận kết quả | API (giả định, [SM] tr.38) | Có | [YK2] 8, 10-2 |
+| 2 | OpenAI API | Huấn luyện viên AI, bản nháp, nhận xét, kiểm tra từ cấm | Hệ thống gọi, nhận kết quả | API (giả định, [SM] tr.38). Thiết kế AI Core v2 (03/12/2026): Codex app-server + một tài khoản ChatGPT dùng chung, không API key; trái điều kiện A3 của báo giá, chờ khách đồng ý | Có | [YK2] 8, 10-2 |
 | 3 | ChatGPT | Quản lý tạo một project cho mỗi tài năng, nhập hồ sơ | ChatGPT ghi vào OneDrive | ⚠ Chưa thiết kế | Có | [YK2] 8, 6-4 (2-3), UC-01 前提 |
 | 4 | Microsoft 365 / OneDrive | Lưu hồ sơ, kinh nghiệm đăng bài, số liệu (ảnh, video ở Supabase Storage từ 30/11/2026) | Hai chiều | ⚠ Chưa nêu | Có | [YK2] 8, 7-2 |
 | 5 | fal.ai (Kling) | Tạo video từ ảnh | Hệ thống gửi yêu cầu, nhận video | API ([SM] tr.9) | Có | [YK2] 8, 6-8 |
@@ -173,8 +173,8 @@ Upload-Post là tích hợp quan trọng nhất: mọi bài đăng và mọi s�
 | Dữ liệu gửi đi | Xác nhận: chỉ phần thông tin cần cho hội thoại và bản nháp (10-2), gồm hồ sơ, mục tiêu, thử thách, kinh nghiệm đăng bài, chỉ dẫn, hội thoại, số liệu (3-1). V2 thêm ngày sinh để AI biết tuổi (UC-01 前提). Giả định: có gửi ảnh hay không thì chưa rõ |
 | Dữ liệu nhận về | Câu trả lời, chủ đề gợi ý, bản nháp, kết quả kiểm tra từ cấm. Giả định: số token đã dùng, để tính chi phí (3-5) |
 | Hướng và thời điểm | Hệ thống gọi và nhận kết quả: mỗi khi tài năng nhắn tin hoặc nhờ viết lại, mỗi sáng trong xử lý buổi sáng, mỗi lần 採用 |
-| API hoặc webhook | API tính phí theo mức dùng, ký riêng với gói ChatGPT ([SM] tr.38). Không cần webhook |
-| Xác thực | Giả định: khóa API của tổ chức アデッソ trên OpenAI. Xác nhận: cài đặt không cho dùng dữ liệu để huấn luyện (8, 10-2) |
+| API hoặc webhook | Nguồn: API tính phí theo mức dùng, ký riêng với gói ChatGPT ([SM] tr.38). Thiết kế AI Core v2 (03/12/2026): khách không đăng ký API key, nên hệ thống gọi model qua Codex app-server bằng một tài khoản ChatGPT dùng chung; chi phí là hạn mức tuần của gói ([agent_spec/ai-core-v2/](../agent_spec/ai-core-v2/README.md)). Không cần webhook |
+| Xác thực | Nguồn giả định: khóa API của tổ chức アデッソ trên OpenAI. Thiết kế AI Core v2: đăng nhập Codex bằng tài khoản ChatGPT của khách (`auth.json` trên VPS). Xác nhận: cài đặt không cho dùng dữ liệu để huấn luyện (8, 10-2) |
 | Xử lý lỗi | Xác nhận: dịch vụ AI lỗi thì báo trên màn hình và cho gửi lại sau (3-4) |
 | Chưa rõ | Viết lại tối đa 2 lần ([KS] 確認29); trò chuyện chưa giới hạn (khách muốn đặt giới hạn, chưa chốt, 確認23); mỗi bản nháp tốn khoảng 0,2–3 yên, nên cần quyết có trần chi phí không. Lỗi trong xử lý buổi sáng thì sao. Giới hạn tốc độ khi gọi cho nhiều tài năng cùng giờ. Dùng mô hình nào. Tin tức lấy qua OpenAI hay nguồn khác (確認16) |
 

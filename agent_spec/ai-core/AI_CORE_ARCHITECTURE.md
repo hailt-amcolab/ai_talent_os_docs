@@ -1,5 +1,7 @@
 # AI Talent OS — Kiến trúc AI Core
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Kiến trúc mới: [KIEN_TRUC.md](../ai-core-v2/KIEN_TRUC.md). Giữ nguyên: Control Plane, Proposal, idempotency, SSE, MCP `/mcp`. Bị thay: Agents SDK, `Runner`, AI Task Mode, đường Supabase MCP của trợ lý Manager.
+
 **Bản 1.2 · 27/11/2026.** Tài liệu này mô tả kiến trúc: các khối, ranh giới, luồng chính và lý do. Nó không mô tả cách hiện thực từng phần. Phần nào đã chạy, phần nào là đích xem ở [README §Trạng thái](README.md#trạng-thái); lý do chọn từng phương án xem ở [Quyết định kiến trúc](ARCHITECTURE_DECISIONS.md).
 
 ## 1. Tóm tắt

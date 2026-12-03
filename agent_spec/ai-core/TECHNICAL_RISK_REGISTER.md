@@ -1,5 +1,7 @@
 # AI Talent OS — Sổ rủi ro kỹ thuật AI Core
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Sổ rủi ro mới: R1–R13 ở [BAO_MAT_VA_RUI_RO.md §5](../ai-core-v2/BAO_MAT_VA_RUI_RO.md#5-sổ-rủi-ro).
+
 **Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Mức: **C** cao, **T** trung bình, **Th** thấp. Rủi ro nghiệp vụ (Q&A còn mở) chỉ được liệt kê khi chặn một phần kỹ thuật; nội dung nghiệp vụ không tự quyết ở đây.
 
 ## 1. Rủi ro

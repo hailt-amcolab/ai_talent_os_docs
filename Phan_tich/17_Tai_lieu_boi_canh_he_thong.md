@@ -54,7 +54,7 @@ flowchart LR
 
   CG["ChatGPT<br/>(quản lý nhập thông tin)"]
   OD["Supabase Storage<br/>(thư mục từng tài năng)"]
-  AI["OpenAI API"]
+  AI["OpenAI qua Codex app-server<br/>(gói ChatGPT dùng chung, AI Core v2)"]
   UP["Upload-Post"]
   SNS["Instagram · TikTok · YouTube"]
   FAL["fal.ai (Kling)"]
@@ -90,7 +90,7 @@ flowchart LR
 | Quản lý (khoảng 5 người) | Màn hình quản trị, ChatGPT | Duyệt đơn, nhập thông tin và mục tiêu, duyệt bài, hủy bài hẹn giờ, đổi trạng thái, dừng đăng tự động, quản lý từ cấm. Chỉ một loại quyền: mọi quản lý xem được mọi tài năng, kể cả hội thoại, và nhận mọi thông báo | §2-4, §3-2, §3-3, §6-2 chức năng 1-6 |
 | アデッソ (công ty, ngoài hệ thống) | — | Ký hợp đồng dịch vụ ngoài, quyết định điều khoản sử dụng và cách hiển thị phí, chuẩn bị kiến thức nghề và chỉ dẫn thuật toán, lấy đồng ý của phụ huynh tài năng vị thành niên | §2-3, §8, §10-3 |
 
-AIコーチ là một phần **bên trong** hệ thống, không phải tác nhân. Nó dùng OpenAI API và đọc thư mục OneDrive của đúng tài năng đang được xử lý [YK2] §6-1 chức năng 1-5.
+AIコーチ là một phần **bên trong** hệ thống, không phải tác nhân. [YK2] §6-1 chức năng 1-5 ghi nó dùng OpenAI API và đọc thư mục OneDrive của đúng tài năng đang được xử lý. Theo thiết kế AI Core v2 (03/12/2026, [agent_spec/ai-core-v2/](../agent_spec/ai-core-v2/README.md)), AIコーチ chạy bằng Codex app-server trên VPS với một tài khoản ChatGPT dùng chung, không có OpenAI API key, và đọc dữ liệu từ Postgres qua cổng SQL của worker; OneDrive không dùng (khách chốt 02/12/2026). Cách này trái điều kiện A3 của 御見積書 (báo giá), nên cần khách đồng ý.
 
 ## 4. Dịch vụ bên ngoài
 
@@ -99,7 +99,7 @@ Mọi dịch vụ ngoài đều do アデッソ ký hợp đồng đứng tên m
 | Dịch vụ | Hệ thống dùng để | Chiều dữ liệu | Ghi chú | Module (file 16) |
 |---|---|---|---|---|
 | Upload-Post | Đăng hẹn giờ lên 3 mạng; lấy kết quả và số người theo dõi; đăng ký tài năng và tạo đường dẫn kết nối mạng xã hội | Hai chiều, qua API | Phí theo số tài năng đăng ký. Lấy được những chỉ số nào: sẽ kiểm tra trên tài khoản thật | EP06, EP07 |
-| OpenAI | Hội thoại với AIコーチ, tạo bản nháp, tổng kết | Hai chiều | Bật cài đặt không cho dùng dữ liệu gửi lên để huấn luyện | EP03, EP04 |
+| OpenAI | Hội thoại với AIコーチ, tạo bản nháp, tổng kết | Hai chiều, qua Codex app-server (AI Core v2, 03/12/2026) | Một tài khoản ChatGPT dùng chung, tắt cho dùng dữ liệu để huấn luyện; tính theo hạn mức tuần của gói, không theo token; trái điều kiện A3 của báo giá, chờ khách đồng ý | EP03, EP04 |
 | fal.ai (Kling) | Tạo video từ ảnh hoặc video | Hai chiều | Đã kiểm thử: chi phí thấp, video người Nhật đẹp | EP05 |
 | GMO Payment Gateway | Thu phí qua nhà mạng và thẻ | Hai chiều | Thu được số tiền thay đổi mỗi tháng hay không: chờ 確認49 (mục cần xác nhận số 49). Hệ thống không giữ thông tin thẻ | EP08 |
 | Microsoft 365 / Supabase Storage | Lưu thông tin tài năng, kiến thức nghề, kết quả (ảnh, video ở Supabase Storage từ 30/11/2026) | Hai chiều | Dùng Microsoft 365 hiện có của アデッソ | EP02, EP05, EP07 |

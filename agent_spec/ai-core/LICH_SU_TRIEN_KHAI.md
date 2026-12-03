@@ -1,5 +1,7 @@
 # AI Core — Lịch sử triển khai
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Bước kế tiếp trong lịch sử: chuyển sang AI Core v2 ([README](../ai-core-v2/README.md)), chưa có code.
+
 **Bản 1.0 · 26/11/2026.** Thuộc bộ [AI Core](README.md). File này ghi **hệ thống đã được chuyển từ đâu sang đâu**: code demo cũ, đánh giá giữ/thay/bỏ, các giai đoạn P0–P4, các điểm lệch so với thiết kế ban đầu và các migration. Người làm tính năng mới **không cần đọc file này**; hệ thống hiện tại được mô tả ở các tài liệu khác của bộ, trạng thái hiện tại ở [README](README.md#trạng-thái).
 
 ## 1. Điểm xuất phát: code demo `modules/ai-coach/`

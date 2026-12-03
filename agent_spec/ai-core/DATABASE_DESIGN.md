@@ -1,5 +1,7 @@
 # AI Talent OS — Thiết kế cơ sở dữ liệu AI Core
 
+> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Thay đổi dữ liệu của v2 (bảng `agent_threads`, cột mới, khóa Redis, `db_read_logs` cho cả talent): [DU_LIEU.md](../ai-core-v2/DU_LIEU.md).
+
 **Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Mô tả phần dữ liệu **đang có** của AI Core và Business Control Plane, khớp migration [`20261126000200_ai_core`](../../apps/api/prisma/migrations/20261126000200_ai_core/migration.sql) (đã áp Supabase dev). Khi tài liệu và SQL khác nhau, **SQL đúng**; sửa tài liệu. Bảng nghiệp vụ của các module khác (posts, media, billing…) giữ theo [database-design](../../database-design/). Quy trình migration theo [PRISMA.md](../../apps/api/PRISMA.md) và [07](../../database-design/07_implementation_scope_and_rules.md). Bảng cũ đã bỏ và lý do: [Lịch sử §4–§5](LICH_SU_TRIEN_KHAI.md#4-điểm-lệch-so-với-thiết-kế-ban-đầu).
 
 ## 1. Nguyên tắc

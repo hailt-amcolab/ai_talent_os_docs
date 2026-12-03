@@ -100,11 +100,12 @@ flowchart TB
   end
 
   subgraph VPS["Xserver VPS – container riêng"]
-    WK["Worker: lô buổi sáng, gửi đăng bài,<br/>chờ video, lấy kết quả,<br/>gửi thông báo đẩy"]
+    WK["Worker (trên máy, PM2): lô đầu ngày, gửi đăng bài,<br/>chờ video, lấy kết quả,<br/>gửi thông báo đẩy, bộ chạy Codex"]
+    CX["Container Codex app-server<br/>(AIコーチ, mạng codex-net)"]
   end
 
   subgraph EXT["Dịch vụ ngoài (hợp đồng của アデッソ)"]
-    OAI["OpenAI API"]
+    OAI["OpenAI (gói ChatGPT, qua Codex)"]
     UP["Upload-Post → 3 mạng xã hội"]
     FAL["fal.ai (Kling)"]
     GMO["GMO Payment Gateway"]
@@ -122,7 +123,8 @@ flowchart TB
   Q --> WK
   WK <--> DB
   WK <--> ST
-  WK <--> OAI
+  WK <-- "stdin/stdout, cổng MCP" --> CX
+  CX -- "qua proxy" --> OAI
   WK <--> UP
   WK <--> FAL
   WK --> WP --> T
@@ -247,7 +249,7 @@ Các câu đã có trong file 15 cũng ảnh hưởng hạ tầng:
 
 ## 12. Yêu cầu hạ tầng từ kiến trúc AI Core [Đề xuất]
 
-Yêu cầu hạ tầng để vận hành [AI Core](../agent_spec/ai-core/README.md). Cấu hình ứng dụng của AI Core (biến môi trường, hàng đợi, giới hạn) ở [Runtime §8](../agent_spec/ai-core/AI_RUNTIME_DESIGN.md) và [Kiến trúc §10–§12](../agent_spec/ai-core/AI_CORE_ARCHITECTURE.md).
+Yêu cầu hạ tầng để vận hành [AI Core v2](../agent_spec/ai-core-v2/README.md) (03/12/2026): Codex app-server trong container trên VPS, một tài khoản ChatGPT dùng chung, không có OpenAI API key. Cấu hình (container, mạng, biến môi trường, hàng đợi) ở [RUNTIME_CODEX.md](../agent_spec/ai-core-v2/RUNTIME_CODEX.md); triển khai ở [KIEN_TRUC_VPS.html](../agent_spec/KIEN_TRUC_VPS.html).
 
 ### 12.1. Thành phần hạ tầng để vận hành kiến trúc
 
@@ -257,7 +259,8 @@ Mục này xác định các thành phần và điều kiện vận hành cần 
 |---|---|---|
 | Frontend Next.js | Triển khai riêng theo phương án web của dự án | HTTPS; gọi REST BE; không đưa API nghiệp vụ vào Next API routes/server actions |
 | API/MCP Hono | Một service HTTP, có thể cùng image/mã nguồn với worker nhưng entrypoint riêng | URL HTTPS ổn định cho REST/MCP/webhook; chuyển đúng Authorization và header giao thức; cấu hình timeout theo request |
-| Worker agent/effect | Tiến trình/container riêng khỏi HTTP; tách consumer và ngân sách interactive/batch | Chat không bị batch chiếm hết slot; timeout model/provider, heartbeat/fencing, graceful shutdown và restart |
+| Worker agent/effect | Tiến trình riêng khỏi HTTP, chạy trên máy VPS dưới PM2 (không trong compose, vì phải khởi động container Codex); tách consumer và ngân sách interactive/batch | Chat không bị batch chiếm hết slot; timeout lượt Codex, heartbeat/fencing, graceful shutdown và restart |
+| Container Codex app-server | Mỗi tiến trình một container; nhóm talent, nhóm Manager, một tiến trình xu hướng; mạng `codex-net` `--internal`, ra ngoài chỉ qua proxy tới OpenAI | Docker trên VPS; RAM theo số container (giới hạn 1 GB mỗi cái theo cấu hình mẫu, chốt sau POC-03); `CODEX_HOME` quyền 0700 trên máy; đăng nhập lại khi khách đổi tài khoản ChatGPT |
 | Dispatcher/scheduler/reconciler | Có thể cùng deployment worker để khởi đầu, tách vai trò khi tải tăng | Claim/lease bền vững, chống chạy trùng khi nhiều process; phục hồi backlog từ DB |
 | Redis dành cho BullMQ | Mạng riêng; persistence và volume bền vững; `noeviction` | Không mở cổng công khai; đủ RAM/headroom và disk; theo dõi enqueue lỗi, lag và queue backlog |
 | Supabase Postgres/Auth | Dịch vụ DB/xác thực bên ngoài application host | Pool connection được chia theo vai trò; backup và kiểm restore; quyền DB tối thiểu, không dùng role owner cho agent |
