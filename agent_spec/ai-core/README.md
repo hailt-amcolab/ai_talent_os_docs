@@ -1,5 +1,7 @@
 # AI Core — bộ tài liệu
 
+> **03/12/2026:** thiết kế thay thế bằng Codex app-server (gói ChatGPT, không API key) nằm ở [../ai-core-v2/](../ai-core-v2/README.md), chưa có code. Bộ này vẫn mô tả code đang chạy.
+
 **Bản 1.2 · 01/12/2026.** AI Core là phần AI của AI育成OS (hệ điều hành đào tạo tài năng bằng AI) trong `apps/api`: agent hội thoại (Agents SDK), tác vụ AI một lần gọi (Responses API), Business Control Plane (mọi lệnh ghi nghiệp vụ) và MCP cho Manager. Bộ tài liệu mô tả **hệ thống đang chạy**; khi tài liệu và code/SQL khác nhau, code đúng và tài liệu phải sửa. Trạng thái chỉ ghi ở mục [Trạng thái](#trạng-thái) dưới đây; các file khác trỏ về đây.
 
 ## Đọc theo thứ tự

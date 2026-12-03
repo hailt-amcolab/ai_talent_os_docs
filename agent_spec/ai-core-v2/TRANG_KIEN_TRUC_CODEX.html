@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kiến trúc huấn luyện viên AI chạy bằng Codex</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+/* Đọc từ trên xuống: tóm tắt 30 giây → sơ đồ → một ngày → con số → quy tắc → rủi ro */
+:root{
+  --bg:#f6f7f9; --fg:#1b2230; --muted:#5b6577; --line:#c9cfda; --box:#ffffff;
+  --accent:#0b7a6f; --accent-bg:#e3f4f1; --acc2:#5b4bc4; --acc2-bg:#ecebfb; --no:#b4412f; --no-bg:#fbeae6;
+  --font:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12161d; --fg:#e6e9ef; --muted:#9aa4b5; --line:#3a4352; --box:#1a2029;
+  --accent:#4fc9b8; --accent-bg:#14302c; --acc2:#a99cff; --acc2-bg:#25213f; --no:#f08a76; --no-bg:#3a1f1a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12161d; --fg:#e6e9ef; --muted:#9aa4b5; --line:#3a4352; --box:#1a2029;
+  --accent:#4fc9b8; --accent-bg:#14302c; --acc2:#a99cff; --acc2-bg:#25213f; --no:#f08a76; --no-bg:#3a1f1a; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font)}
+main{max-width:1260px;margin:0 auto;padding-block:28px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:40px}
+h1{font-size:1.6rem;margin:0 0 6px;text-wrap:balance}
+h2{font-size:1.2rem;margin:0 0 4px;text-wrap:balance}
+.lead{margin:0;color:var(--muted);max-width:75ch;line-height:1.6}
+.hint{color:var(--muted);font-size:.9rem;margin:0 0 14px;line-height:1.5}
+p,li{line-height:1.6}
+code{font-size:.85em;background:var(--accent-bg);padding:1px 4px;border-radius:3px}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.05em;padding:2px 8px;border-radius:99px;background:var(--no-bg);color:var(--no);vertical-align:middle}
+
+/* Tóm tắt */
+.tldr{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:18px}
+.tldr div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
+.tldr b{display:block;font-size:1rem;margin-bottom:4px}
+.tldr span{color:var(--muted);font-size:.9rem;line-height:1.5}
+
+/* Sơ đồ */
+.wrap{overflow-x:auto}
+svg{display:block;width:100%;min-width:980px;height:auto;font-family:var(--font)}
+.b{fill:var(--box);stroke:var(--line);stroke-width:1.2}
+.a{fill:var(--accent-bg);stroke:var(--accent);stroke-width:1.6}
+.m{fill:var(--acc2-bg);stroke:var(--acc2);stroke-width:1.6}
+.zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+.pa{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:7 4}
+.pm{fill:none;stroke:var(--acc2);stroke-width:1.6;stroke-dasharray:7 4}
+.t{fill:var(--fg);font-size:13px;font-weight:600}
+.s{fill:var(--muted);font-size:11px}
+.z{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.06em}
+.za{fill:var(--accent);font-size:11px;font-weight:700;letter-spacing:.04em}
+.zm{fill:var(--acc2);font-size:11px;font-weight:700;letter-spacing:.04em}
+.l{fill:var(--muted);font-size:11px}
+.sn{fill:var(--no);font-size:11px}
+.e{stroke:var(--fg);stroke-width:1.3;fill:none}
+.ea{stroke:var(--accent);stroke-width:1.6;fill:none}
+.em{stroke:var(--acc2);stroke-width:1.6;fill:none}
+figure{margin:0}
+figcaption{margin-top:12px;color:var(--muted);font-size:.9rem;line-height:1.6;max-width:80ch}
+
+/* Một ngày */
+.day{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0;border-top:2px solid var(--accent)}
+.step{padding:14px 16px 4px 0;min-width:0;position:relative}
+.step::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.step .time{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;font-size:1.15rem}
+.step h3{font-size:.98rem;margin:2px 0 4px}
+.step p{margin:0;font-size:.9rem;color:var(--muted)}
+
+/* Thread vs tiến trình */
+.tp{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.tp > div{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.tp h3{margin:0 0 4px;font-size:1rem}
+.tp p{margin:0 0 12px;font-size:.9rem;color:var(--muted)}
+.dots{display:flex;flex-wrap:wrap;gap:5px}
+.dots i{width:14px;height:14px;border-radius:3px;background:var(--line)}
+.dots i.on{background:var(--accent)}
+.procs{display:flex;gap:10px;flex-wrap:wrap}
+.procs div{flex:1 1 90px;border:1.5px solid var(--accent);background:var(--accent-bg);border-radius:6px;padding:10px;text-align:center;font-size:.85rem;font-weight:600}
+.procs small{display:block;font-weight:400;color:var(--muted)}
+
+/* Bảng */
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:520px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:.92rem}
+th{color:var(--muted);font-weight:600;font-size:.8rem;letter-spacing:.03em}
+td.n{text-align:right} th.n{text-align:right}
+tr.hl td{background:var(--accent-bg);font-weight:600}
+
+/* Quy tắc */
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.rule{border-left:3px solid var(--accent);padding:4px 0 4px 14px;min-width:0}
+.rule b{display:block;margin-bottom:2px}
+.rule span{font-size:.9rem;color:var(--muted);line-height:1.5}
+.rule.m{border-left-color:var(--acc2)}
+
+svg.sm{min-width:720px}
+.trash{fill:var(--no-bg);stroke:var(--no);stroke-width:1.4}
+.seg-a{fill:var(--accent-bg);stroke:var(--accent);stroke-width:1.2}
+.seg-b{fill:var(--box);stroke:var(--line);stroke-width:1.2}
+.seg-m{fill:var(--acc2-bg);stroke:var(--acc2);stroke-width:1.2}
+.seg-e{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 4}
+.mk{stroke:var(--no);stroke-width:1.6;stroke-dasharray:3 3}
+.ctx{display:grid;gap:6px;max-width:860px}
+.ctx div{display:grid;grid-template-columns:2rem 1fr auto;gap:10px;align-items:center;background:var(--box);border:1px solid var(--line);border-radius:6px;padding:9px 12px;min-width:0}
+.ctx .no{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
+.ctx .what{min-width:0;font-size:.92rem}
+.ctx .what small{display:block;color:var(--muted);font-size:.82rem}
+.chip{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.c-fix{background:var(--acc2-bg);color:var(--acc2)}
+.c-db{background:var(--accent-bg);color:var(--accent)}
+.c-raw{background:var(--box);color:var(--fg);border:1px solid var(--line)}
+.c-sum{background:var(--no-bg);color:var(--no)}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.as{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;align-items:start}
+.proc{border:1.5px solid var(--line);border-radius:8px;background:var(--box);padding:14px 16px;min-width:0}
+.proc > b{display:block;margin-bottom:8px}
+.proc .inner{border:1.5px solid var(--accent);background:var(--accent-bg);border-radius:6px;padding:12px 14px}
+.proc .inner b{display:block;color:var(--accent);margin-bottom:6px}
+.proc ul{margin:0;padding-left:1.1em;font-size:.9rem}
+.proc .pipe{font-size:.82rem;color:var(--muted);margin:8px 0;text-align:center}
+.gauge{position:relative;height:34px;border-radius:6px;overflow:hidden;display:flex;border:1px solid var(--line);max-width:860px}
+.gauge span{display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:600}
+.g1{flex:70;background:var(--accent-bg);color:var(--accent)}
+.g2{flex:15;background:var(--acc2-bg);color:var(--acc2)}
+.g3{flex:10;background:var(--no-bg);color:var(--no)}
+.g4{flex:5;background:var(--no);color:var(--bg)}
+.gl{position:relative;height:22px;max-width:860px;font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.gl i{position:absolute;top:2px;transform:translateX(-50%);font-style:normal}
+.formula{background:var(--box);border:1px solid var(--line);border-radius:8px;padding:12px 16px;font-size:.95rem;max-width:860px;margin-bottom:16px;line-height:1.7}
+.risk{background:var(--no-bg);border-radius:8px;padding:16px 18px}
+.risk h2{color:var(--no)}
+.risk ol{margin:8px 0 0;padding-left:1.2em}
+.risk li{font-size:.92rem}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Kiến trúc huấn luyện viên AI chạy bằng Codex</h1>
+<p class="lead">Khách dùng gói ChatGPT, không có API key, nên Codex được cài thẳng trên VPS để thay Agents SDK và Responses API. Giả định: một tài khoản ChatGPT gói cao nhất dùng chung cho mọi tiến trình, chỉ còn giới hạn tuần, có thể mua thêm theo lượng token; tài khoản đã tắt cho OpenAI dùng dữ liệu để huấn luyện. Trang này trả lời ba câu hỏi: chạy thế nào, nhanh cỡ nào, và đông người thì sao.</p>
+<div class="tldr">
+  <div><b>Talent: đọc qua Supabase MCP, ghi bằng công cụ</b><span>Đọc tùy ý bằng SQL qua Supabase MCP chỉ đọc. Ghi qua công cụ nghiệp vụ, talent lấy từ mã phiên trong thread (mã ngắn ngẫu nhiên, tra trong Redis). Đường đọc chưa chặn được việc xem dữ liệu talent khác.</span></div>
+  <div><b>Mỗi talent 1 thread mỗi ngày</b><span>Nạp dữ liệu 1 lần lúc mở thread đầu ngày. Sau đó chỉ gửi tin mới.</span></div>
+  <div><b>Ít tiến trình, nhiều thread</b><span>300 talent cần khoảng 4 lượt chat chạy cùng lúc nếu mọi người nhận tin cùng một khung giờ, khoảng 2 nếu chia đều sáng, trưa, tối. Chia cho vài tiến trình, không phải 300 tiến trình.</span></div>
+  <div><b>Ghi dữ liệu luôn qua Control Plane</b><span>Nháp, ghi nhớ… chạy ngay. Đăng ngay, đổi lịch chờ talent bấm xác nhận. Việc ảnh hưởng rộng hoặc tốn tiền chờ người có quyền xác nhận.</span></div>
+</div>
+</header>
+
+<section>
+<h2>Toàn cảnh</h2>
+<p class="hint">Xanh lục là đường của talent, tím là đường của Manager. Kéo ngang trên điện thoại.</p>
+<figure>
+<div class="wrap">
+<svg viewBox="0 0 1200 720" role="img" aria-label="Talent chat đi qua bộ chạy tới nhóm Codex của talent; mỗi tiến trình đọc thẳng Supabase MCP và ghi bằng công cụ nghiệp vụ qua Control Plane, talent lấy từ mã phiên có sẵn trong thread và tra trong Redis. Manager chat tới nhóm Codex của Manager, danh tính Manager đi bằng mã phiên, tra Supabase MCP chỉ đọc và tạo đề xuất qua MCP nghiệp vụ Manager. Control Plane đọc ghi Postgres.">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+</defs>
+<g style="color:var(--fg)">
+<text class="z" x="20" y="70">NGƯỜI DÙNG</text>
+<rect class="b" x="20" y="90" width="170" height="56" rx="6"/>
+<text class="t" x="105" y="114" text-anchor="middle">PWA của Talent</text>
+<text class="s" x="105" y="132" text-anchor="middle">chat · bấm xác nhận đăng</text>
+<rect class="b" x="20" y="340" width="170" height="56" rx="6"/>
+<text class="t" x="105" y="364" text-anchor="middle">Màn quản lý</text>
+<text class="s" x="105" y="382" text-anchor="middle">Manager chat · xác nhận</text>
+
+<text class="z" x="240" y="70">BACKEND</text>
+<rect class="b" x="240" y="90" width="200" height="56" rx="6"/>
+<text class="t" x="340" y="114" text-anchor="middle">API (Hono)</text>
+<text class="s" x="340" y="132" text-anchor="middle">/me/agent · /admin/agent</text>
+<rect class="b" x="240" y="330" width="200" height="90" rx="6"/>
+<text class="t" x="340" y="354" text-anchor="middle">Control Plane</text>
+<text class="s" x="340" y="372" text-anchor="middle">kiểm quyền · lọc theo talent</text>
+<text class="s" x="340" y="388" text-anchor="middle">phiên bản · chống chạy lặp</text>
+<text class="s" x="340" y="404" text-anchor="middle">lệnh ngay hoặc chờ xác nhận</text>
+
+<rect class="zone" x="470" y="30" width="450" height="600" rx="10"/>
+<text class="z" x="486" y="50">VPS · MỖI TIẾN TRÌNH CODEX LÀ MỘT CONTAINER</text>
+<rect class="b" x="485" y="60" width="190" height="48" rx="6"/>
+<text class="t" x="580" y="80" text-anchor="middle">Redis · BullMQ</text>
+<text class="s" x="580" y="97" text-anchor="middle">2 làn ưu tiên · SSE · mã phiên</text>
+<rect class="b" x="705" y="60" width="195" height="48" rx="6"/>
+<text class="t" x="802" y="80" text-anchor="middle">Lịch chạy</text>
+<text class="s" x="802" y="97" text-anchor="middle">gửi tin theo khung · nhắc nhở</text>
+
+<rect class="b" x="485" y="130" width="415" height="70" rx="6"/>
+<text class="t" x="692" y="152" text-anchor="middle">Bộ chạy (worker, Node.js)</text>
+<text class="s" x="692" y="170" text-anchor="middle">giữ thread nóng · tối đa C lượt chạy cùng lúc</text>
+<text class="s" x="692" y="186" text-anchor="middle">mở thread: tạo mã phiên (talent hoặc Manager), lưu Redis, đặt vào thread</text>
+
+<rect class="pa" x="480" y="225" width="430" height="180" rx="8"/>
+<text class="za" x="494" y="245">NHÓM TALENT · DÙNG CHUNG, NHIỀU LƯỢT SONG SONG</text>
+<rect class="a" x="495" y="255" width="125" height="44" rx="6"/>
+<text class="t" x="557" y="274" text-anchor="middle">Codex 1</text>
+<text class="s" x="557" y="290" text-anchor="middle">lượt của Hana, Yuki</text>
+<rect class="a" x="635" y="255" width="125" height="44" rx="6"/>
+<text class="t" x="697" y="274" text-anchor="middle">Codex 2</text>
+<text class="s" x="697" y="290" text-anchor="middle">lượt của Mai</text>
+<rect class="a" x="775" y="255" width="125" height="44" rx="6"/>
+<text class="t" x="837" y="274" text-anchor="middle">Codex 3</text>
+<text class="s" x="837" y="290" text-anchor="middle">rảnh</text>
+<rect class="b" x="495" y="315" width="405" height="76" rx="6" style="stroke:var(--accent);stroke-width:1.6"/>
+<text class="t" x="697" y="334" text-anchor="middle">MCP talent · công cụ ghi</text>
+<text class="s" x="697" y="352" text-anchor="middle">draft_create · draft_revise · schedule_change · post_publish_now</text>
+<text class="s" x="697" y="367" text-anchor="middle">autopost_set_theme · challenge_respond · memory_note</text>
+<text class="s" x="697" y="382" text-anchor="middle">video_idea_draft · đăng/lịch chờ talent bấm · mã phiên</text>
+
+<rect class="pm" x="480" y="440" width="430" height="175" rx="8"/>
+<text class="zm" x="494" y="460">NHÓM MANAGER · DÙNG CHUNG, BỘ CÔNG CỤ RIÊNG</text>
+<rect class="m" x="495" y="470" width="195" height="44" rx="6"/>
+<text class="t" x="592" y="489" text-anchor="middle">Codex M1</text>
+<text class="s" x="592" y="505" text-anchor="middle">lượt của Manager A</text>
+<rect class="m" x="705" y="470" width="195" height="44" rx="6"/>
+<text class="t" x="802" y="489" text-anchor="middle">Codex M2</text>
+<text class="s" x="802" y="505" text-anchor="middle">lượt của Manager B</text>
+<rect class="b" x="495" y="530" width="405" height="72" rx="6" style="stroke:var(--acc2);stroke-width:1.6"/>
+<text class="t" x="697" y="550" text-anchor="middle">MCP Manager · Manager lấy từ mã phiên</text>
+<text class="s" x="697" y="568" text-anchor="middle">talent_search · context_read · instruction_history</text>
+<text class="s" x="697" y="584" text-anchor="middle">profile_prepare · instruction_prepare → chỉ tạo đề xuất</text>
+
+<text class="z" x="960" y="230">DỊCH VỤ NGOÀI</text>
+<rect class="b" x="960" y="240" width="220" height="56" rx="6"/>
+<text class="t" x="1070" y="264" text-anchor="middle">OpenAI (qua Codex)</text>
+<text class="s" x="1070" y="282" text-anchor="middle">1 tài khoản ChatGPT dùng chung</text>
+<text class="sn" x="1070" y="314" text-anchor="middle">hạn mức tuần · hết thì báo lỗi + Manager</text>
+<rect class="m" x="960" y="470" width="220" height="70" rx="6"/>
+<text class="t" x="1070" y="494" text-anchor="middle">Supabase MCP</text>
+<text class="s" x="1070" y="512" text-anchor="middle">Manager và talent · chỉ đọc · 1 token</text>
+<text class="s" x="1070" y="528" text-anchor="middle">list_tables · execute_sql</text>
+
+<rect class="b" x="20" y="650" width="1160" height="52" rx="6"/>
+<text class="t" x="600" y="672" text-anchor="middle">Supabase Postgres</text>
+<text class="s" x="600" y="690" text-anchor="middle">hội thoại (nguồn thật) · mã thread · hồ sơ · số liệu · đề xuất · lệnh · nhật ký</text>
+
+<line class="e" x1="190" y1="118" x2="240" y2="118" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text class="l" x="215" y="110" text-anchor="middle">chat · SSE</text>
+<polyline class="e" points="190,354 215,354 215,138 240,138" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text class="l" x="219" y="240">chat</text>
+<line class="e" x1="190" y1="382" x2="240" y2="382" marker-end="url(#ar)"/>
+<text class="l" x="215" y="412" text-anchor="middle">xác nhận</text>
+<line class="e" x1="440" y1="96" x2="485" y2="96" marker-end="url(#ar)"/>
+<text class="l" x="462" y="88" text-anchor="middle">xếp việc</text>
+<line class="e" x1="705" y1="84" x2="675" y2="84" marker-end="url(#ar)"/>
+<line class="e" x1="580" y1="108" x2="580" y2="130" marker-end="url(#ar)"/>
+<text class="l" x="587" y="123">lấy việc</text>
+<line class="e" x1="300" y1="146" x2="300" y2="330" marker-end="url(#ar)"/>
+<text class="l" x="306" y="240">lệnh (nút bấm)</text>
+<polyline class="e" points="485,185 455,185 455,345 440,345" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text class="l" x="450" y="262" text-anchor="end">nạp ngữ cảnh</text>
+<text class="l" x="450" y="276" text-anchor="end">lưu hội thoại</text>
+<line class="e" x1="270" y1="420" x2="270" y2="650" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text class="l" x="276" y="600">đọc · ghi</text>
+
+<g style="color:var(--accent)">
+<line class="ea" x1="850" y1="200" x2="850" y2="255" marker-end="url(#ar)"/>
+<line class="ea" x1="880" y1="255" x2="880" y2="200" marker-end="url(#ar)"/>
+<line class="ea" x1="557" y1="299" x2="557" y2="315" marker-end="url(#ar)"/>
+<line class="ea" x1="697" y1="299" x2="697" y2="315" marker-end="url(#ar)"/>
+<line class="ea" x1="837" y1="299" x2="837" y2="315" marker-end="url(#ar)"/>
+<line class="ea" x1="495" y1="372" x2="440" y2="372" marker-end="url(#ar)"/>
+<polyline class="ea" points="900,285 945,285 945,488 960,488" marker-end="url(#ar)"/>
+<line class="ea" x1="900" y1="270" x2="960" y2="270" marker-end="url(#ar)"/>
+</g>
+<text class="l" x="842" y="217" text-anchor="end">tin mới ↓ · câu trả lời stream ra ↑</text>
+<text class="l" x="467" y="365" text-anchor="middle">ghi</text>
+<text class="l" x="951" y="430">đọc</text>
+<text class="l" x="951" y="444">SQL</text>
+<text class="l" x="930" y="262" text-anchor="middle">model</text>
+
+<g style="color:var(--acc2)">
+<line class="em" x1="592" y1="514" x2="592" y2="530" marker-end="url(#ar)"/>
+<line class="em" x1="802" y1="514" x2="802" y2="530" marker-end="url(#ar)"/>
+<polyline class="em" points="495,566 462,566 462,400 440,400" marker-end="url(#ar)"/>
+<line class="em" x1="900" y1="505" x2="960" y2="505" marker-end="url(#ar)"/>
+</g>
+<text class="l" x="456" y="480" text-anchor="end">đề xuất</text>
+<text class="l" x="930" y="522" text-anchor="middle">SQL</text>
+<line class="e" x1="1070" y1="540" x2="1070" y2="650" marker-end="url(#ar)"/>
+<text class="l" x="1076" y="600">đọc</text>
+</g>
+</svg>
+</div>
+<figcaption>Talent: mỗi tiến trình Codex đọc thẳng Supabase MCP (chỉ đọc), giống Manager; ghi bằng công cụ nghiệp vụ qua Control Plane, talent lấy từ mã phiên mà bộ chạy đặt vào thread và lưu trong Redis. Đường đọc chỉ giới hạn theo talent bằng prompt, xem R1 ở mục rủi ro bên dưới. Mọi tiến trình Codex, cả của Manager, gọi model qua gói ChatGPT. Manager: nhóm tiến trình riêng vì bộ công cụ khác talent, không phải mỗi người một tiến trình; danh tính Manager cũng đi bằng mã phiên trong thread; được tra Supabase chỉ đọc và tạo đề xuất. Tất cả dùng chung một tài khoản ChatGPT. Cả hai đường đều ghi dữ liệu qua Control Plane.</figcaption>
+</figure>
+</section>
+
+<section>
+<h2>Codex app-server là gì</h2>
+<p class="hint"><code>codex app-server</code> là một lệnh của Codex CLI. Nó khởi động một tiến trình Codex chạy nền liên tục, nhận lệnh qua stdin và trả sự kiện qua stdout bằng JSON-RPC. Extension Codex trong VS Code cũng dùng cách này. "Codex 1, 2, 3" trong sơ đồ trên là 3 tiến trình như vậy.</p>
+<div class="as">
+  <div class="proc">
+    <b>Worker (Node.js) — tiến trình cha</b>
+    <ul>
+      <li>Chạy app-server bằng <code>docker run -i</code> khi khởi động, chết thì chạy lại</li>
+      <li>Gửi lệnh: mở thread, gửi lượt, mở lại thread</li>
+      <li>Đọc sự kiện: chữ đang viết, số token, lượt xong</li>
+    </ul>
+    <div class="pipe">↓ stdin (lệnh) · ↑ stdout (sự kiện)</div>
+    <div class="inner">
+      <b>codex app-server — 1 tiến trình</b>
+      <ul>
+        <li>Chạy trong container riêng: chỉ thấy thư mục của nhóm mình, không thấy code hay <code>.env</code></li>
+        <li>Đăng nhập bằng một tài khoản ChatGPT dùng chung (<code>auth.json</code>). Khách giữ tài khoản; đổi tài khoản thì AMCOLAB hỗ trợ đăng nhập lại trên VPS</li>
+        <li>Tài khoản đã tắt cho OpenAI dùng dữ liệu để huấn luyện</li>
+        <li>Giữ các thread đang nóng trong RAM</li>
+        <li>Ghi mỗi thread ra một file trên đĩa</li>
+        <li>Gọi model của OpenAI qua mạng</li>
+      </ul>
+    </div>
+  </div>
+  <div class="tbl">
+    <table style="min-width:0">
+      <thead><tr><th>Lệnh</th><th>Cách chạy</th><th>Dùng?</th></tr></thead>
+      <tbody>
+        <tr><td><code>codex</code></td><td>Giao diện gõ lệnh cho người</td><td>Không</td></tr>
+        <tr><td><code>codex exec</code></td><td>Chạy một việc rồi thoát, mỗi lần khởi động lại nên chậm</td><td>Không</td></tr>
+        <tr class="hl"><td><code>codex app-server</code></td><td>Chạy nền liên tục, điều khiển bằng JSON-RPC</td><td>Có</td></tr>
+      </tbody>
+    </table>
+    <p class="hint" style="margin-top:10px">Một tiến trình giữ được nhiều thread. Chạy được bao nhiêu lượt song song thì phải đo trong POC.</p>
+  </div>
+</div>
+</section>
+
+<section>
+<h2>Cô lập Codex trên VPS</h2>
+<p class="hint">Chế độ chỉ đọc của Codex chỉ chặn ghi file và mạng của lệnh shell, vẫn cho đọc. Chạy chung máy với dự án thì AI vẫn đọc được code và <code>.env</code>. Vì vậy mỗi tiến trình Codex chạy trong một container không chứa gì của dự án.</p>
+<div class="rules">
+  <div class="rule"><b>Container chỉ có Codex</b><span>Image chỉ có Codex CLI, ghim phiên bản. Không có mã nguồn, <code>.env</code>, ổ dự án.</span></div>
+  <div class="rule"><b>Chỉ thấy thư mục của nhóm mình</b><span>Mount đúng một thư mục: cấu hình, <code>auth.json</code>, file thread của nhóm đó. Hệ thống file còn lại chỉ đọc, không chạy bằng root, bỏ mọi đặc quyền.</span></div>
+  <div class="rule" style="border-left-color:var(--no)"><b>Chặn mạng ra ngoài</b><span>Chỉ tới OpenAI, Supabase MCP và cổng MCP của bộ chạy. Không tới Postgres, Redis, API, hay địa chỉ lạ.</span></div>
+  <div class="rule m"><b>Codex không cần hiểu code</b><span>Prompt và gói ngữ cảnh do bộ chạy gửi qua stdin; đọc dữ liệu qua Supabase MCP; ghi qua công cụ nghiệp vụ.</span></div>
+</div>
+<p class="hint" style="margin-top:10px">Codex vẫn phải đọc được <code>auth.json</code> trong container của mình. Việc chặn mạng ra ngoài là thứ ngăn gửi file này đi nơi khác. Nếu tắt được công cụ shell thì rủi ro gần như hết (chờ POC).</p>
+</section>
+
+<section>
+<h2>Một ngày của talent</h2>
+<p class="hint">Dữ liệu chỉ nạp một lần mỗi ngày. Các lượt chat sau dùng lại cùng thread. Huấn luyện viên AI gửi tin theo khung sáng, trưa, tối; gửi khung nào và nhịp ra sao là do chỉ dẫn AI quyết định (mục 18 trong bảng xác nhận của khách), không cố định giờ trong code.</p>
+<div class="day">
+  <div class="step"><div class="time">Trước khi mở thread</div><h3>Tìm xu hướng</h3><p>Thread riêng có tìm web, chạy một lần cho mỗi danh mục. Kết quả lưu vào DB.</p></div>
+  <div class="step"><div class="time">Đầu ngày</div><h3>Mở thread ngày</h3><p>Nạp hồ sơ, số liệu hôm qua, xu hướng hôm nay, chỉ dẫn AI; cấp mã phiên. Lượt đầu: AI soạn sẵn 3 chủ đề.</p></div>
+  <div class="step"><div class="time">Sáng · trưa · tối</div><h3>Gửi tin theo khung</h3><p>Chủ đề đã có sẵn, không phải chờ AI. Tạm dừng việc nền để nhường chỗ cho chat.</p></div>
+  <div class="step"><div class="time">30 phút sau mỗi lần gửi</div><h3>Talent trả lời</h3><p>Lúc đông nhất. Cùng thread, chỉ gửi tin mới và dữ liệu vừa đổi. Câu trả lời chạy chữ ngay.</p></div>
+  <div class="step"><div class="time">23:59</div><h3>Mã phiên hết hạn</h3><p>Công cụ ghi không nhận mã của hôm nay nữa.</p></div>
+  <div class="step"><div class="time">Hôm sau</div><h3>Thread mới</h3><p>Thread cũ bị xoá khỏi đĩa sau 1–2 ngày. Lịch sử thật vẫn nằm trong Postgres.</p></div>
+</div>
+</section>
+
+<section>
+<h2>Thread khác tiến trình</h2>
+<p class="hint">Đây là lý do không cần mỗi talent một tiến trình.</p>
+<div class="tp">
+  <div>
+    <h3>Thread = sổ ghi của từng talent</h3>
+    <p>300 talent là 300 sổ. Gần như không tốn gì. Sổ không dùng thì cất xuống đĩa, cần thì mở lại trong vài chục ms.</p>
+    <div class="dots" aria-label="Nhiều thread, vài cái đang chạy">
+      <i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+  </div>
+  <div>
+    <h3>Tiến trình = người viết</h3>
+    <p>Chỉ bận vài giây lúc AI đang trả lời. Lúc talent đọc hay gõ thì rảnh, phục vụ người khác.</p>
+    <div class="procs">
+      <div>Codex 1<small>đang viết</small></div>
+      <div>Codex 2<small>đang viết</small></div>
+      <div>Codex 3<small>rảnh</small></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section>
+<h2>Thread được giữ ở đâu</h2>
+<p class="hint">Có 3 chỗ. Codex không tự dọn, bộ chạy tự dọn. RAM chỉ chứa thread đang dùng nên không tràn.</p>
+<div class="wrap">
+<svg class="sm" viewBox="0 0 1000 320" role="img" aria-label="Thread nóng nằm trong RAM, rảnh 15 phút thì gỡ ra nhưng vẫn còn trên đĩa; tin mới đến thì mở lại từ đĩa; file trên đĩa bị xoá sau 1 đến 2 ngày hoặc khi talent rút lui; nếu mất file thì dựng lại từ Postgres.">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g style="color:var(--fg)">
+<rect class="a" x="20" y="60" width="260" height="140" rx="8"/>
+<text class="t" x="150" y="92" text-anchor="middle">① RAM của tiến trình</text>
+<text class="s" x="150" y="114" text-anchor="middle">thread đang nóng</text>
+<text class="s" x="150" y="134" text-anchor="middle">lúc cao điểm chỉ vài chục thread</text>
+<text class="s" x="150" y="154" text-anchor="middle">mất cũng không sao</text>
+
+<rect class="b" x="370" y="60" width="260" height="140" rx="8"/>
+<text class="t" x="500" y="92" text-anchor="middle">② Đĩa VPS</text>
+<text class="s" x="500" y="114" text-anchor="middle">file rollout của Codex</text>
+<text class="s" x="500" y="134" text-anchor="middle">mỗi thread một file</text>
+<text class="s" x="500" y="154" text-anchor="middle">chỉ giữ 1–2 ngày</text>
+
+<rect class="b" x="720" y="60" width="260" height="140" rx="8"/>
+<text class="t" x="850" y="92" text-anchor="middle">③ Postgres (nguồn thật)</text>
+<text class="s" x="850" y="114" text-anchor="middle">mọi tin nhắn được ghi ở đây</text>
+<text class="s" x="850" y="134" text-anchor="middle">hồ sơ · số liệu · mã thread</text>
+<text class="s" x="850" y="154" text-anchor="middle">giữ theo quy định dữ liệu</text>
+
+<line class="e" x1="280" y1="100" x2="370" y2="100" marker-end="url(#ar2)"/>
+<text class="l" x="325" y="50" text-anchor="middle">rảnh 15 phút:</text>
+<text class="l" x="325" y="64" text-anchor="middle">gỡ khỏi RAM</text>
+<line class="e" x1="370" y1="165" x2="280" y2="165" marker-end="url(#ar2)"/>
+<text class="l" x="325" y="186" text-anchor="middle">tin mới đến:</text>
+<text class="l" x="325" y="200" text-anchor="middle">mở lại, vài chục ms</text>
+
+<line class="e" x1="500" y1="200" x2="500" y2="235" marker-end="url(#ar2)"/>
+<rect class="trash" x="410" y="235" width="180" height="36" rx="6"/>
+<text class="t" x="500" y="258" text-anchor="middle" style="fill:var(--no)">Xoá file</text>
+<text class="l" x="600" y="250">sau 1–2 ngày,</text>
+<text class="l" x="600" y="264">hoặc ngay khi talent rút lui</text>
+
+<polyline class="e" points="850,200 850,300 150,300 150,200" marker-end="url(#ar2)"/>
+<text class="l" x="850" y="292" text-anchor="end">mất file hoặc thread quá dài: dựng lại từ đây</text>
+</g>
+</svg>
+</div>
+<p class="hint" style="margin-top:10px">Nếu app-server không có lệnh gỡ thread khỏi RAM thì khởi động lại tiến trình theo vòng, mỗi đêm hoặc khi RAM vượt ngưỡng. Thread vẫn còn trên đĩa nên không mất gì.</p>
+</section>
+
+<section>
+<h2>Mỗi lượt chat, tiến trình tìm thread thế nào</h2>
+<p class="hint">Ba bước, từ nhanh đến chậm. Hầu hết các lượt dừng ở bước đầu.</p>
+<div class="wrap">
+<svg class="sm" viewBox="0 0 1000 310" role="img" aria-label="Tin nhắn đến; nếu thread có trong RAM thì gửi lượt ngay; nếu không mà file trên đĩa còn thì mở lại file; nếu không thì dựng lại từ Postgres; cả ba đều dẫn tới Codex trả lời.">
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g style="color:var(--fg)">
+<rect class="b" x="20" y="40" width="150" height="56" rx="6"/>
+<text class="t" x="95" y="65" text-anchor="middle">Tin nhắn đến</text>
+<text class="s" x="95" y="82" text-anchor="middle">từ app talent</text>
+
+<rect class="b" x="220" y="40" width="220" height="56" rx="28"/>
+<text class="t" x="330" y="65" text-anchor="middle">Thread có trong RAM?</text>
+<text class="s" x="330" y="82" text-anchor="middle">của tiến trình nào đó</text>
+<rect class="b" x="220" y="140" width="220" height="56" rx="28"/>
+<text class="t" x="330" y="173" text-anchor="middle">File trên đĩa còn?</text>
+
+<rect class="a" x="520" y="40" width="240" height="56" rx="6"/>
+<text class="t" x="640" y="65" text-anchor="middle">Gửi lượt ngay</text>
+<text class="s" x="640" y="82" text-anchor="middle">gần như 0 ms · thường gặp nhất</text>
+<rect class="b" x="520" y="140" width="240" height="56" rx="6"/>
+<text class="t" x="640" y="165" text-anchor="middle">Mở lại file vào RAM</text>
+<text class="s" x="640" y="182" text-anchor="middle">vài chục ms</text>
+<rect class="b" x="520" y="240" width="240" height="56" rx="6"/>
+<text class="t" x="640" y="265" text-anchor="middle">Dựng lại từ Postgres</text>
+<text class="s" x="640" y="282" text-anchor="middle">nạp gói ngữ cảnh đầy đủ · hiếm</text>
+
+<rect class="a" x="820" y="128" width="160" height="80" rx="6"/>
+<text class="t" x="900" y="162" text-anchor="middle">Codex trả lời</text>
+<text class="s" x="900" y="180" text-anchor="middle">chữ chạy ra app</text>
+
+<line class="e" x1="170" y1="68" x2="220" y2="68" marker-end="url(#ar3)"/>
+<line class="e" x1="440" y1="68" x2="520" y2="68" marker-end="url(#ar3)"/>
+<text class="l" x="480" y="60" text-anchor="middle">có</text>
+<line class="e" x1="330" y1="96" x2="330" y2="140" marker-end="url(#ar3)"/>
+<text class="l" x="338" y="122">không</text>
+<line class="e" x1="440" y1="168" x2="520" y2="168" marker-end="url(#ar3)"/>
+<text class="l" x="480" y="160" text-anchor="middle">có</text>
+<polyline class="e" points="330,196 330,268 520,268" marker-end="url(#ar3)"/>
+<text class="l" x="338" y="230">không</text>
+<polyline class="e" points="760,68 790,68 790,150 820,150" marker-end="url(#ar3)"/>
+<line class="e" x1="760" y1="168" x2="820" y2="168" marker-end="url(#ar3)"/>
+<polyline class="e" points="760,268 790,268 790,190 820,190" marker-end="url(#ar3)"/>
+</g>
+</svg>
+</div>
+</section>
+
+<section>
+<h2>Mỗi lượt chat, công cụ ghi biết đang ghi cho ai thế nào</h2>
+<p class="hint">Ví dụ Hana nhờ lưu nháp. Danh tính đi theo mỗi lời gọi dưới dạng mã phiên: một chuỗi ngắn ngẫu nhiên, Redis giữ mã đó trỏ tới ai. Không phụ thuộc tiến trình nào đang chạy.</p>
+<div class="wrap">
+<svg class="sm" viewBox="0 0 1000 390" role="img" aria-label="Lúc mở thread ngày của Hana, bộ chạy tạo mã phiên ngẫu nhiên khoảng 12 ký tự, lưu vào Redis trỏ tới Hana, mã thread và hạn dùng, rồi đặt vào gói ngữ cảnh. Khi Hana nhờ lưu nháp, Codex gọi draft_create kèm mã đó. Cổng MCP tra mã trong Redis; có và còn hạn thì Control Plane lưu nháp cho talent mà mã trỏ tới, không có thì từ chối. Hết ngày mã hết hạn, hôm sau thread mới có mã mới.">
+<defs><marker id="ar5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g style="color:var(--fg)">
+<text class="z" x="20" y="28">① MỞ THREAD ĐẦU NGÀY</text>
+<rect class="b" x="20" y="40" width="180" height="56" rx="6"/>
+<text class="t" x="110" y="65" text-anchor="middle">Mở thread của Hana</text>
+<text class="s" x="110" y="82" text-anchor="middle">thread ngày</text>
+<rect class="a" x="240" y="40" width="260" height="56" rx="6"/>
+<text class="t" x="370" y="65" text-anchor="middle">Tạo mã phiên ngẫu nhiên</text>
+<text class="s" x="370" y="82" text-anchor="middle">ví dụ k7Q2mX9pRw4T</text>
+<rect class="b" x="540" y="40" width="220" height="56" rx="6"/>
+<text class="t" x="650" y="65" text-anchor="middle">Đặt vào gói ngữ cảnh</text>
+<text class="s" x="650" y="82" text-anchor="middle">phần 1: chỉ dẫn + mã</text>
+<rect class="b" x="800" y="40" width="180" height="56" rx="6"/>
+<text class="t" x="890" y="65" text-anchor="middle">Thread của Hana</text>
+<text class="s" x="890" y="82" text-anchor="middle">chỉ chứa mã của Hana</text>
+<line class="e" x1="200" y1="68" x2="240" y2="68" marker-end="url(#ar5)"/>
+<line class="e" x1="500" y1="68" x2="540" y2="68" marker-end="url(#ar5)"/>
+<line class="e" x1="760" y1="68" x2="800" y2="68" marker-end="url(#ar5)"/>
+<text class="l" x="370" y="112" text-anchor="middle">lưu Redis: mã → Hana · thread T12 · hết hạn 23:59</text>
+
+<polyline class="e" points="890,96 890,132 110,132 110,170" marker-end="url(#ar5)"/>
+<text class="l" x="640" y="126" text-anchor="middle">khung sáng · Hana nhờ lưu nháp</text>
+
+<text class="z" x="20" y="158">② TRONG LƯỢT</text>
+<rect class="b" x="20" y="170" width="200" height="64" rx="6"/>
+<text class="t" x="120" y="193" text-anchor="middle">Codex gọi draft_create</text>
+<text class="s" x="120" y="210" text-anchor="middle">kèm mã phiên · caption</text>
+<text class="sn" x="120" y="225" text-anchor="middle">không có talentId riêng</text>
+<rect class="b" x="260" y="170" width="210" height="64" rx="6"/>
+<text class="t" x="365" y="193" text-anchor="middle">Cổng MCP</text>
+<text class="s" x="365" y="210" text-anchor="middle">tra mã trong Redis</text>
+<text class="s" x="365" y="225" text-anchor="middle">mã trỏ tới → Hana</text>
+<rect class="b" x="510" y="174" width="200" height="56" rx="28"/>
+<text class="t" x="610" y="198" text-anchor="middle">Có trong Redis,</text>
+<text class="t" x="610" y="215" text-anchor="middle">còn hạn?</text>
+<rect class="a" x="760" y="170" width="220" height="64" rx="6"/>
+<text class="t" x="870" y="193" text-anchor="middle">Control Plane</text>
+<text class="s" x="870" y="210" text-anchor="middle">lưu nháp cho Hana</text>
+<text class="s" x="870" y="225" text-anchor="middle">kiểm trạng thái · phiên bản</text>
+<rect class="trash" x="530" y="254" width="160" height="34" rx="6"/>
+<text class="t" x="610" y="276" text-anchor="middle" style="fill:var(--no)">Từ chối</text>
+<line class="e" x1="220" y1="202" x2="260" y2="202" marker-end="url(#ar5)"/>
+<line class="e" x1="470" y1="202" x2="510" y2="202" marker-end="url(#ar5)"/>
+<line class="e" x1="710" y1="202" x2="760" y2="202" marker-end="url(#ar5)"/>
+<text class="l" x="735" y="194" text-anchor="middle">có</text>
+<line class="e" x1="610" y1="230" x2="610" y2="254" marker-end="url(#ar5)"/>
+<text class="l" x="618" y="246">không</text>
+
+<text class="z" x="20" y="312">③ HẾT HẠN VÀ THU HỒI</text>
+<rect class="b" x="20" y="320" width="200" height="56" rx="6"/>
+<text class="t" x="120" y="344" text-anchor="middle">23:59 mã hết hạn</text>
+<text class="s" x="120" y="361" text-anchor="middle">Redis tự xoá · mã cũ bị từ chối</text>
+<rect class="b" x="260" y="320" width="210" height="56" rx="6"/>
+<text class="t" x="365" y="344" text-anchor="middle">Hôm sau: thread mới</text>
+<text class="s" x="365" y="361" text-anchor="middle">mã mới, hạn mới</text>
+<rect class="b" x="560" y="320" width="420" height="56" rx="6"/>
+<text class="t" x="770" y="344" text-anchor="middle">Talent rút lui giữa ngày</text>
+<text class="s" x="770" y="361" text-anchor="middle">xoá mã khỏi Redis; Control Plane cũng kiểm trạng thái</text>
+<line class="e" x1="220" y1="348" x2="260" y2="348" marker-end="url(#ar5)"/>
+</g>
+</svg>
+</div>
+<div class="why">
+  <div class="rule"><b>Talent lừa AI</b><span>Hana gõ "dùng mã của Mai". Thread của Hana không có mã của Mai, và mã là chuỗi ngẫu nhiên nên AI không đoán ra; bịa thì Redis không có, lời gọi bị từ chối. Mã talent trơn đọc được qua Supabase MCP cũng vô dụng, vì công cụ chỉ nhận mã phiên.</span></div>
+  <div class="rule" style="border-left-color:var(--no)"><b>AI chép sai mã</b><span>Mã ngắn nên ít khi chép sai. Sai một ký tự thì Redis không có mã đó, lời gọi bị từ chối, AI gọi lại với mã đúng có sẵn trong thread.</span></div>
+  <div class="rule m"><b>Nhiều lượt song song</b><span>Mỗi thread có mã riêng và danh tính đi theo từng lời gọi, nên một tiến trình chạy cùng lúc lượt của Hana và Yuki vẫn không lẫn.</span></div>
+</div>
+<p class="hint" style="margin-top:10px">Mã nằm trong file thread trên đĩa VPS đến khi hết hạn. Ai lấy được file thì ghi được dưới tên talent đó tới cuối ngày, trừ khi mã bị xoá khỏi Redis; rủi ro này thấp hơn việc lộ <code>auth.json</code> cùng nằm trên đĩa đó. Khi thread bị thay giữa ngày (thread quá dài), bộ chạy cấp mã mới cho thread B và xoá mã cũ. Nếu Redis mất dữ liệu, lời gọi bị từ chối cho tới khi bộ chạy cấp mã mới và gửi vào thread ở lượt kế tiếp.</p>
+</section>
+
+<section>
+<h2>Gói ngữ cảnh khi mở thread</h2>
+<p class="hint">Mở thread đầu ngày, hay dựng lại thread, đều nạp đủ 8 phần này. Thread ngày không nạp ít hơn, chỉ nạp ít lần hơn: một lần mỗi ngày thay vì mỗi lượt. Chỉ phần 8 là tóm tắt.</p>
+<div class="ctx">
+  <div><span class="no">1</span><span class="what">Chỉ dẫn của huấn luyện viên AI<small>prompt <code>agent.talent@N</code>, kèm mã phiên của talent cho công cụ ghi</small></span><span class="chip c-fix">cố định</span></div>
+  <div><span class="no">2</span><span class="what">Hồ sơ talent và chỉ dẫn AI của talent<small>đang có trong <code>buildContext</code></small></span><span class="chip c-db">đọc mới từ DB</span></div>
+  <div><span class="no">3</span><span class="what">Mục tiêu và thử thách nhỏ<small>hạn chót, tiến độ</small></span><span class="chip c-db">đọc mới từ DB</span></div>
+  <div><span class="no">4</span><span class="what">Số liệu hôm qua, kết quả bài gần đây<small>theo từng SNS</small></span><span class="chip c-db">đọc mới từ DB</span></div>
+  <div><span class="no">5</span><span class="what">Xu hướng hôm nay<small>kết quả tìm web của danh mục talent thuộc về, làm sẵn trước khi mở thread</small></span><span class="chip c-db">đọc mới từ DB</span></div>
+  <div><span class="no">6</span><span class="what">Việc đang dở<small>nháp chưa đăng kèm phiên bản, ảnh/video đã tải lên, lịch đăng, đề xuất chờ duyệt, bài bị chặn</small></span><span class="chip c-db">đọc mới từ DB</span></div>
+  <div><span class="no">7</span><span class="what">N tin nhắn gần nhất<small>cắt theo số tin và số ký tự, như <code>trimHistory</code> hiện có</small></span><span class="chip c-raw">nguyên văn</span></div>
+  <div><span class="no">8</span><span class="what">Phần hội thoại cũ hơn N tin đó<small>làm sẵn ở làn nền</small></span><span class="chip c-sum">tóm tắt</span></div>
+</div>
+</section>
+
+<section>
+<h2>Thread quá dài: chuyển sang thread mới mà không mất ngữ cảnh</h2>
+<p class="hint">Thread nào cũng có giới hạn độ dài. Bộ chạy chuyển trước khi chạm giới hạn, và chuyển giữa hai lượt nên talent không thấy gì.</p>
+<div class="wrap">
+<svg class="sm" viewBox="0 0 1000 270" role="img" aria-label="Thread A đầy dần; tới 70% bộ chạy tóm tắt phần cũ ở làn nền; tới 85% mở thread B gồm gói ngữ cảnh đọc mới, tóm tắt thread A, các tin gần nhất nguyên văn và việc đang dở, còn nhiều chỗ trống.">
+<defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g style="color:var(--fg)">
+<text class="t" x="20" y="48">Thread A (sáng nay)</text>
+<rect class="seg-a" x="20" y="60" width="160" height="40"/>
+<text class="s" x="100" y="84" text-anchor="middle">gói ngữ cảnh</text>
+<rect class="seg-b" x="180" y="60" width="656" height="40"/>
+<text class="s" x="440" y="84" text-anchor="middle">lượt 1 … lượt 40: tin nhắn, câu trả lời, nháp</text>
+<rect class="seg-e" x="836" y="60" width="144" height="40"/>
+<text class="s" x="908" y="84" text-anchor="middle">còn trống</text>
+<line class="mk" x1="692" y1="54" x2="692" y2="106"/>
+<text class="sn" x="686" y="48" text-anchor="end">70%: tóm tắt trước, ở làn nền</text>
+<line class="mk" x1="836" y1="54" x2="836" y2="106"/>
+<text class="sn" x="842" y="48">85%: chuyển</text>
+
+<line class="e" x1="400" y1="100" x2="255" y2="200" marker-end="url(#ar4)"/>
+<text class="l" x="318" y="152" text-anchor="end">phần cũ → tóm tắt</text>
+<line class="e" x1="760" y1="100" x2="425" y2="200" marker-end="url(#ar4)"/>
+<text class="l" x="606" y="152">tin gần nhất → giữ nguyên văn</text>
+
+<text class="t" x="20" y="194">Thread B (tiếp tục)</text>
+<rect class="seg-a" x="20" y="200" width="160" height="40"/>
+<text class="s" x="100" y="224" text-anchor="middle">gói ngữ cảnh (đọc mới)</text>
+<rect class="seg-m" x="180" y="200" width="150" height="40"/>
+<text class="s" x="255" y="224" text-anchor="middle">tóm tắt thread A</text>
+<rect class="seg-b" x="330" y="200" width="190" height="40"/>
+<text class="s" x="425" y="224" text-anchor="middle">N tin gần nhất nguyên văn</text>
+<rect class="seg-a" x="520" y="200" width="120" height="40"/>
+<text class="s" x="580" y="224" text-anchor="middle">việc đang dở</text>
+<rect class="seg-e" x="640" y="200" width="340" height="40"/>
+<text class="s" x="810" y="224" text-anchor="middle">còn nhiều chỗ cho lượt mới</text>
+</g>
+</svg>
+</div>
+<div class="why">
+  <div class="rule"><b>Dữ liệu đọc lại từ DB</b><span>Hồ sơ, số liệu, việc đang dở lấy mới từ Postgres, không phải nhớ lại từ thread cũ.</span></div>
+  <div class="rule"><b>Mạch trò chuyện giữ nguyên văn</b><span>Các tin gần nhất được chép nguyên, nên AI vẫn biết đang nói dở chuyện gì.</span></div>
+  <div class="rule"><b>Chuyện cũ hơn thành tóm tắt</b><span>Làm sẵn từ mốc 70% nên lúc chuyển không phải chờ. Bản đầy đủ vẫn nằm trong Postgres.</span></div>
+</div>
+<p class="hint" style="margin-top:10px">Sang ngày mới cũng làm y hệt: thread ngày mới là thread B, còn thread hôm qua là thread A.</p>
+</section>
+
+<section>
+<h2>Làm sao biết thread sắp đầy <span class="tag">TÊN SỰ KIỆN CHỜ POC</span></h2>
+<p class="hint">Sau mỗi lượt, app-server báo số token đã dùng. Bộ chạy đọc số đó và so với ngưỡng sau khi lượt xong, nên talent không phải chờ thêm.</p>
+<div class="formula">
+<b>Mức đầy</b> = (token đầu vào + token đầu ra <b>của lượt vừa chạy</b>) ÷ giới hạn ngữ cảnh của model<br>
+<span style="color:var(--muted);font-size:.88rem">Dùng số của lượt cuối, không dùng tổng cộng dồn. Mỗi lượt Codex gửi lại cả thread, nên đầu vào của lượt cuối chính là kích thước thread hiện tại. Tổng cộng dồn thì đếm lặp nhiều lần.</span>
+</div>
+<div class="gauge" role="img" aria-label="Thang mức đầy: dưới 70% không làm gì, 70 đến 85% tóm tắt trước, 85 đến 95% chuyển thread ở lượt sau, trên 95% Codex tự nén">
+  <span class="g1">không làm gì</span><span class="g2">tóm tắt trước</span><span class="g3">chuyển</span><span class="g4"></span>
+</div>
+<div class="gl"><i style="left:0;transform:none">0%</i><i style="left:70%">70%</i><i style="left:85%">85%</i><i style="left:95%">95%</i></div>
+<div class="rules" style="margin-top:14px">
+  <div class="rule"><b>Dưới 70%</b><span>Không làm gì.</span></div>
+  <div class="rule m"><b>Từ 70%</b><span>Xếp việc "tóm tắt phần cũ" vào làn nền.</span></div>
+  <div class="rule" style="border-left-color:var(--no)"><b>Từ 85%</b><span>Đánh dấu cần chuyển. Lượt kế tiếp mở thread B với bản tóm tắt đã làm sẵn. 15% còn lại để dự phòng cho lượt dài như kịch bản video.</span></div>
+  <div class="rule" style="border-left-color:var(--no)"><b>Từ 95%: lưới an toàn</b><span>Đặt mức tự nén của Codex ở đây. Chỉ chạy khi ngưỡng của mình bị bỏ lỡ.</span></div>
+</div>
+<div class="why">
+  <div class="rule"><b>Trần tuyệt đối</b><span>Ngoài phần trăm, chuyển thread khi thread vượt khoảng 50 nghìn token dù model còn chỗ. Thread dài tốn hạn mức tuần và trả lời chậm. Ngưỡng nào tới trước thì dùng ngưỡng đó.</span></div>
+  <div class="rule"><b>Lưu lại mức đầy</b><span>Ghi vào <code>agent_conversations</code> để lượt sau không phải tính lại.</span></div>
+  <div class="rule"><b>Nếu app-server không báo token</b><span>Ước lượng từ số ký tự đã gửi và nhận. Tiếng Nhật khoảng 1 token cho 1–1,5 ký tự. Hạ ngưỡng xuống 60% và 75%.</span></div>
+  <div class="rule"><b>Được thêm số hạn mức gói</b><span>Cùng sự kiện thường kèm phần trăm hạn mức tuần đã dùng. Lưu lại để cảnh báo trước khi hết.</span></div>
+</div>
+</section>
+
+<section>
+<h2>MCP của talent: đọc qua Supabase MCP, ghi bằng công cụ nghiệp vụ</h2>
+<p class="hint">Talent đọc tùy ý bằng SQL qua Supabase MCP chính thức, cùng cách Manager đang dùng. Ghi vẫn dùng công cụ nghiệp vụ vì phải qua luật.</p>
+<div class="rules" style="margin-bottom:16px">
+  <div class="rule"><b>1. Cấu hình Supabase MCP</b><span><code>read_only=true</code>, <code>features=database</code>, <code>project_ref</code> cố định; chỉ bật <code>list_tables</code> và <code>execute_sql</code>. Không ghi được, nhưng đọc được mọi bảng nghiệp vụ của mọi talent.</span></div>
+  <div class="rule"><b>2. Báo "đang gọi cho ai" qua prompt</b><span>Supabase MCP không nhận đầu vào này. Bộ chạy đưa mã talent của lượt vào prompt và yêu cầu mọi câu SQL phải có điều kiện <code>talent_id</code> đó.</span></div>
+  <div class="rule" style="border-left-color:var(--no)"><b>3. Bộ lọc SQL: chỉ có khi đi qua lớp trung gian</b><span>Codex nối thẳng Supabase MCP thì worker không thấy câu SQL trước khi gửi, nên không lọc được. Muốn lọc phải cho Codex gọi một lớp trung gian trong worker, lớp này chặn câu chạm <code>auth</code>, <code>storage</code>, bảng bí mật, và câu thiếu điều kiện đúng mã talent rồi mới chuyển tới Supabase. Kể cả vậy, đây vẫn là lớp chặn theo chữ, không phải ranh giới bảo mật.</span></div>
+  <div class="rule"><b>4. Ghi nhật ký mọi câu SQL (cũng cần lớp trung gian)</b><span>Cùng cách <code>db_read_logs</code> đã đề xuất cho Manager: talent nào, lượt nào, câu SQL, số dòng. Để phát hiện sau nếu có đọc sang talent khác.</span></div>
+  <div class="rule"><b>5. Ghi qua Control Plane, talent lấy từ mã phiên</b><span>Lúc mở thread ngày, bộ chạy tạo một mã ngắn ngẫu nhiên (12–16 ký tự), lưu vào Redis trỏ tới talent, mã thread và hạn dùng, rồi đặt vào thread. Mọi công cụ ghi bắt buộc kèm mã này; cổng MCP tra Redis, không có hoặc hết hạn thì từ chối, có thì lấy talent từ Redis. Mã ngẫu nhiên nên AI không đoán được mã của người khác; xoá mã trong Redis là thu hồi ngay.</span></div>
+</div>
+<p class="hint">Công cụ ghi lấy từ <code>agent_spec/ai-core/AI_RUNTIME_DESIGN.md</code> §2.4, đều còn <code>ready:false</code>. Các công cụ đọc của thiết kế đó (<code>context_read</code>, <code>media_read</code>, <code>post_delivery_read</code>, <code>metrics_read</code>) bỏ cho talent, thay bằng SQL.</p>
+<div class="tbl">
+<table>
+<thead><tr><th>Talent nhờ huấn luyện viên AI</th><th>Công cụ ghi</th><th>Cách chạy</th></tr></thead>
+<tbody>
+<tr><td>Lưu bài AI vừa viết, sửa nháp</td><td><code>draft_create</code>, <code>draft_revise</code></td><td>Chạy ngay</td></tr>
+<tr><td>Chọn chủ đề cho kỳ đăng tự động</td><td><code>autopost_set_theme</code></td><td>Chạy ngay; QA No.70/83 còn mở</td></tr>
+<tr><td>Trả lời thử thách nhỏ</td><td><code>challenge_respond</code></td><td>Chạy ngay</td></tr>
+<tr><td>Ghi nhớ điều talent kể</td><td><code>memory_note</code></td><td>Chạy ngay; chỉ thêm, không ghi đè</td></tr>
+<tr><td>Lưu ý tưởng, kịch bản video</td><td><code>video_idea_draft</code></td><td>Chạy ngay; chưa tính phí</td></tr>
+<tr><td>Đặt, dời, huỷ lịch đăng bài của mình</td><td><code>schedule_change</code></td><td>Tạo thẻ xác nhận, talent bấm mới chạy; đề xuất của team 27/11, chưa hỏi khách</td></tr>
+<tr><td>Đăng ngay</td><td><code>post_publish_now</code></td><td>Tạo thẻ xác nhận, talent bấm mới chạy; đề xuất của team 27/11, chưa hỏi khách</td></tr>
+<tr><td>Talent kể chuyện sức khoẻ, muốn nghỉ</td><td>Thông báo cho Manager phụ trách</td><td>Thread riêng ở làn nền tự tạo, không phải công cụ của chat (SCD 3-3)</td></tr>
+<tr><td>Tạo video (tốn tiền)</td><td>Không có</td><td>Talent đồng ý giá trên màn hình</td></tr>
+<tr><td>Bài công việc</td><td>Không có</td><td>Vẫn chờ Manager duyệt</td></tr>
+</tbody>
+</table>
+</div>
+<p class="hint" style="margin-top:10px">Gói ngữ cảnh vẫn nạp sẵn phần hay dùng để bớt lượt gọi công cụ (mỗi lần gọi thêm 1–3 giây). Đăng ngay và đổi lịch không chạy ngay: công cụ chỉ tạo thẻ ghi rõ bài, phiên bản, giờ và SNS; talent bấm trên app (qua API, không qua AI) thì Control Plane mới chạy. Mã phiên chỉ chứng minh lời gọi là của Hana, không chứng minh Hana muốn đăng; AI còn có thể bị nội dung lạ (kết quả tìm web, caption) điều khiển.</p>
+</section>
+
+<section>
+<h2>Tính năng nào dùng thread nào</h2>
+<p class="hint">Dùng thread ngày khi talent đang chờ và việc đó cần biết talent vừa nói gì. Còn lại mở thread riêng, dùng một lần rồi bỏ.</p>
+<div class="tbl">
+<table>
+<thead><tr><th>Tính năng</th><th>Thread</th><th>Vì sao</th></tr></thead>
+<tbody>
+<tr class="hl"><td>Gợi ý 3 chủ đề</td><td>Thread ngày</td><td>Lượt đầu tiên, lúc mở thread đầu ngày; gửi theo khung trong chỉ dẫn AI</td></tr>
+<tr class="hl"><td>Talent chat với huấn luyện viên AI</td><td>Thread ngày</td><td>Cần lịch sử trong ngày</td></tr>
+<tr class="hl"><td>Viết caption, hashtag, kịch bản (chế độ xác nhận từng bài)</td><td>Thread ngày</td><td>Dựa trên chủ đề và lời talent vừa nói</td></tr>
+<tr class="hl"><td>Viết lại (tối đa 2 lần)</td><td>Thread ngày</td><td>Cần bản trước và góp ý</td></tr>
+<tr><td>Tìm xu hướng (trends) trong ngày</td><td>Riêng</td><td>Chạy trước khi mở thread đầu ngày, một lần cho mỗi danh mục, không theo từng talent. Chạy trên một tiến trình Codex riêng bật <code>web_search = "live"</code>; nhóm talent và Manager đặt <code>"disabled"</code>. Kết quả lưu vào DB</td></tr>
+<tr><td>Kiểm từ cấm</td><td>Riêng</td><td>Phải độc lập, không bị cuộc chat chi phối</td></tr>
+<tr><td>Phát hiện cần báo Manager</td><td>Riêng</td><td>Chạy song song, không chặn chat</td></tr>
+<tr><td>Viết bài đăng tự động</td><td>Riêng</td><td>Chạy nền theo lịch</td></tr>
+<tr><td>Đánh giá tuần, tóm tắt hội thoại</td><td>Riêng</td><td>Tác vụ nền</td></tr>
+<tr><td>Manager chat</td><td>Theo hội thoại</td><td>Manager không có vòng lặp theo ngày</td></tr>
+<tr><td>Thử chỉ dẫn AI</td><td>Riêng</td><td>Không lẫn với dữ liệu thật</td></tr>
+</tbody>
+</table>
+</div>
+<p class="hint" style="margin-top:10px">Kết quả của thread riêng mà talent cần biết, ví dụ "bài bị chặn vì từ cấm", được đưa vào thread ngày ở lượt kế tiếp.</p>
+</section>
+
+<section>
+<h2>Cần bao nhiêu, mất bao lâu <span class="tag">ƯỚC LƯỢNG · CHỜ POC</span></h2>
+<p class="hint">Giả định: một lượt soạn chủ đề mất ~15 giây, một lượt chat ~5 giây. Lúc đông nhất là 30 phút sau mỗi lần huấn luyện viên AI gửi tin theo khung sáng, trưa, tối: một nửa số talent của khung mở app, mỗi người gửi 3 tin, lúc đỉnh gấp 3 mức trung bình. Talent nào nhận tin khung nào là theo chỉ dẫn AI, nên có hai trường hợp.</p>
+<div class="tbl">
+<table>
+<thead><tr><th>Số talent</th><th class="n">Đợt soạn chủ đề đầu ngày<br>xong trong (10 lượt cùng lúc)</th><th class="n">Lượt chat cùng lúc<br>mọi talent cùng một khung</th><th class="n">Lượt chat cùng lúc<br>chia đều ba khung</th></tr></thead>
+<tbody>
+<tr><td>30</td><td class="n">&lt; 1 phút</td><td class="n">1</td><td class="n">1</td></tr>
+<tr><td>100</td><td class="n">2,5 phút</td><td class="n">2</td><td class="n">1</td></tr>
+<tr class="hl"><td>300</td><td class="n">7,5 phút</td><td class="n">4</td><td class="n">2</td></tr>
+<tr><td>1.000</td><td class="n">25 phút</td><td class="n">~13</td><td class="n">~5</td></tr>
+</tbody>
+</table>
+</div>
+<p class="hint" style="margin-top:10px">Công thức: lượt cùng lúc = số lượt đến mỗi giây × số giây một lượt. Có số đo POC thì thay vào.</p>
+</section>
+
+<section>
+<h2>Khi nhiều talent trả lời cùng lúc</h2>
+<div class="rules">
+  <div class="rule"><b>Chạy song song tới giới hạn C</b><span>Phần vượt xếp hàng. App hiện "Huấn luyện viên AI đang soạn…" và vị trí chờ nếu quá 3 giây.</span></div>
+  <div class="rule"><b>Mỗi talent 1 lượt một lúc</b><span>Một người gửi liên tục không chiếm hết chỗ của người khác.</span></div>
+  <div class="rule"><b>Gửi dồn thì gộp</b><span>Tin gửi thêm lúc AI chưa trả lời xong được gộp thành một lượt. Tiết kiệm hạn mức, trả lời tự nhiên hơn.</span></div>
+  <div class="rule"><b>Ưu tiên người đang nói dở</b><span>Lúc cao điểm, người đang hội thoại đi trước người mới mở app.</span></div>
+  <div class="rule" style="border-left-color:var(--no)"><b>Hết hạn mức tuần</b><span>App hiện thông báo "Huấn luyện viên AI tạm ngưng" thay vì đứng im. Hệ thống gửi thông báo cho Manager một lần, không lặp. Việc nền dừng; khi hạn mức hồi lại hoặc khách mua thêm thì chạy tiếp. Báo trước cho Manager khi đã dùng 80%.</span></div>
+</div>
+</section>
+
+<section>
+<h2>Để trả lời nhanh</h2>
+<p class="hint">Mục tiêu: chữ đầu tiên hiện sau dưới 2,5 giây (p95).</p>
+<div class="rules">
+  <div class="rule"><b>Suy luận thấp cho chat</b><span>Tác động lớn nhất. Suy luận cao chỉ dùng cho việc nền.</span></div>
+  <div class="rule"><b>Prompt ngắn</b><span>Thay prompt lập trình mặc định của Codex bằng prompt coach. Tắt công cụ không dùng.</span></div>
+  <div class="rule"><b>Không khởi động nguội</b><span>Tiến trình và MCP chạy sẵn từ đầu, không bật khi người dùng đang chờ.</span></div>
+  <div class="rule"><b>Làm nóng khi mở màn chat</b><span>App báo trước, bộ chạy mở sẵn thread trước khi talent kịp gõ.</span></div>
+  <div class="rule"><b>Chữ chạy ngay</b><span>Trả lời là văn bản stream. Lúc AI đang gọi công cụ, app hiện "đang lưu…" thay vì đứng im.</span></div>
+  <div class="rule"><b>Việc phụ làm sau</b><span>Phát hiện cần báo Manager, tóm tắt, nhật ký chạy ở làn nền.</span></div>
+  <div class="rule m"><b>Manager: nạp sẵn tổng quan</b><span>Mỗi lần AI tra cứu thêm mất 1–3 giây. Câu hỏi hay gặp dùng công cụ viết sẵn.</span></div>
+</div>
+</section>
+
+<section class="risk">
+<h2>Rủi ro và việc chờ quyết định</h2>
+<p class="hint" style="color:var(--fg)">Các rủi ro đến từ việc dùng Codex với gói ChatGPT thay cho API của OpenAI. Mức: Cao là cần khách quyết hoặc có thể buộc đổi thiết kế; Trung bình là xử lý được trong thiết kế sau khi đo; Thấp là đã có biện pháp.</p>
+<div class="tbl"><table><thead><tr><th>Mã</th><th>Rủi ro</th><th>Mức</th><th>Cách giảm</th><th>Chờ</th></tr></thead><tbody><tr><td><b>R1</b></td><td>Talent đọc được dữ liệu talent khác qua Supabase MCP: AI có thể viết <code>OR true</code> hoặc JOIN sang bảng khác, có thể đọc cả email trong schema <code>auth</code>. QA No.7 chỉ cho Manager xem dữ liệu talent; Supabase khuyến cáo "you should not give it to your customers or end users".</td><td>Cao</td><td>Lớp trung gian trong worker lọc câu SQL và ghi nhật ký (chỉ giảm, không chặn hẳn); hoặc MCP SQL tự dựng chạy bằng role chỉ thấy view <code>talent_read.*</code> lọc theo talent mà mã phiên trỏ tới (DB chặn). Chưa có quyết định thì không mở đường đọc này với dữ liệu thật.</td><td>Khách quyết; đo thử đọc chéo</td></tr><tr><td><b>R2</b></td><td>Hết hạn mức tuần của gói ChatGPT giữa tuần: huấn luyện viên AI ngưng cho mọi người.</td><td>Cao</td><td>Báo Manager ở mức 80%; app hiện "tạm ngưng" rõ ràng; giới hạn độ dài thread; khách mua thêm.</td><td>Khách quyết; đo hạn mức thực tế</td></tr><tr><td><b>R3</b></td><td>Điều khoản gói ChatGPT có thể không cho dùng tự động để phục vụ nhiều người dùng cuối. Nếu vậy phải đổi kiến trúc.</td><td>Cao</td><td>Khách đọc điều khoản và xác nhận trước khi làm.</td><td>Khách xác nhận điều khoản</td></tr><tr><td><b>R4</b></td><td>Điều khoản dữ liệu của gói: lịch sử Codex có thể nằm trong tài khoản ChatGPT; có dữ liệu talent dưới 18 tuổi.</td><td>Cao</td><td>Tắt cho OpenAI dùng dữ liệu để huấn luyện; khách xác nhận điều khoản.</td><td>Khách xác nhận điều khoản</td></tr><tr><td><b>R5</b></td><td>Nhiều tiến trình cùng làm mới phiên đăng nhập ChatGPT, làm hỏng đăng nhập.</td><td>Trung bình</td><td>Một tiến trình giữ quyền làm mới, hoặc mỗi nhóm một bản đăng nhập riêng.</td><td>Đo thử</td></tr><tr><td><b>R6</b></td><td>Một app-server không chạy song song đủ lượt lúc cao điểm.</td><td>Trung bình</td><td>Thêm container; đo RAM mỗi container.</td><td>Đo thử</td></tr><tr><td><b>R7</b></td><td>Tên lệnh, sự kiện của app-server chưa xác minh và có thể đổi theo phiên bản.</td><td>Trung bình</td><td>Ghim phiên bản; mọi tên lệnh nằm một chỗ trong code; kiểm lại khi nâng cấp.</td><td>Đo thử</td></tr><tr><td><b>R8</b></td><td>Không ép được khuôn JSON cho từng lượt, nên việc nền (chủ đề gợi ý, kiểm từ cấm) kém ổn định.</td><td>Trung bình</td><td>Kiểm khuôn kết quả, gọi lại một lần; dùng thread riêng chỉ trả JSON.</td><td>Đo thử</td></tr><tr><td><b>R9</b></td><td>Chạm giới hạn 120 lời gọi mỗi phút của Supabase lúc cao điểm (talent và Manager dùng chung một token).</td><td>Trung bình</td><td>Nạp sẵn gói ngữ cảnh để bớt lượt đọc; lớp trung gian xếp hàng.</td><td>Đo thử</td></tr><tr><td><b>R10</b></td><td>AI đọc file đăng nhập ChatGPT (<code>auth.json</code>) trong container rồi tìm cách gửi ra ngoài. Code và <code>.env</code> không có trong container.</td><td>Thấp</td><td>Chặn mạng ra ngoài trừ ba đích; tắt công cụ shell nếu cấu hình cho phép. Khả năng thấp nhưng ảnh hưởng rất cao.</td><td>Đo thử</td></tr><tr><td><b>R11</b></td><td>AI chép sai mã phiên; file thread trên đĩa chứa mã phiên còn hạn.</td><td>Thấp</td><td>Mã ngắn, mô tả công cụ dặn rõ; file thread chỉ chủ sở hữu đọc được, xoá sau 1–2 ngày; mã hết hạn 23:59 và thu hồi được.</td><td>Đo thử</td></tr><tr><td><b>R12</b></td><td>Mất file thread hoặc dữ liệu Redis.</td><td>Thấp</td><td>Postgres là nguồn thật: dựng lại thread, cấp mã mới.</td><td>Kiểm thử tự động</td></tr></tbody></table></div>
+<p class="hint" style="margin-top:10px;color:var(--fg)">Danh sách việc phải đo trước khi chốt nằm trong <code>agent_spec/ai-core-v2/KE_HOACH_POC_VA_TRIEN_KHAI.md</code>.</p>
+</section>
+</main>
+</body>
+</html>
