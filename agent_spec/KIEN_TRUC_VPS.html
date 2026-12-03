@@ -43,13 +43,13 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
 <body>
 <main>
 <h1>Kiến trúc triển khai trên VPS</h1>
-<p class="lede">Sơ đồ cho phần BE (API, worker, Redis) chạy trên VPS Xserver. Khớp với <code>agent_spec/TECH_STACK_VA_CAU_TRUC_DU_AN.md</code> §1 và §7.3, và với <code>agent_spec/ai-core/AI_CORE_ARCHITECTURE.md</code> §10–10.1. FE chạy trên Vercel và không thuộc sơ đồ này.</p>
+<p class="lede">Sơ đồ cho phần BE (API, worker, Redis, container Codex của AIコーチ) chạy trên VPS Xserver. Khớp với <code>agent_spec/TECH_STACK_VA_CAU_TRUC_DU_AN.md</code> §1 và §7.3, và với AI Core v2 (<code>agent_spec/ai-core-v2/RUNTIME_CODEX.md</code> §2.1, 03/12/2026). FE chạy trên Vercel và không thuộc sơ đồ này.</p>
 
 <h2>1. Sơ đồ</h2>
 <div class="diagram">
 <svg viewBox="0 0 1220 780" role="img" aria-labelledby="vt vd">
   <title id="vt">Kiến trúc triển khai BE trên VPS</title>
-  <desc id="vd">Trình duyệt và ChatGPT vào VPS qua nginx, chỉ mở cổng 80 và 443. nginx chuyển tới API ở 127.0.0.1:8080. API và worker dùng chung Redis trong mạng nội bộ Docker, Redis không mở cổng. Cả API và worker kết nối ra Supabase Postgres, Storage và các dịch vụ ngoài. Webhook đi vào qua nginx.</desc>
+  <desc id="vd">Trình duyệt và ChatGPT vào VPS qua nginx, chỉ mở cổng 80 và 443. nginx chuyển tới API ở 127.0.0.1:8080. API chạy trong Docker Compose cùng Redis; worker chạy trên máy dưới PM2 và nối Redis qua 127.0.0.1. Worker khởi động các container Codex trong mạng codex-net nội bộ; Codex chỉ ra được OpenAI qua một proxy, và gọi ngược cổng MCP của worker để đọc, ghi. Worker gọi Supabase MCP chỉ đọc thay Codex. API và worker kết nối ra Supabase Postgres, Storage và các dịch vụ ngoài. Webhook đi vào qua nginx.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#5b6475"/></marker>
     <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#2f5fd0"/></marker>
@@ -78,7 +78,7 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
 
   <!-- Mạng Docker -->
   <rect class="box" x="290" y="184" width="644" height="330" rx="10" style="stroke-dasharray:4 3"/>
-  <text class="lbl" x="306" y="204">MẠNG DOCKER NỘI BỘ · docker compose</text>
+  <text class="lbl" x="306" y="204">MÁY CHỦ VPS · compose (api, redis) · worker trên máy · mạng codex-net</text>
 
   <rect class="ok" x="306" y="216" width="200" height="128" rx="10"/>
   <text class="t1" x="320" y="240">api</text>
@@ -89,16 +89,16 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
   <text class="t2" x="320" y="312">kiểm tra sức khỏe: GET /health</text>
 
   <rect class="ok" x="530" y="216" width="200" height="128" rx="10"/>
-  <text class="t1" x="544" y="240">worker</text>
-  <text class="t2" x="544" y="258">dist/worker.js · 1 tiến trình</text>
+  <text class="t1" x="544" y="240">worker (trên máy, PM2)</text>
+  <text class="t2" x="544" y="258">dist/worker.js · user talentos-worker</text>
   <text class="t2" x="544" y="330">~2 GB RAM</text>
-  <text class="t2" x="544" y="276">không mở cổng nào</text>
-  <text class="t2" x="544" y="294">dispatcher · scheduler</text>
-  <text class="t2" x="544" y="312">reconciler · /health/jobs</text>
+  <text class="t2" x="544" y="276">dispatcher · scheduler · reconciler</text>
+  <text class="t2" x="544" y="294">bộ chạy Codex · lọc bí mật</text>
+  <text class="t2" x="544" y="312">cổng MCP: 172.30.0.1 (codex-net)</text>
 
   <rect class="ok" x="754" y="216" width="164" height="128" rx="10"/>
   <text class="t1" x="768" y="240">redis 7.4</text>
-  <text class="t2" x="768" y="258">BullMQ, không mở cổng</text>
+  <text class="t2" x="768" y="258">BullMQ · 127.0.0.1:6379</text>
   <text class="t2" x="768" y="276">AOF everysec</text>
   <text class="t2" x="768" y="294">maxmemory 256mb</text>
   <text class="t2" x="768" y="312">noeviction</text>
@@ -107,19 +107,26 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
   <rect class="box" x="306" y="368" width="200" height="50" rx="8" style="stroke-dasharray:4 3"/>
   <text class="t1" x="320" y="390">migrate (chạy một lần)</text><text class="t2" x="320" y="408">trước khi api khởi động</text>
 
-  <rect class="box" x="530" y="368" width="388" height="36" rx="8"/>
-  <text class="t2" x="544" y="391">volume redis_data (bền) · .env có quyền 600, không vào git</text>
+  <rect class="box" x="754" y="368" width="164" height="36" rx="8"/>
+  <text class="t2" x="764" y="384">volume redis_data</text><text class="t2" x="764" y="398">.env quyền 600</text>
+
+  <rect class="ai" x="530" y="412" width="388" height="40" rx="8"/>
+  <text class="t1" x="544" y="428">Container Codex app-server · mạng codex-net (--internal)</text>
+  <text class="t2" x="544" y="445">talent · Manager · xu hướng · ra ngoài chỉ qua proxy codex-egress → OpenAI</text>
+  <path class="edge" d="M600 344 V410" marker-end="url(#a)"/>
+  <text class="el" x="606" y="362">stdin/stdout</text>
+  <path class="edge" d="M918 432 H1000" marker-end="url(#a)"/>
 
   <!-- Máy chủ -->
   <rect class="box" x="290" y="530" width="644" height="46" rx="8"/>
-  <text class="t2" x="306" y="550">OS + Docker ~1,5 GB RAM · nhật ký container và nginx trên máy chủ · không có dữ liệu nghiệp vụ, chỉ có Redis volume</text>
+  <text class="t2" x="306" y="550">OS + Docker ~1,5 GB RAM · nginx, worker và CODEX_HOME (/var/lib/talentos/codex, 0700) trên máy chủ · không có dữ liệu nghiệp vụ</text>
   <text class="t2" x="306" y="566">SSH cổng 22, chỉ đăng nhập bằng khóa · tường lửa chỉ mở 80, 443, 22</text>
 
   <!-- Chiều ra -->
   <rect class="box" x="290" y="598" width="644" height="132" rx="10"/>
   <text class="lbl" x="306" y="618">CHIỀU RA (chỉ gọi ra, không ai gọi vào)</text>
-  <text class="t2" x="306" y="642">OpenAI · Upload-Post · fal.ai · GMO · SMTP của khách · Web Push</text>
-  <text class="t2" x="306" y="662">Supabase Postgres (Prisma) · Supabase Auth · Supabase Storage</text>
+  <text class="t2" x="306" y="642">Upload-Post · fal.ai · GMO · SMTP của khách · Web Push · OpenAI (chỉ container Codex, qua proxy)</text>
+  <text class="t2" x="306" y="662">Supabase Postgres (Prisma) · Auth · Storage · Supabase MCP chỉ đọc (worker gọi thay Codex)</text>
   <text class="t2" x="306" y="688">Khóa dịch vụ chỉ nằm trong .env của VPS. Không ghi khóa vào nhật ký.</text>
   <text class="t2" x="306" y="708">Mỗi môi trường (dev, production) có bộ khóa và bộ compose riêng.</text>
 
@@ -131,10 +138,11 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
   <text class="t2" x="1016" y="234">Storage · ảnh, video (private)</text>
   <text class="t2" x="1016" y="252">RLS trên mọi bảng</text>
   <text class="t2" x="1016" y="270">sao lưu tự động của Supabase</text>
+  <text class="t2" x="1016" y="288">MCP chỉ đọc (worker gọi)</text>
 
   <rect class="ai" x="1000" y="380" width="200" height="150" rx="12"/>
   <text class="t1" x="1016" y="406">Dịch vụ ngoài</text>
-  <text class="t2" x="1016" y="428">OpenAI (model)</text>
+  <text class="t2" x="1016" y="428">OpenAI (gói ChatGPT, qua Codex)</text>
   <text class="t2" x="1016" y="446">Upload-Post (đăng bài)</text>
   <text class="t2" x="1016" y="464">fal.ai (video AI)</text>
   <text class="t2" x="1016" y="482">GMO (thu phí)</text>
@@ -173,7 +181,7 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
   <g transform="translate(20,700)">
     <rect class="bad" x="0" y="0" width="210" height="60" rx="8"/>
     <text class="badt" x="12" y="22">Không mở ra Internet</text>
-    <text class="t2" x="12" y="40">Redis, worker, cổng 8080 và mọi cổng trừ 80, 443, 22</text>
+    <text class="t2" x="12" y="40">Redis, cổng MCP worker, 8080; chỉ mở 80, 443, 22</text>
   </g>
 </svg>
 </div>
@@ -191,16 +199,18 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
 <tr><th>Cổng / thành phần</th><th>Mở ra Internet</th><th>Ai gọi</th><th>Ghi chú</th></tr>
 <tr><td>nginx 80, 443</td><td>Có</td><td>Trình duyệt, ChatGPT, dịch vụ webhook</td><td>Cổng vào duy nhất. HTTP chuyển sang HTTPS.</td></tr>
 <tr><td>api 127.0.0.1:8080</td><td>Không</td><td>Chỉ nginx</td><td>Bind localhost; không mở cổng ra ngoài.</td></tr>
-<tr><td>worker</td><td>Không</td><td>Không ai gọi vào</td><td>Chỉ gọi ra, và tới Redis, Supabase.</td></tr>
-<tr><td>redis 6379</td><td>Không</td><td>api, worker (mạng Docker)</td><td>AOF everysec, noeviction; không publish cổng.</td></tr>
+<tr><td>worker (trên máy, PM2)</td><td>Không</td><td>Không ai gọi vào ngoài container Codex (cổng MCP)</td><td>Gọi ra Redis, Supabase (kể cả Supabase MCP), Upload-Post, fal.ai, GMO, SMTP. Thuộc nhóm <code>docker</code> để khởi động container Codex: gần bằng quyền root, không mount <code>docker.sock</code> vào container nào.</td></tr>
+<tr><td>cổng MCP của worker (172.30.0.1)</td><td>Không</td><td>Chỉ container Codex trong codex-net</td><td>Tường lửa chỉ cho subnet của codex-net; cần token nội bộ và mã phiên.</td></tr>
+<tr><td>container Codex</td><td>Không</td><td>Chỉ worker (stdin/stdout)</td><td>Mạng <code>--internal</code>; ra ngoài chỉ qua proxy <code>codex-egress</code> tới OpenAI. Không có code, <code>.env</code> hay token Supabase.</td></tr>
+<tr><td>redis 6379</td><td>Không</td><td>api (mạng compose), worker (127.0.0.1)</td><td>AOF everysec, noeviction; chỉ publish trên 127.0.0.1.</td></tr>
 <tr><td>SSH 22</td><td>Có, giới hạn IP nếu được</td><td>Người vận hành</td><td>Đăng nhập bằng khóa; tắt đăng nhập mật khẩu.</td></tr>
 </table>
 </div>
 
 <h2>3. Ghi chú thiết kế</h2>
 <div class="card">
-<p><b>VPS không giữ dữ liệu nghiệp vụ.</b> Dữ liệu nằm trong Supabase Postgres và Storage. Redis chỉ là hàng đợi. Nếu VPS hỏng, dựng lại từ image và <code>.env</code>; worker đối soát lại việc còn dở từ Postgres (AI Core §10.1).</p>
-<p><b>Một worker là đủ để bắt đầu.</b> Lô buổi sáng chạy song song bên trong một worker. Thêm worker hoặc tách Redis khi đo thấy queue wait vượt mục tiêu, không phải dự đoán trước.</p>
+<p><b>VPS không giữ dữ liệu nghiệp vụ.</b> Dữ liệu nằm trong Supabase Postgres và Storage. Redis chỉ là hàng đợi. Nếu VPS hỏng, dựng lại từ image và <code>.env</code>; worker đối soát lại việc còn dở từ Postgres. File thread của Codex trên đĩa chỉ là bộ nhớ đệm; mất thì dựng lại từ Postgres. Riêng đăng nhập ChatGPT (<code>auth.json</code>) phải đăng nhập lại.</p>
+<p><b>Một worker là đủ để bắt đầu.</b> Lô đầu ngày chạy song song bên trong một worker; phần AI chạy trên các container Codex. Thêm worker hoặc tách Redis khi đo thấy queue wait vượt mục tiêu, không phải dự đoán trước.</p>
 <p><b>Đường gọi:</b> webhook và /mcp đều qua nginx, nên cần HTTPS và <code>TRUST_PROXY=true</code> để giới hạn theo IP thật.</p>
 <p><b>Cấp tài nguyên tham khảo:</b> 4 vCPU, 8 GB RAM, dành dung lượng SSD cho OS, image, log và Redis. Con số thật phải đo khi có tải.</p>
 </div>
@@ -209,8 +219,8 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
 <div class="card">
 <table class="tbl">
 <tr><th>Hạng mục</th><th>Đề xuất ban đầu</th><th>Lý do</th></tr>
-<tr><td>CPU</td><td>4 vCPU</td><td>Tải chủ yếu là I/O (chờ OpenAI, Upload-Post, Supabase). PM2 cluster của api chạy 4 process, worker 1 tiến trình.</td></tr>
-<tr><td>RAM</td><td>8 GB</td><td>OS và Docker khoảng 1,5 GB; api khoảng 2 GB; worker khoảng 2 GB; Redis 256 MB; còn lại làm đệm cho đỉnh buổi sáng và cho log.</td></tr>
+<tr><td>CPU</td><td>4 vCPU</td><td>Tải chủ yếu là I/O (chờ OpenAI, Upload-Post, Supabase). PM2 cluster của api chạy 4 process, worker 1 tiến trình; mỗi container Codex giới hạn 1 vCPU.</td></tr>
+<tr><td>RAM</td><td>8 GB, dự kiến phải lên 16 GB</td><td>OS và Docker khoảng 1,5 GB; api khoảng 2 GB; worker khoảng 2 GB; Redis 256 MB. Container Codex giới hạn 1 GB mỗi cái theo cấu hình mẫu; với 3 container talent, 2 Manager, 1 xu hướng, mức trần là 6 GB, nên 8 GB không đủ khi các container cùng dùng gần trần. Số container và RAM thật chốt sau POC-03 của AI Core v2.</td></tr>
 <tr><td>Đĩa</td><td>SSD NVMe 100 GB</td><td>OS và image khoảng 20 GB; log container và nginx khoảng 10 GB (đã bật xoay vòng); Redis AOF và snapshot vài GB; dự phòng khi cập nhật image.</td></tr>
 <tr><td>Băng thông</td><td>Không giới hạn (XServer VPS クラウド)</td><td>Ảnh và video đi thẳng lên Supabase Storage, nên VPS chỉ truyền JSON, SSE và lời gọi ra ngoài. Nguồn: <a href="https://vpscloud.xserver.ne.jp/">vpscloud.xserver.ne.jp</a>, ghi "データ転送量無制限".</td></tr>
 <tr><td>Gói Xserver</td><td>Gói 8GB của XServer VPS クラウド: 8 vCPU, 8 GB RAM, NVMe SSD 100 GB, 4.540 JPY/tháng (hợp đồng 1 tháng, tính cả thuế)</td><td>Đáp ứng 4 vCPU, 8 GB RAM, 100 GB SSD đề xuất và còn dư CPU. Gói 4GB của cloud (4 vCPU, 4 GB) quá nhỏ cho api, worker và Redis cùng chạy. Không dùng gói VPS thường 8GB (đang ngừng nhận đơn). Giá theo hợp đồng 12 tháng khoảng 3.784 JPY/tháng; giá cặp dung lượng và giá đọc theo thứ tự trên trang, cần kiểm lại trên trang giá trước khi đặt. Nguồn: <a href="https://vpscloud.xserver.ne.jp/price/">vpscloud.xserver.ne.jp/price</a>.</td></tr>
@@ -218,7 +228,7 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
 <tr><td>Hệ điều hành</td><td>Ubuntu LTS 24.04</td><td>Hỗ trợ lâu dài; cài Docker, nginx và certbot theo hướng dẫn chính thức.</td></tr>
 </table>
 <p><b>Khi nào tăng cấp:</b> RAM dùng trên 70% kéo dài, hoặc swap được dùng liên tục → lên 16 GB. CPU trên 80% trong lô buổi sáng, hoặc queue wait vượt mục tiêu → thêm vCPU hoặc thêm worker. Đĩa trên 70% → lên 200 GB hoặc sửa lại chính sách log.</p>
-<p><b>Cách kiểm chứng:</b> chạy script tải buổi sáng VT-09 (<code>npm run load:morning</code>, 300 Talent) trên đúng cấu hình này trước khi chốt. Kết quả đo thay thế các con số ước tính ở trên.</p>
+<p><b>Cách kiểm chứng:</b> chạy POC-03 của AI Core v2 (số lượt song song và RAM mỗi container Codex) và thử tải theo khung giờ với 300 Talent trên đúng cấu hình này trước khi chốt. Kết quả đo thay thế các con số ước tính ở trên.</p>
 </div>
 
 <h2>5. Điều còn mở</h2>
@@ -227,7 +237,7 @@ code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-siz
 <li><b>Mua VPS mới hay dùng máy đang có:</b> đội kỹ thuật quyết theo mục 4 (đề xuất: VPS riêng cho BE). Việc này không cần khách trả lời.</li>
 <li><b>Sao lưu Supabase Storage</b> không nằm trong sao lưu DB, cần phương án riêng.</li>
 <li><b>Đường đẩy image lên VPS</b> (registry hay build trên máy chủ) chưa chốt. Cần một quy trình tích hợp liên tục.</li>
-<li><b>Chỗ chưa khớp:</b> <code>Phan_tich/18_Ha_tang_he_thong.md</code> (bản đề xuất cũ) ghi pg-boss trên Postgres, không có Redis, và Caddy lo HTTPS. Sơ đồ này theo <code>TECH_STACK_VA_CAU_TRUC_DU_AN.md</code> và AI Core (BullMQ + Redis, nginx). Cần cập nhật bản cũ hoặc chốt lại với Tech Lead.</li>
+<li><b>Chỗ chưa khớp:</b> <code>Phan_tich/18_Ha_tang_he_thong.md</code> (bản đề xuất cũ) ghi pg-boss trên Postgres, không có Redis, và Caddy lo HTTPS. Sơ đồ này theo <code>TECH_STACK_VA_CAU_TRUC_DU_AN.md</code> và AI Core v2 (BullMQ + Redis, nginx, container Codex). Cần cập nhật bản cũ hoặc chốt lại với Tech Lead.</li>
 </ul>
 </div>
 </main>
