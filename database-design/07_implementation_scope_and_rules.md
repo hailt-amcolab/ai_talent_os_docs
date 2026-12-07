@@ -1,5 +1,7 @@
 # 07. Phạm vi triển khai và quy tắc khi viết mã
 
+> **Cập nhật 08/12/2026:** DB thật là migration của repo BE `ai-talent-os-be` (19 bảng, từ điển ở `05`). Thiết kế đầy đủ để Dexxa làm theo: `12_schema_hoan_chinh.md` (thắng tài liệu này khi khác nhau). Đối chiếu BE với tài liệu: `11`. Đoạn nào dưới đây nhắc migration `apps/api` là lịch sử của DB demo.
+
 > **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 Bộ thiết kế DB:

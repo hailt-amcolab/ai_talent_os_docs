@@ -1,3 +1,19 @@
+<!-- QA08122026 -->
+## Nội dung hiện hành theo Q&A — 08/12/2026
+
+Áp dụng file Q&A nhận ngày 08/12/2026 (ghi họp với アデッソ 02/12, họp định kỳ 04/12, sheet デザインFB (phản hồi thiết kế) đến 06/12) theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn, không phải phê duyệt thiết kế, thương mại hay G7/G8. Các câu No.148–162 đều còn Open trên cột Status; nội dung họp do AMCOLAB ghi, chưa có văn bản của khách. Khối 02/12 và 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Thanh toán: キャリア決済, phí video, 支払い待ち
+
+アデッソ cần キャリア決済 (thanh toán qua nhà mạng); Square không hỗ trợ nên phải gấp rút tìm đơn vị trung gian thanh toán khác có hỗ trợ (04/12, No.157, 159). T-06 hiện cả nút キャリア決済 và nút thẻ tín dụng (02/12, No.4, SEQ 39). Tiêu chí nghiệm thu 11-4 (別紙A (phụ lục A) 1-1) đổi thành "các phương thức mà đơn vị trung gian hỗ trợ" (No.159 phương án A; FCP đã sửa). Tạo video tính 1 lượt khi gửi yêu cầu; video không tạo được thì không tính lượt, không thu tiền (No.158 phương án A; FCP đã sửa 要件定義書 cho thống nhất). T-14 bỏ chữ 「（目安）」 (ước tính) vì thu đúng số tiền đặt ở M-18 (SEQ 53). M-07 hiện rõ nhãn 「月額の支払い済み」 (đã trả phí tháng) (04/12, SEQ 45).
+
+**Phần còn mở/giới hạn:** Phí video thu gộp cuối tháng hay thu mỗi lần: chưa chốt, quyết sau khi chọn đơn vị trung gian (No.49, 157). No.151 (bài đã đặt lịch có đăng trong lúc 支払い待ち (chờ thanh toán) không) ghi chưa chốt trên sheet Q&A; nhưng nhận xét FCP ở `Schedule_List scope.xlsx` (SP1_Scope, AC-1-4-04) trích 業務要件11-7: tháng đầu 支払い待ち vẫn dùng bình thường; quá 1 tháng thì dừng AIコーチ, tạo video và đặt lịch mới, còn bài đã đặt lịch vẫn đăng. Như vậy là phương án B cộng thêm 1 tháng ân hạn, khác No.86 ② và khác No.63; cần FCP xác nhận để đóng No.151. Lịch trình ghi mốc 1 (chọn đơn vị trung gian, nộp hồ sơ Square) là 完了 (xong), nay phải mở lại. Câu 「ご請求の金額は、表示の金額と変わる場合があります」 và tên mục ở M-18 chưa đổi.
+
+Căn cứ: QA `Q&A!A5:J5 (No.4); Q&A!A50:J50 (No.49); Q&A!A151:J151 (No.151); Q&A!A157:J157 (No.157); Q&A!A158:J158 (No.158); Q&A!A159:J159 (No.159); デザインFB!A13:K13 (SEQ 12); デザインFB!A36:K36 (SEQ 39); デザインFB!A40:K40 (SEQ 45); デザインFB!A48:K48 (SEQ 53)`; `EV-1393` / `DEC-0054`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md).
+<!-- /QA08122026 -->
+
 <!-- QA02122026 -->
 ## Nội dung hiện hành theo Q&A — 02/12/2026
 

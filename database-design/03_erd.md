@@ -1,5 +1,7 @@
 # 03. ERD khái niệm và logic
 
+> **Cập nhật 08/12/2026:** DB thật là migration của repo BE `ai-talent-os-be` (19 bảng, từ điển ở `05`). Thiết kế đầy đủ để Dexxa làm theo: `12_schema_hoan_chinh.md` (thắng tài liệu này khi khác nhau). Đối chiếu BE với tài liệu: `11`. Đoạn nào dưới đây nhắc migration `apps/api` là lịch sử của DB demo.
+
 > **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 ## 1. ERD khái niệm
@@ -58,16 +60,19 @@ flowchart LR
 
 ## 2. ERD logic
 
+> **08/12/2026:** sơ đồ này là ERD logic cũ (có bảng của DB demo `apps/api`). Phần đã có trong DB thật vẽ ở §6 theo migration của `ai-talent-os-be`; thiết kế đích đầy đủ ở `12_schema_hoan_chinh.md`.
+
 Ký hiệu crow's foot: `||` đúng một, `o|` không hoặc một, `}o` không hoặc nhiều. Bảng `activity_logs` chỉ tham chiếu mềm nên không vẽ.
 
 ```mermaid
 erDiagram
   AUTH_USERS ||--o| MANAGERS : "auth_user_id"
   AUTH_USERS ||--o| TALENTS : "auth_user_id"
-  MANAGERS ||--o{ MANAGERS : "created_by_manager_id"
+  MANAGERS ||--o{ MANAGERS : "deactivated_by_manager_id"
   MANAGERS ||--o{ TALENT_APPLICATIONS : "decided_by_manager_id"
   TALENT_APPLICATIONS ||--o| TALENTS : "application_id"
-  MANAGERS ||--o{ TALENTS : "created_by_manager_id (office)"
+  MANAGERS ||--o{ TALENT_MANAGER_ASSIGNMENTS : "manager_id (đúng 1 dòng hiện hành mỗi talent)"
+  TALENTS ||--o{ TALENT_MANAGER_ASSIGNMENTS : "talent_id"
   TALENTS ||--o| BILLING_ACCOUNTS : "talent_id"
   TALENTS ||--o{ SOCIAL_ACCOUNTS : "talent_id"
   TALENTS ||--o{ FOLLOWER_GOALS : "talent_id"
@@ -111,11 +116,9 @@ erDiagram
     text account_type "talent | office"
     text display_name
     date birth_date "NULL khi office"
-    text status "before_use | in_use | ended"
-    boolean is_approval_required
-    boolean is_auto_posting_paused
-    uuid application_id FK "UNIQUE, bắt buộc khi talent"
-    uuid created_by_manager_id FK "bắt buộc khi office"
+    text email "bản chép email thật"
+    text status "before_use | in_use | paused | payment_waiting | ended"
+    uuid application_id FK "UNIQUE; NULL khi và chỉ khi office"
   }
   POSTS {
     uuid id PK
@@ -171,6 +174,7 @@ Snapshot catalog 38 bảng và bổ sung SQL của các bảng mới ở `05_dat
 | D-17 | Schema `app_private` chứa nền runtime và dữ liệu nghiệp vụ agent cần bảo vệ | Không mở trực tiếp qua Data API; service kiểm quyền actor/scope. QA101 và SQL 25/11 bổ sung profile/instruction/history | Quyết định kỹ thuật |
 | D-18 | Bảo đảm cùng chủ bằng khóa ngoại kép (`id`, `talent_id`): bảng cha có UNIQUE (`id`, `talent_id`), bảng con lặp `talent_id` | Kiểm ở tầng dịch vụ dễ lọt (gắn tư liệu, chủ đề, tài khoản mạng xã hội của người khác). Đánh đổi: lặp cột `talent_id` ở `post_media`, `video_generation_inputs`, `post_deliveries` | Phi chuẩn có chủ đích (lặp khóa) |
 | D-19 | Danh tính ứng dụng tách ra `auth_principals` (một vai trò mỗi người dùng Auth); `managers`/`talents` tham chiếu bằng khóa ngoại kép (`auth_user_id`, `principal_kind`) | Một người dùng không thể vừa là quản lý vừa là tài năng; cờ buộc đổi mật khẩu và `security_version` dùng chung cho cả hai vai trò | 3 NF |
+| D-24 | Một email tối đa hai tài khoản, chỉ cặp manager + tài khoản văn phòng; tài khoản văn phòng luôn mang địa chỉ nội bộ trong `auth.users`, email thật ở `auth_login_identifiers` (UNIQUE `email_hash`, `principal_kind`) và bảng nghiệp vụ | Supabase Auth không cho hai người dùng trùng email; giữ D-19 (một người dùng Auth một vai trò). Chi tiết: QUY_TAC §11; Dona #39598; FD-AUTH-013 | Quyết định Tech Lead 07/12/2026 |
 | D-20 | Sổ phiên do BE cấp (`auth_session_registry`) thay vì chỉ tin JWT | Supabase không tự hết hạn phiên ở gói thường; JWT đã phát vẫn dùng được sau khi đăng xuất. Cần thu hồi tức thì, hạn tuyệt đối 30 ngày, thời gian chờ 30 phút của quản lý và bằng chứng TOTP theo từng phiên ([SUPA] §6) | — |
 | D-21 | Tác động ra ngoài ghi vào `domain_operations` + `outbox_events` trong cùng giao dịch với dữ liệu nghiệp vụ | Không mất việc gửi khi tiến trình chết sau khi ghi DB; chống gửi trùng bằng khóa idempotency và lease (`07` §4.4) | — |
 | D-22 | Bảng của luồng chưa chốt giữ lại nhưng chặn ghi bằng trigger, không xóa | Giữ thiết kế và dữ liệu cũ; không ai vô tình mở luồng chưa có quyết định của khách (`07` §3) | — |
@@ -191,46 +195,50 @@ Snapshot catalog 38 bảng và bổ sung SQL của các bảng mới ở `05_dat
 
 | Bảng.cột | Giá trị | Căn cứ |
 |---|---|---|
-| `talents.status` | `before_use`, `in_use`, `ended` là 3 giá trị hiện có; thiếu 一時停止 theo KS K116/F32 | R01-11, P-21; chưa sửa CHECK |
+| `talents.status` | `before_use`, `in_use`, `paused` (一時停止), `payment_waiting` (支払い待ち), `ended` | FD-DATA-007; đường chuyển ở service, ghi `talent_status_events` |
 | `talent_applications.status` | `pending`, `approved`, `rejected` | R01-01 |
 | `posts.status` | `draft` (投稿案), `awaiting_approval` (承認待ち), `scheduled` (予約済み), `published` (投稿済み), `failed` (失敗), `cancelled` (取り消し) | R06-01. Đường chuyển theo hình 5-1 (sơ đồ ở `SCD/EP10…/C-01`); DB không chặn đường chuyển, tầng dịch vụ kiểm |
 | `post_deliveries.provider_state` | `not_submitted` → `submitted` / `submit_failed`; `submitted` → `cancel_requested` → `cancelled` / `cancel_failed`; `submitted` → `published` / `publish_failed`; `publish_failed` → `submitted` (hẹn lại, hình 5-1) | R06-03, R06-11〜R06-13. Bảng đang chặn ghi; vòng đời này phải xem lại khi thiết kế lại luồng đăng (`07` §3). Giá trị "bỏ qua" chờ U-06 |
 | Cách tính `posts.status` từ kết quả từng mạng | **Chưa có**: không dùng quy tắc tạm (ví dụ "một mạng lỗi thì cả bài lỗi") cho tới khi [QA] No.51 đóng (`07` §2) | — |
 | `auth_session_registry.purpose` | `first_password`, `recovery`, `mfa_setup` → `full`; đã `revoked_at` thì không quay lại | [SUPA] §6.3, §7 |
-| `auth_challenges.state` | `pending` → `verified` / `expired` / `failed` | [SUPA] §7.4 |
-| `domain_operations.state` | `accepted` → `running` → `completed` / `failed` / `unknown` (đối soát) | `07` §4.4 |
-| `outbox_events.state` | `pending` → `leased` → `done` / `failed` / `unknown` | `07` §4.4 |
+| `auth_challenges.state` | `pending` → `verified` (hết hạn đọc từ `expires_at`) | [SUPA] §7.4; BE |
+| `domain_operations.state` | `pending` → `leased` → `succeeded` / `failed` / `unknown` (đối soát) | BE |
+| `outbox_events.state` | `pending` → `leased` → `succeeded` / `failed` / `unknown` | BE |
+| `email_deliveries.state` | `pending` → `sent` / `failed` / `unknown` | BE |
 | `push_deliveries.state` | `pending` → `sent` / `gone` / `failed` (tối đa 3 lần thử) | [PWA] §6.5 |
 | `social_accounts.status` | `connected`, `disconnected` | R06-09, [YK2] §6-10 8-6 |
 | `video_generations.status` | `requested`, `processing`, `succeeded`, `failed` | R05-06〜R05-09. [YK2] §5-1 nói trạng thái video sẽ ghi ở bản cuối; đây là bản tối thiểu |
 
-## 6. ERD phần danh tính, phiên, tác động ra ngoài, thông báo đẩy
+## 6. ERD phần đã có trong DB thật (BE `6c84a27`, 08/12/2026)
 
 ```mermaid
 erDiagram
   AUTH_USERS ||--o| AUTH_PRINCIPALS : "auth_user_id (khóa ngoại thật)"
   AUTH_PRINCIPALS ||--o| MANAGERS : "auth_user_id + principal_kind='manager'"
   AUTH_PRINCIPALS ||--o| TALENTS : "auth_user_id + principal_kind='talent'"
-  AUTH_PRINCIPALS ||--o| AUTH_LOGIN_IDENTIFIERS : "auth_user_id"
-  AUTH_PRINCIPALS ||--o| PASSWORD_LOCK_STATE : "auth_user_id"
+  AUTH_PRINCIPALS ||--o{ AUTH_LOGIN_IDENTIFIERS : "auth_user_id + principal_kind"
   AUTH_PRINCIPALS ||--o{ AUTH_SESSION_REGISTRY : "auth_user_id"
   AUTH_SESSION_REGISTRY ||--o{ AUTH_CHALLENGES : "session_id + auth_user_id"
   AUTH_SESSION_REGISTRY ||--o| AUTH_MFA_ENROLLMENTS : "session_id + auth_user_id"
   AUTH_SESSION_REGISTRY ||--o{ PUSH_SUBSCRIPTIONS : "owner_session_id + owner_auth_user_id"
   TALENTS ||--o{ PUSH_SUBSCRIPTIONS : "talent_id + owner_auth_user_id"
-  TALENT_APPLICATIONS o|--o| TALENTS : "application_id + status='approved'"
-  AUTH_PRINCIPALS o|--o{ DOMAIN_OPERATIONS : "actor_auth_user_id"
-  TALENT_APPLICATIONS o|--o| DOMAIN_OPERATIONS : "application_id (một lệnh tạo tài khoản)"
-  TALENTS o|--o{ DOMAIN_OPERATIONS : "talent_id"
-  TALENT_NOTIFICATIONS o|--o{ DOMAIN_OPERATIONS : "notification_id + talent_id"
-  DOMAIN_OPERATIONS ||--o{ OUTBOX_EVENTS : "operation_id (+ generation, event_type duy nhất)"
-  OUTBOX_EVENTS ||--o{ PUSH_DELIVERIES : "event_id"
-  PUSH_SUBSCRIPTIONS ||--o{ PUSH_DELIVERIES : "subscription_id"
+  TALENT_APPLICATIONS o|--o| TALENTS : "application_id (NULL khi office)"
+  MANAGERS ||--o{ TALENT_APPLICATIONS : "decided_by / assignee_manager_id"
+  TALENTS ||--o{ TALENT_MANAGER_ASSIGNMENTS : "talent_id"
+  MANAGERS ||--o{ TALENT_MANAGER_ASSIGNMENTS : "manager_id, assigned_by, ended_by"
+  TALENTS ||--o{ TALENT_STATUS_EVENTS : "talent_id"
+  MANAGERS o|--o{ TALENT_STATUS_EVENTS : "actor_manager_id (NULL = hệ thống)"
+  MANAGERS ||--o{ MANAGER_VIEW_LOGS : "manager_id"
+  TALENTS ||--o{ MANAGER_VIEW_LOGS : "talent_id"
+  DOMAIN_OPERATIONS ||--o{ OUTBOX_EVENTS : "operation_id (cho phép NULL)"
+  DOMAIN_OPERATIONS ||--o{ EMAIL_DELIVERIES : "operation_id"
 ```
 
+- Bảng không có quan hệ: `password_lock_state`, `auth_rate_buckets`, `password_reset_requests` (khóa là chuỗi băm hoặc email chờ gửi), `activity_logs` (người thực hiện đa hình).
+- `domain_operations` dạng chung: không có khóa ngoại tới người thực hiện hay chủ thể (xem `11` §4.4).
 - Một người dùng Auth đóng đúng một vai trò (D-19). `auth_principals` có thể tồn tại trước dòng `managers`/`talents` trong lúc tạo tài khoản.
 - Thu hồi phiên (trigger) tắt luôn các máy nhận push gắn với phiên đó; vô hiệu quản lý hoặc chuyển tài năng sang `ended` thì tăng `security_version` và thu hồi mọi phiên.
-- `auth_rate_buckets` không có quan hệ (khóa là chuỗi băm). Bảng demo của DB dev không thuộc DB thật nên không vẽ.
+- Một email thật có thể ứng với hai người dùng Auth: một manager và một tài khoản văn phòng (D-24). `password_lock_state` và `auth_rate_buckets` không có quan hệ (khóa là chuỗi băm email, cộng loại màn đăng nhập). Bảng demo của DB dev không thuộc DB thật nên không vẽ.
 - Bảng có trong DB không có nghĩa luồng đã được mở: xem `07` §2–§3.
 
 Ký hiệu nguồn: [SUPA] = `agent_spec/supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md`; [PWA] = `agent_spec/pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md`.

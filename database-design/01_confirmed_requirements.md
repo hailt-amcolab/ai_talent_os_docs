@@ -1,5 +1,7 @@
 # 01. Phân loại yêu cầu và ma trận truy vết
 
+> **Cập nhật 08/12/2026:** DB thật là migration của repo BE `ai-talent-os-be` (19 bảng, từ điển ở `05`). Thiết kế đầy đủ để Dexxa làm theo: `12_schema_hoan_chinh.md` (thắng tài liệu này khi khác nhau). Đối chiếu BE với tài liệu: `11`. Đoạn nào dưới đây nhắc migration `apps/api` là lịch sử của DB demo.
+
 > **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 ## 1. Nguồn đã đọc
@@ -200,9 +202,9 @@ Bao gồm quy tắc nguồn và ràng buộc vật lý để chỉ rõ khoảng 
 
 | Mã | Quy tắc | Nguồn | Loại | Cách thể hiện |
 |---|---|---|---|---|
-| BR-01 | UNIQUE email là ràng buộc hiện có, không chứng minh chỉ được gửi một lần suốt đời | R01-03; [QA] No.65/78 | Cần đối chiếu nghiệp vụ | Chưa nới hoặc siết UNIQUE khi chưa chốt gửi lại/tái đăng ký |
-| BR-02 | Tài năng (loại `talent`) luôn đến từ một đơn đã duyệt | R01-01 | Nghiệp vụ | CHECK `chk_talents_origin` + khóa ngoại kép (`application_id`, `application_status='approved'`) |
-| BR-03 | Tài khoản công ty do quản lý tạo | R08-01 | Nghiệp vụ | CHECK: loại `office` thì phải có `created_by_manager_id` |
+| BR-01 | Email đã có trong hệ thống (đơn mọi trạng thái, tài khoản mọi trạng thái, kể cả sau xóa 6 tháng) không đăng ký lại được; ngoại lệ duy nhất: một manager + một tài khoản văn phòng dùng chung email | R01-03; FD-DATA-006; QUY_TAC §11 | Nghiệp vụ (Tech Lead chốt 30/11, 07/12) | `talent_applications.email_normalized` UNIQUE + `auth_login_identifiers` UNIQUE (`email_hash`, `principal_kind`) + kiểm chung ở BE |
+| BR-02 | Tài năng (loại `talent`) luôn đến từ một đơn đã duyệt | R01-01 | Nghiệp vụ | CHECK `talents_application_check` (`office` ⇔ `application_id` NULL); "đơn phải `approved`" kiểm ở luồng duyệt (BE bỏ FK kép của DB demo) |
+| BR-03 | Tài khoản công ty do quản lý tạo | R08-01 | Nghiệp vụ | `application_id` NULL; manager tạo = `assigned_by_manager_id` của dòng phân công đầu tiên + `activity_logs` (không có cột `created_by_manager_id`) |
 | BR-04 | Tài năng có ngày sinh; tài khoản công ty không cần | R01-02, R01-06 | Nghiệp vụ | CHECK |
 | BR-05 | 4 trạng thái nghiệp vụ; DB hiện chỉ 3 | R01-11 | Nghiệp vụ / gap | P-21; chưa sửa CHECK bằng đợt tài liệu này |
 | BR-06 | 6 giá trị vật lý hiện có, không phải bộ trạng thái cuối đã duyệt | R06-01/02 | Baseline / thiết kế | Cần thiết kế EP06 trước gỡ chặn |

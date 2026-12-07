@@ -1,3 +1,27 @@
+<!-- QA08122026 -->
+## Nội dung hiện hành theo Q&A — 08/12/2026
+
+Áp dụng file Q&A nhận ngày 08/12/2026 (ghi họp với アデッソ 02/12, họp định kỳ 04/12, sheet デザインFB (phản hồi thiết kế) đến 06/12) theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn, không phải phê duyệt thiết kế, thương mại hay G7/G8. Các câu No.148–162 đều còn Open trên cột Status; nội dung họp do AMCOLAB ghi, chưa có văn bản của khách. Khối 02/12 và 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### ID của Talent dạng 「E0001」
+
+Mỗi Talent có một ID dạng 「E」 + 4 chữ số (E0001…). ID chỉ hiện ở màn quản lý, không hiện trong app của Talent (họp 02/12). Họp 04/12: ID hiện trong hồ sơ ở M-07; M-06 có cột ID và ô tìm theo cả tên và ID; Talent 申し込み中 (đang chờ duyệt) chưa có ID. AMCOLAB quyết nội bộ 06/12: 事務所アカウント (tài khoản văn phòng) cũng được cấp ID, cùng dãy số với Talent (Figma: dòng văn phòng ở M-06 là E0005).
+
+**Phần còn mở/giới hạn:** No.148 vẫn Open: có sửa được ID không, ID của Talent 利用終了 (dừng dùng) có dùng lại không, chữ 「E」 nghĩa là gì chưa chốt. Thời điểm cấp mới suy ra được là khi duyệt ở M-03 (vì 申し込み中 chưa có ID). Ví dụ của アデッソ ở デザインFB SEQ 42 là 「A001」; nhận xét của FCP ở `Schedule_List scope.xlsx` (SP1_Scope, AC-1-7-04) ghi 「A0001」, còn No.148 và BR-1-7-05 ghi 「E0001」: cần FCP chốt một dạng. Việc cấp ID của 事務所アカウント là quyết định nội bộ, chưa hỏi khách. ID không có trong [YK2], 要件定義書 0.3版 và 御見積書 (báo giá) nên ảnh hưởng phạm vi cần đánh giá.
+
+Căn cứ: QA `Q&A!A148:J148 (No.148); デザインFB!A38:K38 (SEQ 42)`; `EV-1387` / `DEC-0048`.
+
+### Tài khoản và hồ sơ Talent: tên, email, モモ, điều khoản, đầu trang
+
+Đăng ký bằng nghệ danh hay tên thật đều được; アデッソ muốn đổi được tên hiển thị vì nghệ danh có thể đổi (No.111). Email: アデッソ muốn Talent tự đổi email, hệ thống gửi mail xác nhận tới địa chỉ mới (No.112 phương án B); nhận xét FCP ở SP1_Scope AC-1-4-20 coi việc này đã quyết ở họp 02/12, cùng việc đổi mật khẩu từ menu T-08 (No.113 phương án B). Tên nhân vật giữ 「モモ」; icon đổi được nếu アデッソ chuẩn bị nhiều icon theo dáng モモ, không giới hạn số; đang chờ アデッソ gửi hình (No.129). Bỏ ô đồng ý của phụ huynh ở T-01 và dòng 「保護者の同意」 ở M-03; M-03 chỉ ghi 「18歳未満」 (Figma 12/03, SEQ 48). Bỏ màn T-02 trong app; điều khoản mở trang web không công khai do アデッソ làm, URL chưa có (SEQ 49). Đầu trang app Talent: bên trái là tên màn, bên phải là tên Talent, chuông, ☰; T-08 ghi 「ENTAMA」, tên nằm trong hồ sơ (SEQ 52, thay SEQ 44 và 46). M-07 gộp một thẻ: phần trên 「タレントの登録情報」 (ID, tên, ngày sinh, email; Manager không sửa), phần dưới 「AIコーチに伝えている情報」; M-08 ô hồ sơ cao khoảng 20 dòng, xem được toàn văn (04/12, SEQ 58, 66, 69).
+
+**Phần còn mở/giới hạn:** No.111 chờ khách chọn: A (Manager đổi tên ở M-08) hay B (Talent tự đổi ở T-08). SEQ 58 ghi "Manager không sửa được ID, tên, ảnh, ngày sinh, email (đã xác nhận)": trái với phương án A của No.111, và với No.66 (Manager sửa email của 事務所アカウント). Cần chốt ai sửa tên. No.112 vẫn Open trên sheet dù nhận xét FCP coi là đã quyết. Câu chữ M-07 khi chưa có dữ liệu là bản AMCOLAB soạn (SEQ 51), chờ duyệt.
+
+Căn cứ: QA `Q&A!A111:J111 (No.111); Q&A!A112:J112 (No.112); Q&A!A129:J129 (No.129); デザインFB!A39:K39 (SEQ 44); デザインFB!A41:K41 (SEQ 46); デザインFB!A43:K43 (SEQ 48); デザインFB!A44:K44 (SEQ 49); デザインFB!A46:K46 (SEQ 51); デザインFB!A47:K47 (SEQ 52); デザインFB!A53:K53 (SEQ 58); デザインFB!A61:K61 (SEQ 66); デザインFB!A64:K64 (SEQ 69)`; `EV-1394` / `DEC-0055`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md).
+<!-- /QA08122026 -->
+
 <!-- QA02122026 -->
 ## Nội dung hiện hành theo Q&A — 02/12/2026
 

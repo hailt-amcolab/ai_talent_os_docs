@@ -1,5 +1,7 @@
 # 10. Từ điển dữ liệu đích — đề xuất kỹ thuật
 
+> **Cập nhật 08/12/2026:** DB thật là migration của repo BE `ai-talent-os-be` (19 bảng, từ điển ở `05`). Thiết kế đầy đủ để Dexxa làm theo: `12_schema_hoan_chinh.md` (thắng tài liệu này khi khác nhau). Đối chiếu BE với tài liệu: `11`. Đoạn nào dưới đây nhắc migration `apps/api` là lịch sử của DB demo.
+
 > **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 NEW là bảng đề xuất mới. EXTEND chỉ liệt kê cột bổ sung/đổi constraint trên bảng hiện có; các cột cũ vẫn theo05 và SQL migration. Không thêm các bảng này vào generator vật lý trước khi có DDL. FK đều RESTRICT; column nullable ghi rõ. UUID cho bảng mới là lựa chọn kỹ thuật, không yêu cầu khách.
@@ -240,6 +242,8 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 - Partial unique talent_id,category_id where valid_to null; category_id,valid_to,talent_id
 
 ## app_private.talent_manager_assignments
+
+> **Đã làm 01/12/2026, khác thiết kế này:** BE tạo `public.talent_manager_assignments` (cột `assigned_at`/`ended_at`, `assigned_by_manager_id`, `ended_by_manager_id`). Chuẩn là `05`; phần dưới chỉ còn giá trị lịch sử.
 
 **NEW · registry · Aggregate/projection có version.
 
@@ -713,6 +717,8 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 - Unique period_id,media_version_id; period_id,removed_at
 
 ## public.talents
+
+> **Đã làm phần trạng thái:** CHECK 5 giá trị có ở BE (`05`). Cột `profile_completed_at` vẫn là đích (S2, M-08).
 
 **EXTEND · posting/billing.
 
@@ -1552,6 +1558,8 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 
 ## app_private.email_deliveries
 
+> **Đã làm 01/12/2026, khác thiết kế này:** BE tạo bản gọn (`operation_id`, `template_code`, `recipient_ref`). Chuẩn là `05`.
+
 **NEW · notifications · Aggregate/projection có version.
 
 | Cột | Kiểu | NULL | Ý nghĩa |
@@ -1587,6 +1595,8 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 - event_id; manager_id,state; effect_id
 
 ## app_private.talent_status_events
+
+> **Đã làm 01/12/2026, khác thiết kế này:** BE tạo `public.talent_status_events` 6 cột. Chuẩn là `05`; cột `reason` còn chờ BA (xem `11` §6).
 
 **NEW · lifecycle · History/receipt bất biến; SELECT/INSERT cho writer.
 
@@ -1792,6 +1802,8 @@ Tập đề xuất: **52 bảng mới**, **10 bảng mở rộng**; đây không
 - operation_id; command_id; effect_id
 
 ## app_private.application_consents
+
+> **Bỏ:** BE lưu `terms_version`, `terms_agreed_at` trên `talent_applications` (`05`). Không tạo bảng này.
 
 **NEW · enrollment · History/receipt bất biến; SELECT/INSERT cho writer.
 

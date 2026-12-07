@@ -2,3 +2,7 @@
 /.env.*
 !/.env.example
 /.claude/
+# Dexxa repos: separate clones, read-only reference
+/ai-talent-os-be/
+/ai-talent-os-fe/
+/ai-talent-os-docs/

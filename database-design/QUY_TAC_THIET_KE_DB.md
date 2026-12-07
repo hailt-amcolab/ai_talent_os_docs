@@ -21,7 +21,7 @@ Ký hiệu: **Phải** = bắt buộc; **Không** = cấm; **Nên** = mặc đ�
 | Cột | snake_case | `decided_at` |
 | FK | `<thực thể>_id`, thêm tiền tố vai trò khi cần | `created_by_manager_id` |
 | Boolean | `is_` / `has_` / `can_` | `is_active` |
-| Ràng buộc | `pk_<bảng>`, `fk_<bảng>_<cột>`, `uq_<bảng>_<cột>`, `chk_<bảng>_<ý nghĩa>`, `idx_<bảng>_<cột>` | `chk_posts_status` |
+| Ràng buộc, index | Để Postgres tự đặt tên (`<bảng>_pkey`, `<bảng>_<cột>_key`, `<bảng>_<cột>_fkey`, `<bảng>_<cột>_check`, `<bảng>_<cột>_idx`) như các migration của BE đang làm; CHECK nhiều cột hoặc có ý nghĩa nghiệp vụ thì đặt tên `<bảng>_<ý nghĩa>_check`. Tên cũ `pk_/fk_/uq_/chk_` (DB demo) bỏ từ 08/12/2026 | `talents_application_check` |
 
 ## 3. Khóa và kiểu dữ liệu
 
@@ -93,11 +93,10 @@ hội thoại agent → đơn đăng ký → manager/talent → principal → ph
 - UNIQUE có cột NULL: dùng `NULLS NOT DISTINCT` hoặc khóa biểu thức rõ ràng.
 - **Không** partition hay GIN cho mọi JSON trước khi đo truy vấn.
 
-## 9. Bảng chặn ghi (tính năng chưa chốt)
+## 9. Bảng của tính năng chưa làm
 
-- Trigger `reject_deferred_write` (SQLSTATE `55000`) chặn ghi: `billing_accounts`, `social_accounts`, `follower_goals`, `follower_snapshots`, `post_approval_decisions`, `post_deliveries`, `post_metric_snapshots`, `video_generations`, `video_generation_inputs`, `manager_notifications`.
-- `posts` có `require_draft_scope` (chỉ cho phạm vi bản nháp).
-- Mở chặn: khách quyết định → cập nhật tài liệu → migration mới → test. **Không** gỡ trigger chỉ để code chạy được.
+- DB thật (repo BE) **không tạo trước** bảng của luồng chưa làm; bảng được tạo trong migration của Story dùng tới nó, theo `12_schema_hoan_chinh.md`. Danh sách bảng chặn ghi cũ (`billing_accounts`, `social_accounts`…) là của DB demo `apps/api`, không còn áp dụng.
+- Nếu buộc phải tạo bảng trước khi luồng được mở (ví dụ để nạp dữ liệu mẫu), gắn trigger `app_private.reject_deferred_write` (SQLSTATE `55000`, đã có trong migration nền) cho thao tác chưa được phép. Mở chặn: khách quyết định → cập nhật tài liệu → migration mới → test. **Không** gỡ trigger chỉ để code chạy được.
 
 ## 10. Quy tắc migration
 
@@ -109,7 +108,51 @@ hội thoại agent → đơn đăng ký → manager/talent → principal → ph
 6. Kiểm tra: chạy lại toàn bộ migration trên Postgres local (`npm run test:local`), chạy thử trong transaction có `ROLLBACK` trên Supabase dev, xác nhận RLS và quyền.
 7. Đổi luồng đọc/ghi: đọc được cả dữ liệu cũ và mới trước khi bật ghi kiểu mới; không để hai nơi ghi độc lập; không phát lại outbox cũ như thế hệ mới.
 
+## 11. Danh tính và email đăng nhập (08/12/2026)
+
+Nguồn: Dona #39598 (US-06, tài khoản văn phòng bằng email của manager), quyết định của Tech Lead ở journal 247686, 247783, 247813 ngày 07/12/2026; tài liệu nền `ai-talent-os-docs/foundation-design/FD-AUTH.md` mục FD-AUTH-013 (đã duyệt 07/12); yêu cầu khách là ghi chú FCP ngày 07/12 ở dòng AC-9-1-07, tab SP1_Scope của `Schedule_List scope.xlsx`. Code đã merge ở PR #59 của `ai-talent-os-be` (commit `6c84a27`, migration `20261207000000_login_identifier_principal_kind`); đã đối chiếu ngày 08/12, kết quả ở `11_doi_chieu_schema_BE_2026-12-08.md`.
+
+**Quy tắc nghiệp vụ.** Một email dùng cho tối đa 2 tài khoản, và chỉ được là cặp 1 manager + 1 tài khoản văn phòng (事務所アカウント). Mọi trường hợp khác vẫn là trùng, báo 「このメールアドレスは既に登録されています」 (email này đã được đăng ký):
+
+| Email đã thuộc về | Tạo tài khoản văn phòng bằng email đó | Talent tự đăng ký ở T-01 |
+|---|---|---|
+| Manager đang dùng, đã bị vô hiệu, hoặc chính manager đang thao tác | Cho | Từ chối |
+| Talent ở mọi trạng thái (利用前/利用中/一時停止/支払い待ち/利用終了), kể cả sau khi xóa dữ liệu 6 tháng | Từ chối | Từ chối |
+| Tài khoản văn phòng khác, kể cả 利用終了 | Từ chối | Từ chối |
+| Đơn đăng ký 承認待ち (chờ duyệt) hoặc 拒否済み (đã từ chối) | Từ chối | Từ chối |
+| Manager với manager | Không đổi: từ chối | — |
+
+Đổi email tài khoản văn phòng trên màn quản lý (Q&A No.66) theo cùng bảng. Chiều ngược lại (thêm hoặc sửa manager bằng email của tài khoản văn phòng) thuộc Story #39112; trước khi Story đó xong thì vẫn từ chối.
+
+**Cách lưu.**
+
+- Mỗi tài khoản vẫn là một người dùng riêng trong `auth.users` (giữ D-19: một người dùng Auth đúng một vai trò). Manager và talent mang email thật. Tài khoản văn phòng **luôn** mang địa chỉ nội bộ không nhận thư `office-<32 hex>@office.ai-talent-os.invalid`, kể cả khi không trùng email với ai, để chỉ có một nhánh xử lý và manager không bao giờ mang địa chỉ nội bộ (tên tài khoản trong ứng dụng TOTP luôn là email thật).
+- Email thật nằm ở hai chỗ đã có: `talents.email` / `managers.email` (để hiển thị, gửi thư) và `app_private.auth_login_identifiers.email_hash` (để tra khi đăng nhập, chống trùng). **Không** tạo bảng mới, **không** ghi email thật vào `user_metadata`/`app_metadata` (không đặt được UNIQUE, và nằm trong JWT gửi xuống trình duyệt).
+- `auth_login_identifiers` thêm cột `principal_kind text NOT NULL` (`manager`/`talent`; tài khoản văn phòng là `talent`), FK kép `(auth_user_id, principal_kind)` → `auth_principals` như `managers`/`talents`; UNIQUE `(email_hash)` đổi thành UNIQUE `(email_hash, principal_kind)`. Cột phải nằm ngay trong bảng này vì Postgres không cho UNIQUE trải qua hai bảng.
+- UNIQUE mới tự chặn talent–talent, talent–văn phòng, văn phòng–văn phòng (cùng `talent`) và manager–manager. Nó **không** chặn talent thường–manager (khác loại), nên BE vẫn phải kiểm "loại `talent` dùng chung email với manager thì phải là `account_type = 'office'`" trong cùng giao dịch ghi, sau khóa `lockInTransaction(LockSpace.Email, email_hash)` (`src/control/email.ts`). Đây là kiểm trên hai bảng nên không làm bằng CHECK (§3).
+- Mã lỗi: tên ràng buộc UNIQUE mới phải có trong danh sách ràng buộc được đổi thành `409 EMAIL_ALREADY_REGISTERED` (`src/control/email.ts`, hiện liệt kê `auth_login_identifiers_email_hash_key`).
+
+**Đăng nhập, đặt lại mật khẩu, đếm sai.**
+
+- Đăng nhập: FE gửi `{email thật, mật khẩu, kind}` (app talent `talent`, màn quản lý `manager`) → BE tra `(email_hash, principal_kind)` → `auth_user_id` → đọc email của người dùng đó trong `auth.users` → đăng nhập Supabase bằng địa chỉ đó.
+- Đặt lại mật khẩu: tra như trên, tạo link recovery theo địa chỉ trong `auth.users`, gửi tới email thật qua SMTP của BE. Mật khẩu tạm của tài khoản văn phòng gửi tới email thật.
+- Đếm sai mật khẩu theo `(email, loại màn)`: khóa ở app talent không khóa màn quản lý và ngược lại. `password_lock_state` có khóa chính `email_hmac` (đếm cả email chưa có tài khoản). BE đã làm bằng cách ghép loại vào chuỗi băm, không thêm cột: `email_hmac = hmac("lock:<kind>:<email>")` (`src/control/email.ts` `lockKey`). Vì vậy `email_hmac` của bảng này **không** bằng `auth_login_identifiers.email_hash` của cùng email.
+- Email cũ của manager (đã đổi) vẫn giữ trong `auth_login_identifiers` để chống trùng, nhưng **không** đăng nhập, không nhận link đặt lại. Sửa email dở dang (Supabase đã đổi, DB chưa lưu): đăng nhập bằng email đang lưu (journal 247813, câu 2).
+- **Không** lấy email từ phiên hoặc JWT để hiển thị hay gửi thư; luôn đọc từ bảng nghiệp vụ. `email_deliveries.recipient_ref` dạng `<kind>:<uuid>` đã đúng hướng này. Không API, thư, log nào được trả địa chỉ nội bộ; API đọc phiên trả thêm `account.email` (email thật) cho màn 設定 (cài đặt) của app talent (#39743).
+
+**Migration và triển khai** (theo §10, mở rộng rồi thu hẹp):
+
+1. Thêm `principal_kind` cho phép NULL → điền từ `auth_principals` theo `auth_user_id` → kiểm không còn NULL → `NOT NULL` → thêm FK kép.
+2. Đổi UNIQUE `(email_hash)` thành `(email_hash, principal_kind)`; đổi khóa `password_lock_state` như trên.
+3. Lệnh chạy một lần chuyển tài khoản văn phòng đang có sang địa chỉ nội bộ (`admin.updateUserById`, `email_confirm: true`): chạy lại được, bỏ qua tài khoản đã chuyển, ghi `activity_logs` từng tài khoản; đổi địa chỉ xong mà ghi log lỗi thì giữ địa chỉ mới và báo ID (DexxaGate D-9), nên phải lưu kết quả lệnh.
+4. DB, API và worker lên cùng lúc. Lệnh ở bước 3 chỉ chạy khi #39743 đã lên và đã tắt thông báo bảo mật của Supabase (đổi mật khẩu, đổi email) ở môi trường đó; nếu không, Supabase gửi thư tới email thật cũ.
+5. Sau khi đã có email dùng chung thì **không** quay về UNIQUE `(email_hash)` được.
+
+Kết quả kiểm Supabase dev ngày 07/12 (Tech Lead, script tạm): tạo người dùng với địa chỉ `.invalid`, `generateLink(recovery)` + `verifyOtp`, đổi mật khẩu trong phiên recovery, chuyển email thật sang địa chỉ nội bộ đều ĐẠT. **Còn chưa kiểm** (điều kiện "Xong khi" của #39598, DexxaGate ACCEPT_ESCALATE 07/12): đọc lại địa chỉ nội bộ sau đăng nhập, đăng nhập sau khi đặt mật khẩu bằng quyền quản trị, và Auth logs không có thư nào gửi đi.
+
 ## Phụ lục: đối chiếu BR & AC của báo giá (30/11/2026)
+
+> **08/12/2026:** cột "Bảng" và các "bảng đích" dưới đây là đề xuất cũ. Thiết kế bảng hiện hành nằm ở `12_schema_hoan_chinh.md`; bảng đã có ở `05_data_dictionary.md`. Phụ lục chỉ còn dùng để tra quy tắc BR của báo giá.
 
 Nguồn: sheet "BR & AC" và "BR & AC Dexxa" của `source_requiments/AC&BR/【AMCOLAB】見積用機能一覧_AI育成OS_PWAバージョン-2.xlsx` (bảng danh sách chức năng dùng báo giá; 107 quy tắc, 16 nhóm). "Bảng đích" = bảng chưa có migration, cần thiết kế khi làm tính năng. Thuật ngữ: 投稿案 (bản nháp bài đăng), 採用 (chọn dùng), 利用前/利用中/利用終了 (trước khi dùng/đang dùng/kết thúc), 支払い待ち (chờ thanh toán), 投稿しない (không đăng), 停止中のため保留 (tạm giữ vì đang dừng), 依頼 (yêu cầu), 事務所 (văn phòng), 登録完了 (đăng ký xong).
 

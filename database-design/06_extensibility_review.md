@@ -1,5 +1,7 @@
 # 06. Tác động yêu cầu mới và khả năng mở rộng DB
 
+> **Cập nhật 08/12/2026:** DB thật là migration của repo BE `ai-talent-os-be` (19 bảng, từ điển ở `05`). Thiết kế đầy đủ để Dexxa làm theo: `12_schema_hoan_chinh.md` (thắng tài liệu này khi khác nhau). Đối chiếu BE với tài liệu: `11`. Đoạn nào dưới đây nhắc migration `apps/api` là lịch sử của DB demo.
+
 > **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 **Có ảnh hưởng đến thiết kế database.** Phần thay đổi chắc chắn ở mức quyết định nguồn gồm trạng thái tạm dừng, quyền hủy lịch, nơi nhận yêu cầu duyệt và bỏ các quy tắc cũ. Đề nghị inbox TikTok và lưu đồng ý phụ huynh đã có trả lời: giữ direct Upload-Post và không lưu hồ sơ phụ huynh. Ranking/voice ngoài phase hiện tại; không giữ ba mục này như quyết định còn chờ khách.

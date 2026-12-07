@@ -2,10 +2,11 @@
 """Sinh 05_data_dictionary.md từ catalog của một Postgres CỤC BỘ đã chạy đủ migration.
 
 Cách chạy (không bao giờ trỏ tới Supabase), ở thư mục gốc repo:
-  docker run -d --rm --name talentos-dict -e POSTGRES_PASSWORD=t -p 55434:5432 postgres:17-alpine
-  docker exec -i talentos-dict psql -U postgres < apps/api/prisma/local/bootstrap.sql
-  for m in apps/api/prisma/migrations/2*/migration.sql; do docker exec -i talentos-dict psql -U postgres -v ON_ERROR_STOP=1 < $m; done
-  python3 database-design/gen_tu_dien.py postgresql://postgres:t@localhost:55434/postgres database-design/05_data_dictionary.md > /tmp/05.md
+  (từ 08/12/2026 nguồn là repo BE thật `ai-talent-os-be`; BE=đường dẫn tới clone của repo đó)
+  initdb + pg_ctl một cluster tạm (PostgreSQL 16/17) ở cổng 55434, CREATE DATABASE talent
+  psql -d talent -f $BE/tools/sql/local-supabase-stub.sql
+  for m in $BE/prisma/migrations/2*/migration.sql; do psql -d talent -v ON_ERROR_STOP=1 -f $m; done
+  python3 database-design/gen_tu_dien.py postgresql://postgres:t@localhost:55434/talent database-design/05_data_dictionary.md > /tmp/05.md
   mv /tmp/05.md database-design/05_data_dictionary.md
 
 Đối số 2 là bản 05 hiện có: cột "Mô tả" và "Yêu cầu" được giữ lại từ đó. Bảng/cột mới thì thêm mô tả vào
@@ -226,6 +227,105 @@ YEU_CAU_BANG = {
     'app_private.demo_auth_deliveries': 'Demo',
 }
 
+# ── Từ 08/12/2026: nguồn là migration của repo BE thật `ai-talent-os-be` (19 bảng). Các khối trên giữ lại
+# để còn mô tả khi bảng của AI Core, đăng bài… được BE tạo; NHOM dưới đây chỉ liệt kê bảng BE đang có.
+NHOM = {
+    'Danh tính và phiên': ['app_private.auth_principals', 'public.managers', 'public.talent_applications', 'public.talents',
+                           'app_private.auth_session_registry', 'app_private.auth_challenges', 'app_private.auth_mfa_enrollments',
+                           'app_private.auth_login_identifiers', 'app_private.password_lock_state', 'app_private.auth_rate_buckets',
+                           'app_private.password_reset_requests'],
+    'Phân công và trạng thái tài năng': ['public.talent_manager_assignments', 'public.talent_status_events'],
+    'Thông báo': ['public.push_subscriptions'],
+    'Tác vụ bên ngoài (operation, outbox, email)': ['app_private.domain_operations', 'app_private.outbox_events', 'app_private.email_deliveries'],
+    'Nhật ký': ['public.manager_view_logs', 'public.activity_logs'],
+}
+MO_TA_BANG.update({
+    'app_private.auth_login_identifiers': 'Băm HMAC của email thật → người dùng Auth, theo loại tài khoản. Tra khi đăng nhập/đặt lại mật khẩu và chống trùng email. Giữ cả email cũ (đã đổi) để chống trùng; email cũ không đăng nhập được vì BE so thêm với email đang lưu. Một email tối đa một `manager` + một `talent` (chỉ được là tài khoản văn phòng) — QUY_TAC §11, FD-AUTH-013.',
+    'app_private.password_lock_state': 'Bộ đếm sai mật khẩu (5 lần / 15 phút) theo (loại màn, email), kể cả email chưa có tài khoản, để không lộ email nào đã đăng ký (FD-AUTH-005, QUY_TAC §11).',
+    'app_private.password_reset_requests': 'Email cần gửi link đặt lại mật khẩu, giữ tới khi worker gửi xong rồi xóa; dọn dòng quá 1 ngày. Bảng duy nhất giữ email thô chờ gửi; outbox chỉ chứa `id` (HD-Auth §5.4, §7.6).',
+    'public.managers': 'Quản lý (một loại quyền, [QA] No.5). Giữ bản chép `email` để hiển thị và gửi thư (không UNIQUE; chống trùng ở `auth_login_identifiers`). Vô hiệu thì trigger thu hồi mọi phiên.',
+    'public.talents': 'Tài năng và tài khoản văn phòng (`account_type`). `talent` đến từ đơn đã duyệt (`application_id`), `office` do manager tạo (`application_id` NULL). Giữ bản chép `email` (email thật, kể cả khi tài khoản văn phòng mang địa chỉ nội bộ ở Auth). Chuyển sang `ended` thì trigger thu hồi mọi phiên. Mỗi tài năng luôn có đúng một manager phụ trách (constraint trigger).',
+    'public.talent_applications': 'Đơn đăng ký tự gửi từ PWA (T-01); manager duyệt hoặc từ chối. `email_normalized` UNIQUE trên mọi trạng thái: email đã nộp không nộp lại được.',
+    'public.talent_manager_assignments': 'Manager phụ trách từng tài năng/tài khoản văn phòng, giữ lịch sử ([QA] No.88). Đúng một dòng hiện hành (`ended_at` NULL) mỗi tài năng: partial UNIQUE + constraint trigger hoãn tới commit.',
+    'public.talent_status_events': 'Lịch sử đổi trạng thái tài năng; chỉ thêm. Actor NULL là hệ thống.',
+    'public.activity_logs': 'Nhật ký thao tác; chỉ thêm (runtime chỉ SELECT/INSERT). Người thực hiện đa hình (`actor_kind` + `actor_id`), không khóa ngoại.',
+    'public.manager_view_logs': 'Nhật ký manager xem dữ liệu riêng của tài năng; ghi cùng giao dịch trước khi trả dữ liệu (BR-DATA-04). Chỉ thêm.',
+    'app_private.domain_operations': 'Lệnh nghiệp vụ có tác động ra ngoài, có khóa idempotency và lease. Dạng chung: loại lệnh ở `operation_type`, không gắn khóa ngoại tới chủ thể.',
+    'app_private.outbox_events': 'Ý định gọi dịch vụ ngoài, ghi cùng giao dịch với dữ liệu nghiệp vụ; worker lấy theo lease. `payload` chỉ chứa ID.',
+    'app_private.email_deliveries': 'Một lần gửi email của một operation. Người nhận ghi bằng tham chiếu `<loại>:<uuid>`, không chép địa chỉ email.',
+})
+MO_TA_COT.update({
+    'app_private.auth_login_identifiers.email_hash': 'HMAC-SHA256 hex của email thật đã chuẩn hóa (trim, chữ thường)',
+    'app_private.auth_login_identifiers.auth_user_id': 'Người dùng Auth ứng với email (một người có thể nhiều dòng: email cũ)',
+    'app_private.auth_login_identifiers.principal_kind': '`manager` hoặc `talent` (văn phòng là `talent`); cùng `auth_user_id` tạo FK kép tới `auth_principals`',
+    'app_private.password_lock_state.email_hmac': 'HMAC hex của chuỗi `lock:<kind>:<email>` (kind = màn đăng nhập). Khác `auth_login_identifiers.email_hash` của cùng email',
+    'app_private.password_lock_state.failed_count': 'Số lần sai liên tiếp',
+    'app_private.password_lock_state.locked_until': 'Hết khóa lúc này; NULL là không khóa',
+    'app_private.password_reset_requests.email': 'Email người dùng gõ (thô); xóa sau khi gửi',
+    'app_private.password_reset_requests.kind': 'Màn yêu cầu: `talent` hoặc `manager`',
+    'app_private.auth_challenges.purpose': '`login` hoặc `enrollment`',
+    'app_private.auth_challenges.state': '`pending` → `verified`; hết hạn đọc từ `expires_at`',
+    'app_private.auth_mfa_enrollments.state': '`pending` → `enrolled` (khi đó phải có `factor_id`)',
+    'app_private.auth_mfa_enrollments.auth_user_id': 'Người đăng ký; khóa chính: mỗi người một lượt',
+    'public.managers.display_name': 'Tên hiển thị',
+    'public.managers.email': 'Email thật (bản chép để hiển thị, gửi thư)',
+    'public.managers.deactivated_by_manager_id': 'Manager đã vô hiệu người này',
+    'public.managers.invite_mail_failed_at': 'Lúc gửi email mật khẩu tạm thất bại; NULL là chưa lỗi',
+    'public.talents.status': '`before_use` 利用前, `in_use` 利用中, `paused` 一時停止, `payment_waiting` 支払い待ち, `ended` 利用終了 (FD-DATA-007)',
+    'public.talents.email': 'Email thật (bản chép để hiển thị, gửi thư); tài khoản văn phòng vẫn là email thật',
+    'public.talents.account_type': '`talent` hoặc `office` (事務所アカウント)',
+    'public.talents.application_id': 'Đơn đã duyệt; NULL khi và chỉ khi `office`',
+    'public.talents.birth_date': 'Ngày sinh (tính dưới 18 tuổi); NULL với văn phòng (DB chưa bắt buộc với talent)',
+    'public.talents.conversation_notice_acknowledged_at': 'Lúc talent xác nhận đã biết manager xem được hội thoại (US-01 R-2)',
+    'public.talents.version': 'Khóa lạc quan; trigger tự tăng 1 mỗi UPDATE',
+    'public.push_subscriptions.p256dh_key': 'Khóa công khai của máy (Web Push)',
+    'public.managers.auth_user_id': 'Người dùng Auth; tới `auth.users` qua `auth_principals` (FK kép), không có FK thẳng',
+    'public.talents.auth_user_id': 'Người dùng Auth; tới `auth.users` qua `auth_principals` (FK kép), không có FK thẳng',
+    'public.talent_applications.version': 'Khóa lạc quan; trigger tự tăng 1 mỗi UPDATE',
+    'app_private.domain_operations.version': 'Khóa lạc quan; trigger tự tăng 1',
+    'public.talent_applications.email_normalized': 'Email đã trim + chữ thường; UNIQUE mọi trạng thái',
+    'public.talent_applications.terms_version': 'Phiên bản điều khoản đã đồng ý',
+    'public.talent_applications.terms_agreed_at': 'Lúc đồng ý điều khoản',
+    'public.talent_applications.guardian_consent': 'Ô đồng ý của phụ huynh — **đã bỏ** (Q&A No.136, BA US-04 07/12/2026; [KS] G18:H18 không lưu). Cột và code ghi còn ở BE, cần gỡ',
+    'public.talent_applications.assignee_manager_id': 'Manager phụ trách đơn (người nhận thông báo, mặc định phụ trách talent sau duyệt)',
+    'public.talent_applications.result_mail_failed_at': 'Lúc gửi email kết quả đơn thất bại',
+    'public.talent_applications.account_failed_at': 'Lúc tạo tài khoản sau duyệt thất bại (đơn `approved`)',
+    'public.talent_manager_assignments.talent_id': 'Tài năng hoặc tài khoản văn phòng',
+    'public.talent_manager_assignments.manager_id': 'Manager phụ trách',
+    'public.talent_manager_assignments.assigned_at': 'Bắt đầu phụ trách',
+    'public.talent_manager_assignments.ended_at': 'Kết thúc; NULL là đang phụ trách',
+    'public.talent_manager_assignments.assigned_by_manager_id': 'Người gán; dòng đầu của văn phòng = manager tạo tài khoản',
+    'public.talent_manager_assignments.ended_by_manager_id': 'Người kết thúc phân công',
+    'public.talent_status_events.talent_id': 'Tài năng',
+    'public.talent_status_events.from_status': 'Trạng thái trước',
+    'public.talent_status_events.to_status': 'Trạng thái sau',
+    'public.talent_status_events.actor_manager_id': 'Manager đổi; NULL là hệ thống',
+    'public.activity_logs.actor_kind': '`manager`, `talent`, `system`',
+    'public.activity_logs.actor_id': 'ID manager/talent; NULL khi và chỉ khi `system`',
+    'public.activity_logs.request_id': 'Mã request HTTP để lần vết',
+    'public.activity_logs.metadata': 'Chi tiết dạng object; không chứa bí mật',
+    'app_private.domain_operations.operation_type': 'Loại lệnh (chưa có CHECK danh sách)',
+    'app_private.domain_operations.state': '`pending` → `leased` → `succeeded` / `failed` / `unknown`',
+    'app_private.domain_operations.attempts': 'Số lần đã thử',
+    'app_private.domain_operations.lease_token': 'Token của worker đang giữ',
+    'app_private.domain_operations.lease_until': 'Hết hạn giữ',
+    'app_private.domain_operations.version': 'Khóa lạc quan; trigger tự tăng 1',
+    'app_private.outbox_events.event_type': 'Loại sự kiện (chưa có CHECK danh sách)',
+    'app_private.outbox_events.payload': 'Chỉ chứa ID tham chiếu, không dữ liệu cá nhân',
+    'app_private.outbox_events.state': '`pending` → `leased` → `succeeded` / `failed` / `unknown`',
+    'app_private.email_deliveries.operation_id': 'Lệnh sinh ra lần gửi',
+    'app_private.email_deliveries.template_code': 'Mã mẫu thư',
+    'app_private.email_deliveries.recipient_ref': 'Người nhận dạng `<loại>:<uuid>`; BE đọc email thật từ bảng nghiệp vụ',
+    'app_private.email_deliveries.state': '`pending` → `sent` / `failed` / `unknown`',
+    'app_private.email_deliveries.attempts': 'Số lần đã thử',
+    'app_private.email_deliveries.provider_message_id': 'Mã thư do SMTP trả',
+    'app_private.email_deliveries.last_error_code': 'Mã lỗi gần nhất',
+})
+YEU_CAU_BANG.update({
+    'public.talent_manager_assignments': 'QA No.87/88', 'public.talent_status_events': 'BR-DATA-12',
+    'app_private.password_reset_requests': 'R01-07', 'app_private.email_deliveries': 'INT-12',
+})
+
 
 def mo_ta_cu(path):
     """Đọc (mô tả, yêu cầu) của từng cột từ bản 05 hiện có."""
@@ -273,10 +373,10 @@ def main():
     assert listed == set(oid), f'NHOM lệch catalog: thiếu {set(oid) - listed}, thừa {listed - set(oid)}'
     missing = []
     print('# 05. Từ điển dữ liệu\n')
-    print('> **Trạng thái 30/11/2026:** từ điển các bảng của DB thật, **sinh tự động** từ catalog sau khi chạy đủ migration trong `apps/api/prisma/migrations/` '
-          '(script `gen_tu_dien.py`; sửa mô tả trong script hoặc trong tệp này rồi chạy lại, đừng sửa tay phần bảng). Bảng demo của DB dev không đưa vào. '
-          'Bảng và cột còn thiếu so với nghiệp vụ nằm ở `10_target_data_dictionary.md`. Cột "Yêu cầu" dùng mã ở `01_confirmed_requirements.md`; "KT" là cột kỹ thuật. '
-          'Phạm vi và quy tắc: `07_implementation_scope_and_rules.md`.\n')
+    print('> **Trạng thái 08/12/2026:** từ điển các bảng **đã có trong DB thật**, **sinh tự động** từ catalog sau khi chạy đủ migration của repo BE '
+          '`ai-talent-os-be` (commit `6c84a27`, 10 migration; script `gen_tu_dien.py`; sửa mô tả trong script rồi chạy lại, đừng sửa tay phần bảng). '
+          'Bản trước (30/11) sinh từ DB demo `apps/api` và đã bị thay. Bảng chưa có trong BE: thiết kế đích ở `12_schema_hoan_chinh.md`. '
+          'Đối chiếu và các điểm BE còn thiếu: `11_doi_chieu_schema_BE_2026-12-08.md`. Cột "Yêu cầu" dùng mã ở `01_confirmed_requirements.md` hoặc mã Spec của Dexxa; "KT" là cột kỹ thuật.\n')
     print('Viết tắt: PK khóa chính, FK khóa ngoại (mọi khóa ngoại là ON DELETE RESTRICT trừ khi DDL ghi khác), FK kép = khóa ngoại nhiều cột '
           '(thường là `id` + `talent_id` để bảo đảm cùng chủ), UQ duy nhất, CK CHECK. "Quyền runtime" là quyền của nhóm `talent_runtime` '
           '(LOGIN `talent_api` của BE). "**Chặn ghi**" = trigger `reject_deferred_write` từ chối INSERT/UPDATE/DELETE (SQLSTATE 55000). '
@@ -314,7 +414,7 @@ def main():
                 key = f"{t}.{c['name']}"
                 d_old, r_old = old.get(key, ('', ''))
                 fk = [cc['ref'] for cc in cons if cc['type'] == 'f' and cc['cols'] == [c['name']]]
-                desc = MO_TA_COT.get(key) or d_old or (f"Tham chiếu `{fk[0]}`" if fk else '')
+                desc = MO_TA_COT.get(key) or d_old or (f"Tham chiếu `{fk[0]}`" if fk else '') or ('Khóa lạc quan; trigger tự tăng 1 mỗi UPDATE' if c['name'] == 'version' else '')
                 req = r_old or YEU_CAU_BANG.get(t, 'KT')
                 default = 'identity' if c['ident'] else (c['def'] or '')
                 for cc in cons:

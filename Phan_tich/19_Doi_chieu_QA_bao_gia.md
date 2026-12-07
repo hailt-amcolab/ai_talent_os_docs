@@ -1,3 +1,27 @@
+<!-- QA08122026 -->
+## Cập nhật Q&A — 08/12/2026
+
+Sheet Q&A thêm No.148–162 (15 câu, đều Open): tổng 161 câu, **102 Close / 59 Open**. Nguồn trả lời mới là ghi chép của AMCOLAB về họp với アデッソ 02/12 (thêm vào No.4, 49, 99, 111, 112, 129, 141, 145 và No.148–152) và họp định kỳ 04/12 (No.154–162); cột Status chưa đổi. Sheet デザインFB (phản hồi thiết kế) lên 65 mục (51 Resolved / 13 Open / 1 On Hold); sheet お知らせ・メール文章 có 6 bản email nháp chờ アデッソ duyệt. 保留 và 追加要件 (danh sách CR) không đổi.
+
+**Phần thêm chưa có trong báo giá (cần đánh giá phạm vi, chi phí):** ID Talent (No.148), màn M-07b 「推移」 và cột mới ở M-09 (デザインFB SEQ 70, 71, quyết định nội bộ AMCOLAB), 前月比 (so với tháng trước) và 連続投稿 ở M-06 (No.161), bố cục máy tính bảng (No.160), chức năng chuyển 事務所アカウント (No.152, FCP xem xét).
+
+| DEC | Q&A | Chủ đề | Người quyết |
+|---|---|---|---|
+| DEC-0048 | No.148 | ID của Talent dạng 「E0001」 | Họp 02/12, 04/12; 事務所アカウント: AMCOLAB nội bộ 06/12 |
+| DEC-0049 | No.149, 99, 155 | Chỉ thị AI một bản cho mỗi Talent, bỏ 「場面」 | Họp 02/12; FCP giải thích 04/12 |
+| DEC-0050 | No.150 | Ảnh, video giữ 3 tháng | Họp 02/12 |
+| DEC-0051 | No.141, 162 | Quá hạn vẫn duyệt và đăng ngay; duyệt theo từng SNS | Họp 02/12, 04/12; AMCOLAB nội bộ 06/12 |
+| DEC-0052 | No.154 | Từ cấm và bước Talent xem câu đã sửa | Họp 04/12 |
+| DEC-0053 | No.156 | Không có AI tạo ảnh | Họp 04/12 |
+| DEC-0054 | No.4, 49, 151, 157, 158, 159 | キャリア決済, phí video, 支払い待ち | Họp 02/12, 04/12 |
+| DEC-0055 | No.111, 112, 129 | Tên, email, モモ, điều khoản, đầu trang | Họp 02/12, 04/12; AMCOLAB nội bộ 06/12 |
+| DEC-0056 | No.145, 161 | Màn quản lý M-06, M-07b, M-09, mục tiêu theo SNS | Họp 02/12, 04/12; AMCOLAB nội bộ 06/12 |
+| DEC-0057 | No.153 | Màn đích của thông báo, email nháp | Chưa trả lời |
+| DEC-0058 | No.152 | Nhiều 事務所アカウント đăng qua 「AIとの会話」 | Họp 02/12 |
+
+[Báo cáo đầy đủ, xung đột và phần còn mở](../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md).
+<!-- /QA08122026 -->
+
 <!-- QA02122026 -->
 ## Cập nhật Q&A — 02/12/2026
 

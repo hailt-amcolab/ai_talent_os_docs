@@ -1,3 +1,51 @@
+<!-- QA08122026 -->
+## Nội dung hiện hành theo Q&A — 08/12/2026
+
+Áp dụng file Q&A nhận ngày 08/12/2026 (ghi họp với アデッソ 02/12, họp định kỳ 04/12, sheet デザインFB (phản hồi thiết kế) đến 06/12) theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn, không phải phê duyệt thiết kế, thương mại hay G7/G8. Các câu No.148–162 đều còn Open trên cột Status; nội dung họp do AMCOLAB ghi, chưa có văn bản của khách. Khối 02/12 và 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Chỉ thị AI: một bản cho mỗi Talent, không chia 「場面」; category
+
+Bỏ cách chọn 「場面」 (tình huống: lời nhắn hằng ngày, viết bài…) ở M-16 rồi viết chỉ thị riêng cho từng tình huống. Mỗi Talent có một bản chỉ thị gộp (tính cách, định hướng, khung giờ đăng…), AIコーチ làm theo bản đó; vẫn giữ chỉ thị toàn bộ (No.149). Figma 12/03 đã bỏ 「場面」 ở M-15, M-16, M-17 (chỉ bản máy tính; SEQ 31, 50). Category (nhóm): giữ đăng ký nhóm và ô chỉ thị theo nhóm, nhưng chỉ thị toàn bộ và chỉ thị theo Talent là chính. Talent thuộc nhiều nhóm mà chỉ thị mâu thuẫn thì AI tự chọn; không có mục đặt thứ tự nhóm, không có màn xem chỉ thị cuối cùng (No.99 bổ sung 02/12, SEQ 24). Câu này thay câu trả lời 26/11 "theo thứ tự Manager đặt". Muốn nhắn chung cho mọi người trong một nhóm thì chỉ thị qua 「AIとの会話」 (M-17). FCP giải thích 04/12 (No.155): chỉ thị cho từng Talent được soạn bằng ChatGPT (gói cố định) ở phía màn quản lý, từ đó tạo file và chỉ thị đưa cho AIコーチ, nên bản dài khoảng 3 trang không phải lần nào cũng gửi nguyên sang AIコーチ; FCP ghi giải thích này vào 要件定義書.
+
+**Phần còn mở/giới hạn:** No.99, 149, 155 vẫn Open; No.99 đang chờ アデッソ xác nhận cách mới. Giới hạn số ký tự chưa chốt (0.6版 ghi 1.000; AMCOLAB đề xuất 5.000 ở No.149 và khoảng 10.000 ở No.155). Có giữ chức năng thử, lịch sử lưu, quay về bản cũ không chưa chốt (Figma vẫn có 「前の版に戻す」 ở M-16, SEQ 67). DEC-0041 (Talent > nhóm > toàn bộ) vẫn đúng cho Talent và toàn bộ; riêng phần "giữa các nhóm" nay giao cho AI. No.155 mô tả AIコーチ chạy bằng OpenAI API, khác giả định của AI Core v2 (xem báo cáo tiếp nhận 08/12).
+
+Căn cứ: QA `Q&A!A149:J149 (No.149); Q&A!A99:J99 (No.99); Q&A!A155:J155 (No.155); デザインFB!A25:K25 (SEQ 24); デザインFB!A31:K31 (SEQ 31); デザインFB!A45:K45 (SEQ 50)`; `EV-1388` / `DEC-0049`.
+
+### Thời hạn giữ ảnh, video và hội thoại
+
+Ảnh và video dùng để đăng được giữ 3 tháng rồi tự xoá. App của Talent và màn quản lý phải báo cho người dùng biết dữ liệu sẽ bị xoá. Quy tắc này tách khỏi quy tắc xoá dữ liệu 6 tháng sau 退会 (rút lui) (No.29).
+
+**Phần còn mở/giới hạn:** No.150 Open. Thời hạn giữ chữ (lịch sử hội thoại, nội dung bài) chưa chốt: trong họp nói cả 6 tháng và 1 năm (lời アデッソ bị cắt giữa chừng). Câu thông báo và nơi hiển thị chưa chốt (AMCOLAB đề xuất ở T-11 và M-17). Chưa rõ 3 tháng tính từ lúc tải lên hay lúc đăng, có áp cho video AI tạo và tư liệu còn chưa dùng của kỳ đăng tự động không: cần hỏi thêm. Cần thêm việc xoá định kỳ trong Supabase Storage.
+
+Căn cứ: QA `Q&A!A150:J150 (No.150); デザインFB!A32:K32 (SEQ 34)`; `EV-1389` / `DEC-0050`.
+
+### Duyệt bài: quá hạn vẫn duyệt được, duyệt theo từng SNS
+
+Bài cần Manager duyệt mà đã quá giờ đăng vẫn hiện nút 「承認」 (duyệt); Manager duyệt thì đăng ngay, như bài đang chờ duyệt; không dùng luồng 「予約し直す」 (đặt lịch lại) (họp 04/12, SEQ 29). Figma 12/06: M-09 có trạng thái 「承認期限切れ」 (quá hạn duyệt), mô tả 「承認するとすぐに投稿します」, nút 「承認へ」 mở M-05. Phần này thay phần "huỷ lịch, Talent 採用 (chấp nhận) lại, 予約し直す" của DEC-0038. Một bài đăng lên nhiều SNS được tách thành từng dòng theo SNS ở M-04, M-05, M-09; giờ đăng và việc duyệt tính theo từng dòng; số 「承認待ち」 (chờ duyệt) trên menu đếm theo SNS (No.162 phương án A, 04/12; SEQ 64). Cách đếm (04/12, SEQ 6): số chờ duyệt đếm mọi bài, không theo phụ trách; số thông báo là số chưa đọc của chính Manager đó. Lọc mặc định ở M-02, M-04, M-06 là 「自分の担当」 (Talent mình phụ trách), có lựa chọn 「担当なし」 (chưa có người phụ trách) (AMCOLAB 06/12, SEQ 62). App Talent ghi 「再確認」 (xem lại) thay cho 「差し戻し」 (trả lại); màn quản lý giữ 「差し戻し」 (SEQ 59). Ô 「マネージャーの確認が必要」 ở T-12 đặt nhỏ ở phía dưới, không dùng hộp bật lên (02/12, SEQ 38).
+
+**Phần còn mở/giới hạn:** No.141 vẫn Open và cột G còn để khách chọn A/B; quyết định chỉ có trong ghi chú họp 04/12 ở sheet デザインFB, chưa có câu trả lời FCP ở cột G. Theo hướng này, thông báo 「承認の期限切れ」/「承認されなかった投稿」 có còn hay không chưa ghi rõ (No.153 phụ thuộc). Số trên M-02, M-04 trong Figma chưa sửa theo cách đếm 04/12. Cách đếm 04/12 khác quy tắc 01/12 (chỉ đếm Talent phụ trách). Rủi ro: bài liên quan công việc có thể đăng muộn hơn giờ đã đặt.
+
+Căn cứ: QA `Q&A!A141:J141 (No.141); Q&A!A162:J162 (No.162); デザインFB!A7:K7 (SEQ 6); デザインFB!A30:K30 (SEQ 29); デザインFB!A35:K35 (SEQ 38); デザインFB!A54:K54 (SEQ 59); デザインFB!A57:K57 (SEQ 62); デザインFB!A59:K59 (SEQ 64)`; `EV-1390` / `DEC-0051`.
+
+### Từ cấm và bước Talent xác nhận trước khi đăng
+
+Bài có từ cấm: AI viết lại rồi đặt lịch; không dừng đăng, không chuyển về 承認待ち (chờ duyệt) (02/12, SEQ 23, theo No.71). Talent đã chọn 「投稿の前に確認」 (xem trước khi đăng) được xem câu AI đã sửa trước khi 採用 (chấp nhận); Talent chọn 「確認しないで投稿」 giữ như No.71 ③ (No.154 phương án A, 04/12). FCP sửa câu "không có bước Talent xem lại" ở 0.6版 13-2 và T-12 ❹. Cài đặt 「投稿の前に確認」 chỉ dùng cho đăng tự động; bài đăng thường (tạo qua hội thoại với AIコーチ) luôn do Talent xác nhận. M-11 hiện 「└ 投稿の前に確認」 ngay dưới dòng đăng tự động, chỉ khi đăng tự động đang dùng (04/12, Figma 06/12, SEQ 60).
+
+**Phần còn mở/giới hạn:** No.154 vẫn Open dù đã có trả lời 04/12. SEQ 60 thay câu của khối 26/11 "T-08 ❺ chọn xác nhận trước khi đăng và áp dụng cho cả hai cách". 0.6版 chưa có trong repo nên chưa đối chiếu được câu đã sửa.
+
+Căn cứ: QA `Q&A!A154:J154 (No.154); デザインFB!A24:K24 (SEQ 23); デザインFB!A55:K55 (SEQ 60)`; `EV-1391` / `DEC-0052`.
+
+### Thanh toán: キャリア決済, phí video, 支払い待ち
+
+アデッソ cần キャリア決済 (thanh toán qua nhà mạng); Square không hỗ trợ nên phải gấp rút tìm đơn vị trung gian thanh toán khác có hỗ trợ (04/12, No.157, 159). T-06 hiện cả nút キャリア決済 và nút thẻ tín dụng (02/12, No.4, SEQ 39). Tiêu chí nghiệm thu 11-4 (別紙A (phụ lục A) 1-1) đổi thành "các phương thức mà đơn vị trung gian hỗ trợ" (No.159 phương án A; FCP đã sửa). Tạo video tính 1 lượt khi gửi yêu cầu; video không tạo được thì không tính lượt, không thu tiền (No.158 phương án A; FCP đã sửa 要件定義書 cho thống nhất). T-14 bỏ chữ 「（目安）」 (ước tính) vì thu đúng số tiền đặt ở M-18 (SEQ 53). M-07 hiện rõ nhãn 「月額の支払い済み」 (đã trả phí tháng) (04/12, SEQ 45).
+
+**Phần còn mở/giới hạn:** Phí video thu gộp cuối tháng hay thu mỗi lần: chưa chốt, quyết sau khi chọn đơn vị trung gian (No.49, 157). No.151 (bài đã đặt lịch có đăng trong lúc 支払い待ち (chờ thanh toán) không) ghi chưa chốt trên sheet Q&A; nhưng nhận xét FCP ở `Schedule_List scope.xlsx` (SP1_Scope, AC-1-4-04) trích 業務要件11-7: tháng đầu 支払い待ち vẫn dùng bình thường; quá 1 tháng thì dừng AIコーチ, tạo video và đặt lịch mới, còn bài đã đặt lịch vẫn đăng. Như vậy là phương án B cộng thêm 1 tháng ân hạn, khác No.86 ② và khác No.63; cần FCP xác nhận để đóng No.151. Lịch trình ghi mốc 1 (chọn đơn vị trung gian, nộp hồ sơ Square) là 完了 (xong), nay phải mở lại. Câu 「ご請求の金額は、表示の金額と変わる場合があります」 và tên mục ở M-18 chưa đổi.
+
+Căn cứ: QA `Q&A!A5:J5 (No.4); Q&A!A50:J50 (No.49); Q&A!A151:J151 (No.151); Q&A!A157:J157 (No.157); Q&A!A158:J158 (No.158); Q&A!A159:J159 (No.159); デザインFB!A13:K13 (SEQ 12); デザインFB!A36:K36 (SEQ 39); デザインFB!A40:K40 (SEQ 45); デザインFB!A48:K48 (SEQ 53)`; `EV-1393` / `DEC-0054`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md).
+<!-- /QA08122026 -->
+
 <!-- QA02122026 -->
 ## Nội dung hiện hành theo Q&A — 02/12/2026
 

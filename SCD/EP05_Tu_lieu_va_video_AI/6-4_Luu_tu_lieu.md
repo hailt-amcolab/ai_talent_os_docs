@@ -1,3 +1,19 @@
+<!-- QA08122026 -->
+## Nội dung hiện hành theo Q&A — 08/12/2026
+
+Áp dụng file Q&A nhận ngày 08/12/2026 (ghi họp với アデッソ 02/12, họp định kỳ 04/12, sheet デザインFB (phản hồi thiết kế) đến 06/12) theo yêu cầu cập nhật tài liệu của người dùng. Đây là FACT về phản hồi nguồn, không phải phê duyệt thiết kế, thương mại hay G7/G8. Các câu No.148–162 đều còn Open trên cột Status; nội dung họp do AMCOLAB ghi, chưa có văn bản của khách. Khối 02/12 và 26/11 bên dưới vẫn hiệu lực ở chủ đề không bị thay.
+
+### Thời hạn giữ ảnh, video và hội thoại
+
+Ảnh và video dùng để đăng được giữ 3 tháng rồi tự xoá. App của Talent và màn quản lý phải báo cho người dùng biết dữ liệu sẽ bị xoá. Quy tắc này tách khỏi quy tắc xoá dữ liệu 6 tháng sau 退会 (rút lui) (No.29).
+
+**Phần còn mở/giới hạn:** No.150 Open. Thời hạn giữ chữ (lịch sử hội thoại, nội dung bài) chưa chốt: trong họp nói cả 6 tháng và 1 năm (lời アデッソ bị cắt giữa chừng). Câu thông báo và nơi hiển thị chưa chốt (AMCOLAB đề xuất ở T-11 và M-17). Chưa rõ 3 tháng tính từ lúc tải lên hay lúc đăng, có áp cho video AI tạo và tư liệu còn chưa dùng của kỳ đăng tự động không: cần hỏi thêm. Cần thêm việc xoá định kỳ trong Supabase Storage.
+
+Căn cứ: QA `Q&A!A150:J150 (No.150); デザインFB!A32:K32 (SEQ 34)`; `EV-1389` / `DEC-0050`.
+
+[Phiên bản nguồn, hash và phạm vi kiểm](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md).
+<!-- /QA08122026 -->
+
 <!-- QA02122026 -->
 ## Nội dung hiện hành theo Q&A — 02/12/2026
 

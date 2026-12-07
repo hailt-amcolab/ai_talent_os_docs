@@ -1,6 +1,15 @@
+> **Hiện hành — Q&A kiểm 08/12/2026:** QA thêm No.148–162 (đều Open), sheet デザインFB lên 65 mục, sheet お知らせ・メール文章 có 6 email nháp; 161 câu chính: **102 Close / 59 Open**. Trả lời mới là ghi chép AMCOLAB về họp 02/12 và 04/12, cột Status chưa đổi. Thêm DEC-0048–0058, EV-1387–1400. Nguồn mới `Schedule_List scope.xlsx` (lịch và BR/AC theo Sprint). Tám xung đột, trong đó lịch và No.155 vẫn dùng OpenAI API, trái giả định AI Core v2. [Báo cáo](docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md). G1/G5/G7/G8 chưa PASS.
+
 > **Hiện hành — Q&A kiểm02/12/2026:** QA thêm No.102–147 và sheet デザインFB (29 mục 01/12); 146 câu chính: **102 Close / 44 Open**, trong đó 39 câu Open đã có trả lời 「2026/12/02 FCP」 (cột Status chưa đổi). Chưa trả lời: No.2, 4, 49, 99, 112. No.87/88/137 đóng bằng quyết định nội bộ AMCOLAB, không phải khách. Thêm DEC-0037–0047; EV QA26/11 STALE có kế nhiệm. No.102/132 dẫn 要件定義書 0.4版 chưa có trong repo. [Nội dung, hash và phần còn mở](docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-02.md). G1/G5/G7/G8 chưa PASS. Thông báo cũ bên dưới là lịch sử ở phần đã thay.
 
 > **Hiện hành — Q&A/KS kiểm26/11/2026:** 23 tệp nguồn; đủ5sheet mỗi workbook; QA100câu chính: **93 Close / 7 Open**. Đã cập nhật tài liệu theo từng ý trả lời/chấp thuận; No.24/34 chỉ đổi Close, chưa dùng làm bằng chứng trả lời. KS24 là snapshot cũ, không còn trùng byte KS sống. No.87/88/98/99 còn phần chờ Adesso; No.2/4/49 còn đầu vào giá/provider/chu kỳ. [Nội dung đã sửa, hash và giới hạn](docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md). G1 BLOCKED chờ duyệt phạm vi; G2–G4 phụ thuộc nguồn cũ STALE; G5/G7/G8 chưa PASS. Các thông báo cũ bên dưới là lịch sử ở phần đã được thay.
+
+## Tiếp nhận 08/12/2026
+
+| Mã | Nguồn | Phiên bản và giới hạn |
+|---|---|---|
+| SCHED | [Schedule_List scope.xlsx](source_requiments/Schedule_List%20scope.xlsx) | Nhận 08/12/2026; 4 sheet: `Schedule Phase 1` (lịch, mốc ★1–21 của khách), `Scope` (734 BR/AC theo 機能番号 (mã chức năng)), `SP1_Scope`, `SP2_Scope` (BR/AC của Sprint 1, 2; SP1 có nhận xét FCP). Mã BR/AC là của bộ Dexxa (`ai-talent-os-docs`), không phải mã trong sổ của repo này. Nhận xét FCP là văn bản của FCP, chưa phải khách アデッソ duyệt. |
+| QA (bản 08/12) | [AI-Talent-OS_Q&A表.xlsx](source_requiments/Q&A/AI-Talent-OS_Q&A表.xlsx) | No.1–162 (102 Close / 59 Open), ghi họp 02/12 và 04/12; [báo cáo tiếp nhận](docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md). Được nhắc nhưng chưa có trong repo: 要件定義書 0.6版 (03/12), 確認事項の一覧 (03/12), biên bản 02/12 và 04/12. |
 
 ## Tiếp nhận24112026 — kiểm25/11/2026
 

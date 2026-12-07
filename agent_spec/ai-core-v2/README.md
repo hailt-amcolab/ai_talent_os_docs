@@ -62,6 +62,8 @@ Bản trình bày cho người ngoài nhóm: phần tiếng Việt của [THIET_
 
 ## Việc cần người quyết
 
+> **Cập nhật 08/12/2026 — nguồn mới đi ngược giả định "không API key".** Trả lời Q&A No.155 (FCP, họp định kỳ 04/12) mô tả AIコーチ chạy bằng OpenAI API, còn Manager soạn chỉ thị bằng ChatGPT gói cố định ở phía màn quản lý. `source_requiments/Schedule_List scope.xlsx` có mốc 4 「OpenAI API のクレジットの入金」 (khách nạp 20–50 USD để thử, hạn 10/12/2026) và mốc 6 「ChatGPT の有料プランのご契約」 (cho khoảng 5 Manager, dùng với MCP ở S3). Như vậy khách và FCP đang theo điều kiện A3 (OpenAI API), không phải v2. Cần Tech Lead xác nhận lại lý do "khách không đăng ký API key" trước khi viết code v2 hay gỡ v1. Chi tiết: [QA_UPDATE_2026-12-08.md](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md) mục "Xung đột cần xử lý".
+
 - **Khách (trước hết):** điều kiện A3 của 御見積書 (báo giá) ghi "サーバーから自動実行するAIコーチはOpenAI APIを利用します。ChatGPTサブスクリプションを自動実行する方式は採用しません" (AIコーチ chạy tự động từ máy chủ dùng OpenAI API; không dùng cách chạy tự động gói ChatGPT), nguồn `ai-talent-os-docs/requirements/sources/estimate/06-prerequisites.md` dòng A3. V2 làm đúng điều A3 loại trừ. Báo giá đứng trên [YK2], nên trước khi làm v2 phải có thỏa thuận đổi điều kiện A3 với khách, bằng văn bản, kèm phần chi phí vận hành (dòng 7 "OpenAI API" của `04-running-cost.md`) và mục 28 của `03-tech-proposal.md`. Đây là việc thương mại, tách khỏi việc duyệt kỹ thuật.
 - **Khách:**
   - Đường đọc Talent qua Supabase MCP: chấp nhận rủi ro bằng văn bản, hay đổi sang MCP SQL tự dựng (Bảo mật §2, Q-V2-01).

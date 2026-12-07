@@ -1,5 +1,7 @@
 # 02. Danh mục thực thể
 
+> **Cập nhật 08/12/2026:** DB thật là migration của repo BE `ai-talent-os-be` (19 bảng, từ điển ở `05`). Thiết kế đầy đủ để Dexxa làm theo: `12_schema_hoan_chinh.md` (thắng tài liệu này khi khác nhau). Đối chiếu BE với tài liệu: `11`. Đoạn nào dưới đây nhắc migration `apps/api` là lịch sử của DB demo.
+
 > **Trạng thái 30/11/2026:** thiết kế cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (dữ liệu ở Postgres, ảnh/video ở Supabase Storage). Khách đã chốt 02/12/2026 không dùng OneDrive (báo qua người dùng; chờ văn bản xác nhận). Nguồn nghiệp vụ: 54 chức năng [YK2] ch.6, Q&A/KS 26/11, sheet BR & AC của báo giá (`source_requiments/AC&BR/`). Migration trong `apps/api/prisma/migrations/` là DB dev (còn bảng demo), không dùng làm chuẩn cho DB thật.
 
 ## 1. Ranh giới dữ liệu
@@ -114,13 +116,15 @@ Kiểu dữ liệu, giá trị mặc định và ràng buộc chi tiết ở `04
 | auth_principals | Danh tính ứng dụng, bắt đổi mật khẩu, security version | PK/FK Auth user, kind manager/talent; domain dùng FK kép |
 | auth_session_registry | Phiên và proof server-owned, restricted/full/revoked | N:1 principal; session_id lấy từ JWT đã verify |
 | auth_challenges | Challenge gắn đúng session/user/factor/purpose | FK kép registry |
-| password_lock_state | Bộ đếm sai mật khẩu, `blocked_until` dùng chung các tiến trình | 0..1:1 principal |
+| password_lock_state | Bộ đếm sai mật khẩu, `blocked_until` dùng chung các tiến trình | Theo (email đã băm, loại màn đăng nhập), không theo principal (QUY_TAC §11) |
 | auth_mfa_enrollments | Lượt đăng ký TOTP đang dở, chặn hai lượt cùng lúc | 0..1:1 phiên; một lượt mỗi người |
-| auth_login_identifiers | Băm HMAC email → người dùng, để đếm sai trước khi gọi Auth | 1:1 principal |
+| auth_login_identifiers | Băm HMAC email thật → người dùng, theo loại tài khoản; tra khi đăng nhập và chống trùng | N:1 principal (giữ cả email cũ); UNIQUE (email_hash, principal_kind): một email tối đa một manager + một tài khoản văn phòng (QUY_TAC §11, Dona #39598) |
 | auth_rate_buckets | Giới hạn tần suất theo khóa đã băm | Không quan hệ |
 | push_deliveries | Lần gửi một sự kiện outbox tới một máy; chống gửi trùng | N:1 outbox, N:1 `push_subscriptions` |
 | domain_operations | Command/provisioning có idempotency và trạng thái unknown | Actor, application hoặc talent; một provisioning/application |
-| outbox_events | Ý định gọi dịch vụ ngoài, lease và generation | N:1 operation; unique operation/generation/type |
+| outbox_events | Ý định gọi dịch vụ ngoài, có lease; `payload` chỉ chứa ID | N:1 operation (cho phép NULL); BE chưa có `generation` (`11` §4.4) |
+| password_reset_requests | Email chờ gửi link đặt lại mật khẩu; xóa sau khi gửi | Không quan hệ |
+| email_deliveries | Một lần gửi thư; người nhận là tham chiếu `<loại>:<uuid>` | N:1 operation |
 
 
 Tổng repository hiện hành:53 bảng (25 ở `public`,28 ở `app_private`), trong 13 migration, cộng bảng Auth của Supabase khai báo bên ngoài cho Prisma. Không tạo bảng tổ chức nhiều bên hay SMS ngoài phạm vi. Hóa đơn và lần thử đăng là nhu cầu thiết kế đã nhận diện; chỉ giữ mở các chính sách còn thiếu, không đợi khách chọn cấu trúc bảng. Operation/outbox là dữ liệu kỹ thuật bắt buộc để không mất tác động ra ngoài khi tiến trình chết giữa chừng. Các bảng chưa chốt giữ nguyên nhưng bị chặn ghi (`07` §3).

@@ -1,0 +1,628 @@
+{
+ "version": "qa-08dec-2026",
+ "checked_by": "Claude (tác giả đối chiếu, không phải reviewer độc lập)",
+ "checked_at": "2026-12-08T09:00:00+07:00",
+ "source_hashes": {
+  "source_requiments/Q&A/AI-Talent-OS_Q&A表.xlsx": "249a50570d5ee4c1392212d451b7e0f9f0fdc97ce5ce86fac718573599b5ed34"
+ },
+ "previous_hash": "752d210f56721ea889bd2e1350c28b5504e264549f0f035b0e73a7cdaa09b932",
+ "qa_status_counts": {
+  "Close": 102,
+  "Open": 59,
+  "rows": 161
+ },
+ "new_rows": [
+  148,
+  149,
+  150,
+  151,
+  152,
+  153,
+  154,
+  155,
+  156,
+  157,
+  158,
+  159,
+  160,
+  161,
+  162
+ ],
+ "updated_rows": [
+  4,
+  49,
+  99,
+  111,
+  112,
+  129,
+  141,
+  145
+ ],
+ "topic_map": [
+  {
+   "key": "talentid",
+   "dec": "DEC-0048",
+   "ev": "EV-1387",
+   "title": "ID của Talent dạng 「E0001」",
+   "nos": [
+    148
+   ],
+   "seq": [
+    42
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (AMCOLAB ghi); họp định kỳ 04/12 (デザインFB SEQ 42); 事務所アカウント: AMCOLAB nội bộ 06/12 (Quý)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "Mỗi Talent có một ID dạng 「E」 + 4 chữ số (E0001…). ID chỉ hiện ở màn quản lý, không hiện trong app của Talent (họp 02/12). Họp 04/12: ID hiện trong hồ sơ ở M-07; M-06 có cột ID và ô tìm theo cả tên và ID; Talent 申し込み中 (đang chờ duyệt) chưa có ID. AMCOLAB quyết nội bộ 06/12: 事務所アカウント (tài khoản văn phòng) cũng được cấp ID, cùng dãy số với Talent (Figma: dòng văn phòng ở M-06 là E0005).",
+   "limits": "No.148 vẫn Open: có sửa được ID không, ID của Talent 利用終了 (dừng dùng) có dùng lại không, chữ 「E」 nghĩa là gì chưa chốt. Thời điểm cấp mới suy ra được là khi duyệt ở M-03 (vì 申し込み中 chưa có ID). Ví dụ của アデッソ ở デザインFB SEQ 42 là 「A001」; nhận xét của FCP ở `Schedule_List scope.xlsx` (SP1_Scope, AC-1-7-04) ghi 「A0001」, còn No.148 và BR-1-7-05 ghi 「E0001」: cần FCP chốt một dạng. Việc cấp ID của 事務所アカウント là quyết định nội bộ, chưa hỏi khách. ID không có trong [YK2], 要件定義書 0.3版 và 御見積書 (báo giá) nên ảnh hưởng phạm vi cần đánh giá.",
+   "docs": [
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-4_Dang_ky_duyet_don_va_dang_nhap.md",
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-5_Nhan_dien_tai_nang.md",
+    "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/7-1_Xem_thong_tin_tai_nang.md",
+    "SCD/EP08_Thu_phi/1-2_Loai_tai_khoan.md",
+    "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/9-1_Dang_bai_bang_tai_khoan_cong_ty.md"
+   ],
+   "locators": [
+    "Q&A!A148:J148 (No.148)",
+    "デザインFB!A38:K38 (SEQ 42)"
+   ]
+  },
+  {
+   "key": "instr",
+   "dec": "DEC-0049",
+   "ev": "EV-1388",
+   "title": "Chỉ thị AI: một bản cho mỗi Talent, không chia 「場面」; category",
+   "nos": [
+    149,
+    99,
+    155
+   ],
+   "seq": [
+    24,
+    31,
+    50
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (No.149, No.99, SEQ 24/31); FCP giải thích ở họp định kỳ 04/12 (No.155)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "Bỏ cách chọn 「場面」 (tình huống: lời nhắn hằng ngày, viết bài…) ở M-16 rồi viết chỉ thị riêng cho từng tình huống. Mỗi Talent có một bản chỉ thị gộp (tính cách, định hướng, khung giờ đăng…), AIコーチ làm theo bản đó; vẫn giữ chỉ thị toàn bộ (No.149). Figma 12/03 đã bỏ 「場面」 ở M-15, M-16, M-17 (chỉ bản máy tính; SEQ 31, 50). Category (nhóm): giữ đăng ký nhóm và ô chỉ thị theo nhóm, nhưng chỉ thị toàn bộ và chỉ thị theo Talent là chính. Talent thuộc nhiều nhóm mà chỉ thị mâu thuẫn thì AI tự chọn; không có mục đặt thứ tự nhóm, không có màn xem chỉ thị cuối cùng (No.99 bổ sung 02/12, SEQ 24). Câu này thay câu trả lời 26/11 \"theo thứ tự Manager đặt\". Muốn nhắn chung cho mọi người trong một nhóm thì chỉ thị qua 「AIとの会話」 (M-17). FCP giải thích 04/12 (No.155): chỉ thị cho từng Talent được soạn bằng ChatGPT (gói cố định) ở phía màn quản lý, từ đó tạo file và chỉ thị đưa cho AIコーチ, nên bản dài khoảng 3 trang không phải lần nào cũng gửi nguyên sang AIコーチ; FCP ghi giải thích này vào 要件定義書.",
+   "limits": "No.99, 149, 155 vẫn Open; No.99 đang chờ アデッソ xác nhận cách mới. Giới hạn số ký tự chưa chốt (0.6版 ghi 1.000; AMCOLAB đề xuất 5.000 ở No.149 và khoảng 10.000 ở No.155). Có giữ chức năng thử, lịch sử lưu, quay về bản cũ không chưa chốt (Figma vẫn có 「前の版に戻す」 ở M-16, SEQ 67). DEC-0041 (Talent > nhóm > toàn bộ) vẫn đúng cho Talent và toàn bộ; riêng phần \"giữa các nhóm\" nay giao cho AI. No.155 mô tả AIコーチ chạy bằng OpenAI API, khác giả định của AI Core v2 (xem báo cáo tiếp nhận 08/12).",
+   "docs": [
+    "SCD/EP03_Huan_luyen_vien_AI/3-1_Hieu_tai_nang_va_thuat_toan.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-02_Cai_dat_do_quan_ly_tu_chinh.md",
+    "SCD/EP03_Huan_luyen_vien_AI/3-4_Tro_chuyen_voi_huan_luyen_vien_AI.md",
+    "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-3_Nhap_thong_tin_tu_ChatGPT.md",
+    "Phan_tich/05_Quy_tac_nghiep_vu.md"
+   ],
+   "locators": [
+    "Q&A!A149:J149 (No.149)",
+    "Q&A!A99:J99 (No.99)",
+    "Q&A!A155:J155 (No.155)",
+    "デザインFB!A25:K25 (SEQ 24)",
+    "デザインFB!A31:K31 (SEQ 31)",
+    "デザインFB!A45:K45 (SEQ 50)"
+   ]
+  },
+  {
+   "key": "retention",
+   "dec": "DEC-0050",
+   "ev": "EV-1389",
+   "title": "Thời hạn giữ ảnh, video và hội thoại",
+   "nos": [
+    150
+   ],
+   "seq": [
+    34
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (AMCOLAB ghi)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "Ảnh và video dùng để đăng được giữ 3 tháng rồi tự xoá. App của Talent và màn quản lý phải báo cho người dùng biết dữ liệu sẽ bị xoá. Quy tắc này tách khỏi quy tắc xoá dữ liệu 6 tháng sau 退会 (rút lui) (No.29).",
+   "limits": "No.150 Open. Thời hạn giữ chữ (lịch sử hội thoại, nội dung bài) chưa chốt: trong họp nói cả 6 tháng và 1 năm (lời アデッソ bị cắt giữa chừng). Câu thông báo và nơi hiển thị chưa chốt (AMCOLAB đề xuất ở T-11 và M-17). Chưa rõ 3 tháng tính từ lúc tải lên hay lúc đăng, có áp cho video AI tạo và tư liệu còn chưa dùng của kỳ đăng tự động không: cần hỏi thêm. Cần thêm việc xoá định kỳ trong Supabase Storage.",
+   "docs": [
+    "SCD/EP05_Tu_lieu_va_video_AI/6-4_Luu_tu_lieu.md",
+    "SCD/EP05_Tu_lieu_va_video_AI/6-3_Gui_anh_va_video.md",
+    "SCD/EP03_Huan_luyen_vien_AI/3-4_Tro_chuyen_voi_huan_luyen_vien_AI.md",
+    "SCD/EP05_Tu_lieu_va_video_AI/5-3_Xem_va_xu_ly_video_da_tao.md",
+    "Phan_tich/05_Quy_tac_nghiep_vu.md"
+   ],
+   "locators": [
+    "Q&A!A150:J150 (No.150)",
+    "デザインFB!A32:K32 (SEQ 34)"
+   ]
+  },
+  {
+   "key": "approval",
+   "dec": "DEC-0051",
+   "ev": "EV-1390",
+   "title": "Duyệt bài: quá hạn vẫn duyệt được, duyệt theo từng SNS",
+   "nos": [
+    141,
+    162
+   ],
+   "seq": [
+    6,
+    29,
+    38,
+    59,
+    62,
+    64
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (hướng); họp định kỳ 04/12 (SEQ 29, No.162); AMCOLAB nội bộ 06/12 (SEQ 59, 62)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "Bài cần Manager duyệt mà đã quá giờ đăng vẫn hiện nút 「承認」 (duyệt); Manager duyệt thì đăng ngay, như bài đang chờ duyệt; không dùng luồng 「予約し直す」 (đặt lịch lại) (họp 04/12, SEQ 29). Figma 12/06: M-09 có trạng thái 「承認期限切れ」 (quá hạn duyệt), mô tả 「承認するとすぐに投稿します」, nút 「承認へ」 mở M-05. Phần này thay phần \"huỷ lịch, Talent 採用 (chấp nhận) lại, 予約し直す\" của DEC-0038. Một bài đăng lên nhiều SNS được tách thành từng dòng theo SNS ở M-04, M-05, M-09; giờ đăng và việc duyệt tính theo từng dòng; số 「承認待ち」 (chờ duyệt) trên menu đếm theo SNS (No.162 phương án A, 04/12; SEQ 64). Cách đếm (04/12, SEQ 6): số chờ duyệt đếm mọi bài, không theo phụ trách; số thông báo là số chưa đọc của chính Manager đó. Lọc mặc định ở M-02, M-04, M-06 là 「自分の担当」 (Talent mình phụ trách), có lựa chọn 「担当なし」 (chưa có người phụ trách) (AMCOLAB 06/12, SEQ 62). App Talent ghi 「再確認」 (xem lại) thay cho 「差し戻し」 (trả lại); màn quản lý giữ 「差し戻し」 (SEQ 59). Ô 「マネージャーの確認が必要」 ở T-12 đặt nhỏ ở phía dưới, không dùng hộp bật lên (02/12, SEQ 38).",
+   "limits": "No.141 vẫn Open và cột G còn để khách chọn A/B; quyết định chỉ có trong ghi chú họp 04/12 ở sheet デザインFB, chưa có câu trả lời FCP ở cột G. Theo hướng này, thông báo 「承認の期限切れ」/「承認されなかった投稿」 có còn hay không chưa ghi rõ (No.153 phụ thuộc). Số trên M-02, M-04 trong Figma chưa sửa theo cách đếm 04/12. Cách đếm 04/12 khác quy tắc 01/12 (chỉ đếm Talent phụ trách). Rủi ro: bài liên quan công việc có thể đăng muộn hơn giờ đã đặt.",
+   "docs": [
+    "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/7-7_Duyet_bai_dang.md",
+    "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/7-2_Xem_va_huy_bai_dang.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-01_Bo_trang_thai.md",
+    "SCD/EP09_Thong_bao_va_nen_tang_PWA/7-4_Danh_sach_thong_bao_cho_quan_ly.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-05_Danh_muc_thong_bao.md",
+    "SCD/EP04_Tao_noi_dung_bai_dang/4-3_Chap_nhan_ban_nhap.md",
+    "Phan_tich/13_Qua_gio_dang_chua_chap_nhan.md",
+    "Phan_tich/05_Quy_tac_nghiep_vu.md"
+   ],
+   "locators": [
+    "Q&A!A141:J141 (No.141)",
+    "Q&A!A162:J162 (No.162)",
+    "デザインFB!A7:K7 (SEQ 6)",
+    "デザインFB!A30:K30 (SEQ 29)",
+    "デザインFB!A35:K35 (SEQ 38)",
+    "デザインFB!A54:K54 (SEQ 59)",
+    "デザインFB!A57:K57 (SEQ 62)",
+    "デザインFB!A59:K59 (SEQ 64)"
+   ]
+  },
+  {
+   "key": "ngword",
+   "dec": "DEC-0052",
+   "ev": "EV-1391",
+   "title": "Từ cấm và bước Talent xác nhận trước khi đăng",
+   "nos": [
+    154
+   ],
+   "seq": [
+    23,
+    60
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (SEQ 23); họp định kỳ 04/12 (No.154, SEQ 60)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "Bài có từ cấm: AI viết lại rồi đặt lịch; không dừng đăng, không chuyển về 承認待ち (chờ duyệt) (02/12, SEQ 23, theo No.71). Talent đã chọn 「投稿の前に確認」 (xem trước khi đăng) được xem câu AI đã sửa trước khi 採用 (chấp nhận); Talent chọn 「確認しないで投稿」 giữ như No.71 ③ (No.154 phương án A, 04/12). FCP sửa câu \"không có bước Talent xem lại\" ở 0.6版 13-2 và T-12 ❹. Cài đặt 「投稿の前に確認」 chỉ dùng cho đăng tự động; bài đăng thường (tạo qua hội thoại với AIコーチ) luôn do Talent xác nhận. M-11 hiện 「└ 投稿の前に確認」 ngay dưới dòng đăng tự động, chỉ khi đăng tự động đang dùng (04/12, Figma 06/12, SEQ 60).",
+   "limits": "No.154 vẫn Open dù đã có trả lời 04/12. SEQ 60 thay câu của khối 26/11 \"T-08 ❺ chọn xác nhận trước khi đăng và áp dụng cho cả hai cách\". 0.6版 chưa có trong repo nên chưa đối chiếu được câu đã sửa.",
+   "docs": [
+    "SCD/EP04_Tao_noi_dung_bai_dang/4-4_Phat_hien_tu_cam.md",
+    "SCD/EP04_Tao_noi_dung_bai_dang/4-3_Chap_nhan_ban_nhap.md",
+    "SCD/EP04_Tao_noi_dung_bai_dang/6-6_Xem_truoc_bai_dang.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-02_Cai_dat_do_quan_ly_tu_chinh.md",
+    "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/7-5_Dung_dang_tu_dong_toan_bo_hoac_tung_tai_nang.md",
+    "Phan_tich/05_Quy_tac_nghiep_vu.md"
+   ],
+   "locators": [
+    "Q&A!A154:J154 (No.154)",
+    "デザインFB!A24:K24 (SEQ 23)",
+    "デザインFB!A55:K55 (SEQ 60)"
+   ]
+  },
+  {
+   "key": "image",
+   "dec": "DEC-0053",
+   "ev": "EV-1392",
+   "title": "Không có AI tạo ảnh; chọn ảnh trực tiếp từ máy",
+   "nos": [
+    156
+   ],
+   "seq": [
+    36,
+    37
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (SEQ 36); họp định kỳ 04/12 (No.156, SEQ 37)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "AI không tạo và không sửa ảnh; câu \"AI が作った画像\" trong biên bản 02/12 là ghi nhầm. Trước khi đăng, Talent xem bản nháp gồm ảnh mình gửi và câu chữ AI viết (No.156 phương án A, 04/12; SEQ 37). Khi chọn ảnh, app mở thẳng thư viện ảnh của máy; bài ảnh được 「この案で採用」 (chấp nhận bản này) mà không cần tạo video (02/12, SEQ 36).",
+   "limits": "No.156 vẫn Open. FCP còn phải sửa 2-4-4 và T-12 ❷ của 要件定義書.",
+   "docs": [
+    "SCD/EP04_Tao_noi_dung_bai_dang/6-6_Xem_truoc_bai_dang.md",
+    "SCD/EP05_Tu_lieu_va_video_AI/6-3_Gui_anh_va_video.md",
+    "SCD/EP05_Tu_lieu_va_video_AI/5-1_Tao_video.md"
+   ],
+   "locators": [
+    "Q&A!A156:J156 (No.156)",
+    "デザインFB!A33:K33 (SEQ 36)",
+    "デザインFB!A34:K34 (SEQ 37)"
+   ]
+  },
+  {
+   "key": "billing",
+   "dec": "DEC-0054",
+   "ev": "EV-1393",
+   "title": "Thanh toán: キャリア決済, phí video, 支払い待ち",
+   "nos": [
+    4,
+    49,
+    151,
+    157,
+    158,
+    159
+   ],
+   "seq": [
+    12,
+    39,
+    45,
+    53
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (No.4, 49, 151); họp định kỳ 04/12 (No.157–159, SEQ 45)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "アデッソ cần キャリア決済 (thanh toán qua nhà mạng); Square không hỗ trợ nên phải gấp rút tìm đơn vị trung gian thanh toán khác có hỗ trợ (04/12, No.157, 159). T-06 hiện cả nút キャリア決済 và nút thẻ tín dụng (02/12, No.4, SEQ 39). Tiêu chí nghiệm thu 11-4 (別紙A (phụ lục A) 1-1) đổi thành \"các phương thức mà đơn vị trung gian hỗ trợ\" (No.159 phương án A; FCP đã sửa). Tạo video tính 1 lượt khi gửi yêu cầu; video không tạo được thì không tính lượt, không thu tiền (No.158 phương án A; FCP đã sửa 要件定義書 cho thống nhất). T-14 bỏ chữ 「（目安）」 (ước tính) vì thu đúng số tiền đặt ở M-18 (SEQ 53). M-07 hiện rõ nhãn 「月額の支払い済み」 (đã trả phí tháng) (04/12, SEQ 45).",
+   "limits": "Phí video thu gộp cuối tháng hay thu mỗi lần: chưa chốt, quyết sau khi chọn đơn vị trung gian (No.49, 157). No.151 (bài đã đặt lịch có đăng trong lúc 支払い待ち (chờ thanh toán) không) ghi chưa chốt trên sheet Q&A; nhưng nhận xét FCP ở `Schedule_List scope.xlsx` (SP1_Scope, AC-1-4-04) trích 業務要件11-7: tháng đầu 支払い待ち vẫn dùng bình thường; quá 1 tháng thì dừng AIコーチ, tạo video và đặt lịch mới, còn bài đã đặt lịch vẫn đăng. Như vậy là phương án B cộng thêm 1 tháng ân hạn, khác No.86 ② và khác No.63; cần FCP xác nhận để đóng No.151. Lịch trình ghi mốc 1 (chọn đơn vị trung gian, nộp hồ sơ Square) là 完了 (xong), nay phải mở lại. Câu 「ご請求の金額は、表示の金額と変わる場合があります」 và tên mục ở M-18 chưa đổi.",
+   "docs": [
+    "SCD/EP08_Thu_phi/1-1_Thu_phi_thue_bao_thang.md",
+    "SCD/EP08_Thu_phi/5-4_Dem_so_lan_tao_video_va_thu_gop_voi_phi_thang.md",
+    "SCD/EP05_Tu_lieu_va_video_AI/5-1_Tao_video.md",
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/7-3_Doi_trang_thai_tai_nang.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-01_Bo_trang_thai.md",
+    "Phan_tich/05_Quy_tac_nghiep_vu.md"
+   ],
+   "locators": [
+    "Q&A!A5:J5 (No.4)",
+    "Q&A!A50:J50 (No.49)",
+    "Q&A!A151:J151 (No.151)",
+    "Q&A!A157:J157 (No.157)",
+    "Q&A!A158:J158 (No.158)",
+    "Q&A!A159:J159 (No.159)",
+    "デザインFB!A13:K13 (SEQ 12)",
+    "デザインFB!A36:K36 (SEQ 39)",
+    "デザインFB!A40:K40 (SEQ 45)",
+    "デザインFB!A48:K48 (SEQ 53)"
+   ]
+  },
+  {
+   "key": "account",
+   "dec": "DEC-0055",
+   "ev": "EV-1394",
+   "title": "Tài khoản và hồ sơ Talent: tên, email, モモ, điều khoản, đầu trang",
+   "nos": [
+    111,
+    112,
+    129
+   ],
+   "seq": [
+    44,
+    46,
+    48,
+    49,
+    51,
+    52,
+    58,
+    66,
+    69
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (No.111, 112, 129); Chatwork 03/12 白川様 (SEQ 48); họp định kỳ 04/12 (SEQ 58); AMCOLAB nội bộ 06/12 (SEQ 66, 69)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "Đăng ký bằng nghệ danh hay tên thật đều được; アデッソ muốn đổi được tên hiển thị vì nghệ danh có thể đổi (No.111). Email: アデッソ muốn Talent tự đổi email, hệ thống gửi mail xác nhận tới địa chỉ mới (No.112 phương án B); nhận xét FCP ở SP1_Scope AC-1-4-20 coi việc này đã quyết ở họp 02/12, cùng việc đổi mật khẩu từ menu T-08 (No.113 phương án B). Tên nhân vật giữ 「モモ」; icon đổi được nếu アデッソ chuẩn bị nhiều icon theo dáng モモ, không giới hạn số; đang chờ アデッソ gửi hình (No.129). Bỏ ô đồng ý của phụ huynh ở T-01 và dòng 「保護者の同意」 ở M-03; M-03 chỉ ghi 「18歳未満」 (Figma 12/03, SEQ 48). Bỏ màn T-02 trong app; điều khoản mở trang web không công khai do アデッソ làm, URL chưa có (SEQ 49). Đầu trang app Talent: bên trái là tên màn, bên phải là tên Talent, chuông, ☰; T-08 ghi 「ENTAMA」, tên nằm trong hồ sơ (SEQ 52, thay SEQ 44 và 46). M-07 gộp một thẻ: phần trên 「タレントの登録情報」 (ID, tên, ngày sinh, email; Manager không sửa), phần dưới 「AIコーチに伝えている情報」; M-08 ô hồ sơ cao khoảng 20 dòng, xem được toàn văn (04/12, SEQ 58, 66, 69).",
+   "limits": "No.111 chờ khách chọn: A (Manager đổi tên ở M-08) hay B (Talent tự đổi ở T-08). SEQ 58 ghi \"Manager không sửa được ID, tên, ảnh, ngày sinh, email (đã xác nhận)\": trái với phương án A của No.111, và với No.66 (Manager sửa email của 事務所アカウント). Cần chốt ai sửa tên. No.112 vẫn Open trên sheet dù nhận xét FCP coi là đã quyết. Câu chữ M-07 khi chưa có dữ liệu là bản AMCOLAB soạn (SEQ 51), chờ duyệt.",
+   "docs": [
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-4_Dang_ky_duyet_don_va_dang_nhap.md",
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-5_Nhan_dien_tai_nang.md",
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/6-2_Huong_dan_lan_dau_va_ket_noi_mang_xa_hoi.md",
+    "SCD/EP09_Thong_bao_va_nen_tang_PWA/6-8_Nen_tang_PWA.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-06_Quy_tac_chung_cua_man_hinh.md",
+    "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/7-1_Xem_thong_tin_tai_nang.md",
+    "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-1_Doc_thong_tin_tai_nang.md",
+    "Phan_tich/10_Giao_dien.md"
+   ],
+   "locators": [
+    "Q&A!A111:J111 (No.111)",
+    "Q&A!A112:J112 (No.112)",
+    "Q&A!A129:J129 (No.129)",
+    "デザインFB!A39:K39 (SEQ 44)",
+    "デザインFB!A41:K41 (SEQ 46)",
+    "デザインFB!A43:K43 (SEQ 48)",
+    "デザインFB!A44:K44 (SEQ 49)",
+    "デザインFB!A46:K46 (SEQ 51)",
+    "デザインFB!A47:K47 (SEQ 52)",
+    "デザインFB!A53:K53 (SEQ 58)",
+    "デザインFB!A61:K61 (SEQ 66)",
+    "デザインFB!A64:K64 (SEQ 69)"
+   ]
+  },
+  {
+   "key": "admin",
+   "dec": "DEC-0056",
+   "ev": "EV-1395",
+   "title": "Màn quản lý: M-06, M-07b, M-09, mục tiêu, nhóm, lịch sử thay đổi",
+   "nos": [
+    145,
+    161
+   ],
+   "seq": [
+    2,
+    3,
+    8,
+    25,
+    26,
+    28,
+    55,
+    56,
+    57,
+    61,
+    65,
+    67,
+    70,
+    71
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (No.145, SEQ 2, 3, 26, 28); họp định kỳ 04/12 (No.161, SEQ 25, 56, 57, 61, 65); AMCOLAB nội bộ 06/12 (SEQ 67, 70, 71)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "M-06 đã xem trên màn hình 04/12: tổng follower và số tăng trong 1 tuần, follower từng SNS, số bài tháng này (sắp xếp được), bài cuối và số ngày không đăng (từ 3 ngày liền thì màu cam), Manager phụ trách (\"-\" nếu chưa có), có dùng đăng tự động không, trạng thái kết nối SNS (mất kết nối vẫn hiện số cuối), ID, và cả Talent 申し込み中 (đang chờ duyệt). Talent 利用終了 (dừng dùng) mặc định không hiện, chỉ hiện khi chọn ở lọc trạng thái (SEQ 56). Trên danh sách có tab 「全員」 (tất cả) và tab từng nhóm kèm số người; vẫn giữ cột nhóm (SEQ 57). Lọc 「投稿の方法」 đã bị bỏ khỏi Figma (SEQ 55, chưa hỏi アデッソ). Mục tiêu theo từng SNS (mặc định 10.000 mỗi SNS), tỉ lệ đạt theo từng SNS; ô tổng follower kèm tổng mục tiêu của 3 SNS; một hạn chung cho cả 3 mục tiêu (No.145 02/12; SEQ 25 04/12). Chi tiết Talent có 5 tab 情報・投稿・推移・会話・設定; màn mới M-07b 「推移」 (diễn biến follower và bài theo ngày, 7/30/90 ngày, xuất CSV) — số hiệu tạm của AMCOLAB (SEQ 70). M-09 tách cột kết quả thành 表示・いいね・コメント・保存 (lượt xem, thích, bình luận, lưu) và thêm cột 「気になること」 (điểm cần chú ý) (SEQ 71). Màu nhóm tăng lên 18; thứ tự nhóm kéo thả chỉ để hiển thị (SEQ 61). Quyền Manager vẫn một loại (02/12, SEQ 26). Lịch sử thay đổi dùng một khung chung ở M-08, M-11, M-16 (SEQ 67); M-11 ghi ai, lúc nào, đổi gì, kể cả thay đổi do hệ thống; không cần màn xem lịch sử các thao tác khác (02/12, SEQ 28). Cả Manager và Talent đều dừng và huỷ được bài đăng tự động, ghi vào lịch sử M-11 (02/12, SEQ 2). Chỉ thị đã lưu dùng từ ngày hôm sau, không có nút 「適用開始」 (bắt đầu áp dụng) (02/12, SEQ 3). アデッソ bỏ yêu cầu hiện phí ChatGPT theo từng Talent; xem mức dùng qua lịch sử hội thoại (04/12, SEQ 65).",
+   "limits": "No.161 Open: tỉ lệ so với tháng trước và cột 「連続投稿」 (số ngày đăng liên tục) chưa được bàn trong họp. M-07b và các cột mới của M-09 là phần thêm so với 0.3版: FCP cần thêm vào 画面定義書 (định nghĩa màn hình), ảnh hưởng ngân sách chưa đánh giá. Bảng theo ngày (No.139, trước \"trong ngân sách\") nay chuyển sang M-07b. Giờ chốt số follower 6:00 hay 0:00 vẫn mở (SEQ 8). Nhóm con (サブカテゴリー) được nhắc 04/12 nhưng chưa rõ phạm vi. Ý kiến xem hội thoại theo phụ trách (SEQ 27) vẫn 「On Hold」.",
+   "docs": [
+    "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/7-1_Xem_thong_tin_tai_nang.md",
+    "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-4_Dang_ky_muc_tieu.md",
+    "SCD/EP07_Ket_qua_va_phan_tich/3-10_Hien_thi_so_nguoi_theo_doi.md",
+    "SCD/EP07_Ket_qua_va_phan_tich/6-7_So_lieu_va_muc_dat_cho_tai_nang.md",
+    "SCD/EP07_Ket_qua_va_phan_tich/8-7_Lay_so_lieu.md",
+    "SCD/EP07_Ket_qua_va_phan_tich/8-8_Ghi_so_lieu_vao_file.md",
+    "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/7-5_Dung_dang_tu_dong_toan_bo_hoac_tung_tai_nang.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-02_Cai_dat_do_quan_ly_tu_chinh.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-06_Quy_tac_chung_cua_man_hinh.md",
+    "SCD/EP03_Huan_luyen_vien_AI/3-5_Quan_ly_chi_phi_AI.md",
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-6_Dang_nhap_va_quyen_cua_quan_ly.md",
+    "Phan_tich/03_Vai_tro_va_phan_quyen.md",
+    "Phan_tich/10_Giao_dien.md"
+   ],
+   "locators": [
+    "Q&A!A145:J145 (No.145)",
+    "Q&A!A161:J161 (No.161)",
+    "デザインFB!A3:K3 (SEQ 2)",
+    "デザインFB!A4:K4 (SEQ 3)",
+    "デザインFB!A9:K9 (SEQ 8)",
+    "デザインFB!A26:K26 (SEQ 25)",
+    "デザインFB!A27:K27 (SEQ 26)",
+    "デザインFB!A29:K29 (SEQ 28)",
+    "デザインFB!A50:K50 (SEQ 55)",
+    "デザインFB!A51:K51 (SEQ 56)",
+    "デザインFB!A52:K52 (SEQ 57)",
+    "デザインFB!A56:K56 (SEQ 61)",
+    "デザインFB!A60:K60 (SEQ 65)",
+    "デザインFB!A62:K62 (SEQ 67)",
+    "デザインFB!A65:K65 (SEQ 70)",
+    "デザインFB!A66:K66 (SEQ 71)"
+   ]
+  },
+  {
+   "key": "notify",
+   "dec": "DEC-0057",
+   "ev": "EV-1396",
+   "title": "Thông báo: màn đích và câu chữ email",
+   "nos": [
+    153
+   ],
+   "seq": [
+    7
+   ],
+   "decided_by": "AMCOLAB đề xuất (No.153, 02/12; sheet お知らせ・メール文章 07/12), chưa có trả lời; họp với アデッソ 02/12 (SEQ 7)",
+   "authority": "PROPOSAL_NOT_ANSWERED",
+   "text": "Họp 02/12: bấm thông báo thì đi tới màn liên quan (SEQ 7). No.153 (đề xuất của AMCOLAB, chưa trả lời) liệt kê màn mở khi bấm từng loại thông báo của Talent (T-18 và thông báo đẩy) và của Manager (M-02). Sheet お知らせ・メール文章 (câu chữ thông báo và email) ngày 07/12 có 6 bản email nháp do AMCOLAB soạn, chờ アデッソ duyệt: (1) báo Manager có đơn đăng ký mới; (2) duyệt đơn, gửi mật khẩu tạm không hạn; (3) từ chối, câu cố định, không ghi lý do; (4) tạo Manager mới, gửi mật khẩu tạm, lần đầu đăng ký 2FA (xác thực hai bước), không gửi lại; (5) đặt lại mật khẩu, link 60 phút, dùng một lần, chung cho Talent, 事務所アカウント và Manager; (6) tạo 事務所アカウント, gửi mật khẩu tạm.",
+   "limits": "Tất cả còn Open. Bản số (6) trái với nhận xét FCP ở SP1_Scope AC-1-4-17, AC-9-1-01, AC-9-1-03: khi tạo 事務所アカウント không gửi mail, mật khẩu đầu đặt qua 「パスワードを忘れたとき」. Cần chốt một cách. Câu chính thức là mốc 16 của lịch trình, chưa có hạn.",
+   "docs": [
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-05_Danh_muc_thong_bao.md",
+    "SCD/EP09_Thong_bao_va_nen_tang_PWA/6-1_Tin_nhan_trong_ung_dung_va_thong_bao_day.md",
+    "SCD/EP09_Thong_bao_va_nen_tang_PWA/7-4_Danh_sach_thong_bao_cho_quan_ly.md",
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-4_Dang_ky_duyet_don_va_dang_nhap.md",
+    "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-6_Dang_nhap_va_quyen_cua_quan_ly.md",
+    "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/9-1_Dang_bai_bang_tai_khoan_cong_ty.md"
+   ],
+   "locators": [
+    "Q&A!A153:J153 (No.153)",
+    "デザインFB!A8:K8 (SEQ 7)",
+    "お知らせ・メール文章!A2:K7 (No.1–6)"
+   ]
+  },
+  {
+   "key": "office",
+   "dec": "DEC-0058",
+   "ev": "EV-1397",
+   "title": "Nhiều 事務所アカウント: đăng qua 「AIとの会話」 thay cho chuyển tài khoản",
+   "nos": [
+    152
+   ],
+   "seq": [
+    47
+   ],
+   "decided_by": "Họp với アデッソ 02/12 (AMCOLAB ghi)",
+   "authority": "MEETING_RECORD_STATUS_OPEN",
+   "text": "アデッソ có khoảng 8 事務所アカウント (sau này thêm Talent là AI アバター) và muốn chuyển qua lại không phải đăng xuất. Chuyển tài khoản trên điện thoại cần sửa lớn và phải lưu thông tin tài khoản trên máy (rủi ro bảo mật). Trước mắt không làm chức năng chuyển: Manager đăng bài cho 事務所アカウント bằng cách chỉ thị trong 「AIとの会話」 ở màn quản lý, kèm ảnh, video. FCP xem xét chức năng chuyển tài khoản.",
+   "limits": "No.152 Open. 「AIとの会話」 làm được tới đâu cho 事務所アカウント (đính kèm ảnh, video, chỉ định giờ đăng) chưa chốt. M-17 đã có nút đính kèm (SEQ 47) nhưng định dạng, dung lượng, số lượng, thời hạn giữ chưa định. Theo cách này AI phía Manager cần công cụ ghi để tạo và đặt lịch bài cho 事務所アカウント; thiết kế AI Core hiện chưa có công cụ này.",
+   "docs": [
+    "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/9-1_Dang_bai_bang_tai_khoan_cong_ty.md",
+    "SCD/EP08_Thu_phi/1-2_Loai_tai_khoan.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-02_Cai_dat_do_quan_ly_tu_chinh.md"
+   ],
+   "locators": [
+    "Q&A!A152:J152 (No.152)",
+    "デザインFB!A42:K42 (SEQ 47)"
+   ]
+  },
+  {
+   "key": "tablet",
+   "dec": null,
+   "ev": "EV-1398",
+   "title": "App Talent trên máy tính bảng (chưa chốt)",
+   "nos": [
+    160
+   ],
+   "seq": [
+    63,
+    68
+   ],
+   "decided_by": "Họp định kỳ 04/12: chưa chốt, AMCOLAB mang về",
+   "authority": "OPEN",
+   "text": "Chưa có quyết định. アデッソ muốn khi máy tính bảng nằm ngang có bố cục riêng (ví dụ 2 cột), không chỉ đặt màn điện thoại ở giữa. アデッソ đã gửi bản phác 9 màn (ngang và dọc). AMCOLAB đang vẽ Figma theo hướng một thiết kế co giãn: dưới 600px là điện thoại; 600–1023px menu trái + 1 cột; từ 1024px menu trái + 2 cột; và đánh giá phạm vi, chi phí. Họp 04/12: 要件定義書 coi như chốt, trừ phần máy tính bảng, và tiếp tục phát triển.",
+   "limits": "要件定義書 0.3版 3-1 chỉ có điện thoại (iPhone, Android), nên đây có thể nằm ngoài báo giá. Bản phác của アデッソ còn dùng chữ cũ (「差し戻し」, 「スマホの写真」).",
+   "docs": [
+    "SCD/EP09_Thong_bao_va_nen_tang_PWA/6-8_Nen_tang_PWA.md",
+    "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-06_Quy_tac_chung_cua_man_hinh.md",
+    "Phan_tich/10_Giao_dien.md"
+   ],
+   "locators": [
+    "Q&A!A160:J160 (No.160)",
+    "デザインFB!A58:K58 (SEQ 63)",
+    "デザインFB!A63:K63 (SEQ 68)"
+   ]
+  }
+ ],
+ "extra_evidence": {
+  "schedule": "EV-1399",
+  "design_fb": "EV-1400"
+ },
+ "artifact_topics": {
+  "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-4_Dang_ky_duyet_don_va_dang_nhap.md": [
+   "talentid",
+   "account",
+   "notify"
+  ],
+  "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-5_Nhan_dien_tai_nang.md": [
+   "talentid",
+   "account"
+  ],
+  "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/7-1_Xem_thong_tin_tai_nang.md": [
+   "talentid",
+   "account",
+   "admin"
+  ],
+  "SCD/EP08_Thu_phi/1-2_Loai_tai_khoan.md": [
+   "talentid",
+   "office"
+  ],
+  "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/9-1_Dang_bai_bang_tai_khoan_cong_ty.md": [
+   "talentid",
+   "notify",
+   "office"
+  ],
+  "SCD/EP03_Huan_luyen_vien_AI/3-1_Hieu_tai_nang_va_thuat_toan.md": [
+   "instr"
+  ],
+  "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-02_Cai_dat_do_quan_ly_tu_chinh.md": [
+   "instr",
+   "ngword",
+   "admin",
+   "office"
+  ],
+  "SCD/EP03_Huan_luyen_vien_AI/3-4_Tro_chuyen_voi_huan_luyen_vien_AI.md": [
+   "instr",
+   "retention"
+  ],
+  "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-3_Nhap_thong_tin_tu_ChatGPT.md": [
+   "instr"
+  ],
+  "Phan_tich/05_Quy_tac_nghiep_vu.md": [
+   "instr",
+   "retention",
+   "approval",
+   "ngword",
+   "billing"
+  ],
+  "SCD/EP05_Tu_lieu_va_video_AI/6-4_Luu_tu_lieu.md": [
+   "retention"
+  ],
+  "SCD/EP05_Tu_lieu_va_video_AI/6-3_Gui_anh_va_video.md": [
+   "retention",
+   "image"
+  ],
+  "SCD/EP05_Tu_lieu_va_video_AI/5-3_Xem_va_xu_ly_video_da_tao.md": [
+   "retention"
+  ],
+  "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/7-7_Duyet_bai_dang.md": [
+   "approval"
+  ],
+  "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/7-2_Xem_va_huy_bai_dang.md": [
+   "approval"
+  ],
+  "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-01_Bo_trang_thai.md": [
+   "approval",
+   "billing"
+  ],
+  "SCD/EP09_Thong_bao_va_nen_tang_PWA/7-4_Danh_sach_thong_bao_cho_quan_ly.md": [
+   "approval",
+   "notify"
+  ],
+  "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-05_Danh_muc_thong_bao.md": [
+   "approval",
+   "notify"
+  ],
+  "SCD/EP04_Tao_noi_dung_bai_dang/4-3_Chap_nhan_ban_nhap.md": [
+   "approval",
+   "ngword"
+  ],
+  "Phan_tich/13_Qua_gio_dang_chua_chap_nhan.md": [
+   "approval"
+  ],
+  "SCD/EP04_Tao_noi_dung_bai_dang/4-4_Phat_hien_tu_cam.md": [
+   "ngword"
+  ],
+  "SCD/EP04_Tao_noi_dung_bai_dang/6-6_Xem_truoc_bai_dang.md": [
+   "ngword",
+   "image"
+  ],
+  "SCD/EP06_Phe_duyet_va_dang_len_mang_xa_hoi/7-5_Dung_dang_tu_dong_toan_bo_hoac_tung_tai_nang.md": [
+   "ngword",
+   "admin"
+  ],
+  "SCD/EP05_Tu_lieu_va_video_AI/5-1_Tao_video.md": [
+   "image",
+   "billing"
+  ],
+  "SCD/EP08_Thu_phi/1-1_Thu_phi_thue_bao_thang.md": [
+   "billing"
+  ],
+  "SCD/EP08_Thu_phi/5-4_Dem_so_lan_tao_video_va_thu_gop_voi_phi_thang.md": [
+   "billing"
+  ],
+  "SCD/EP01_Danh_tinh_va_quyen_truy_cap/7-3_Doi_trang_thai_tai_nang.md": [
+   "billing"
+  ],
+  "SCD/EP01_Danh_tinh_va_quyen_truy_cap/6-2_Huong_dan_lan_dau_va_ket_noi_mang_xa_hoi.md": [
+   "account"
+  ],
+  "SCD/EP09_Thong_bao_va_nen_tang_PWA/6-8_Nen_tang_PWA.md": [
+   "account",
+   "tablet"
+  ],
+  "SCD/EP10_Nen_tang_chung_va_quan_tri_he_thong/C-06_Quy_tac_chung_cua_man_hinh.md": [
+   "account",
+   "admin",
+   "tablet"
+  ],
+  "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-1_Doc_thong_tin_tai_nang.md": [
+   "account"
+  ],
+  "Phan_tich/10_Giao_dien.md": [
+   "account",
+   "admin",
+   "tablet"
+  ],
+  "SCD/EP02_Thong_tin_tai_nang_va_nguon_du_lieu_cho_AI/2-4_Dang_ky_muc_tieu.md": [
+   "admin"
+  ],
+  "SCD/EP07_Ket_qua_va_phan_tich/3-10_Hien_thi_so_nguoi_theo_doi.md": [
+   "admin"
+  ],
+  "SCD/EP07_Ket_qua_va_phan_tich/6-7_So_lieu_va_muc_dat_cho_tai_nang.md": [
+   "admin"
+  ],
+  "SCD/EP07_Ket_qua_va_phan_tich/8-7_Lay_so_lieu.md": [
+   "admin"
+  ],
+  "SCD/EP07_Ket_qua_va_phan_tich/8-8_Ghi_so_lieu_vao_file.md": [
+   "admin"
+  ],
+  "SCD/EP03_Huan_luyen_vien_AI/3-5_Quan_ly_chi_phi_AI.md": [
+   "admin"
+  ],
+  "SCD/EP01_Danh_tinh_va_quyen_truy_cap/1-6_Dang_nhap_va_quyen_cua_quan_ly.md": [
+   "admin",
+   "notify"
+  ],
+  "Phan_tich/03_Vai_tro_va_phan_quyen.md": [
+   "admin"
+  ],
+  "SCD/EP09_Thong_bao_va_nen_tang_PWA/6-1_Tin_nhan_trong_ung_dung_va_thong_bao_day.md": [
+   "notify"
+  ]
+ }
+}
