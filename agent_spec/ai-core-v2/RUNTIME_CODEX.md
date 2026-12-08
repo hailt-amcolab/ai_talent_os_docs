@@ -18,11 +18,11 @@ Quy ước: **[POC]** đánh dấu tên lệnh, tên sự kiện, khóa cấu h�
 
 Bộ chạy (worker Node.js, `src/ai-codex/` đề xuất, §9) là tiến trình cha. Worker chạy **trên máy chủ** dưới PM2, bằng user hệ thống riêng `talentos-worker`, không chạy trong container (lý do ở §2.1):
 
-- Spawn app-server lúc khởi động theo cấu hình nhóm: `CODEX_TALENT_PROCS`, `CODEX_MANAGER_PROCS`, 1 tiến trình xu hướng.
+- Spawn app-server lúc khởi động theo cấu hình nhóm: `CODEX_TALENT_PROCS`, `CODEX_MANAGER_PROCS`, 1 tiến trình tìm tin.
 - Tiến trình chết thì spawn lại, có backoff. Thread đang chạy trên tiến trình đó: lượt bị đánh dấu lỗi `CODEX_PROCESS_EXITED`, có thể thử lại (§7).
 - Mỗi tiến trình có hàng đợi lệnh và bảng ánh xạ `request id → Promise`. Sự kiện được định tuyến theo `threadId`.
 - Bảng nóng: `threadId → procId, lastUsedAt`. Thread rảnh 15 phút thì gỡ khỏi RAM, hoặc đưa vào danh sách chờ khởi động lại tiến trình theo vòng.
-- Mỗi tiến trình app-server là **một container riêng** (V2-ADR-12, §2.1). Mỗi nhóm một `CODEX_HOME` riêng trên máy chủ (`/var/lib/talentos/codex/{talent,manager,trends}`), mount vào container. Các tiến trình cùng nhóm dùng chung thư mục này.
+- Mỗi tiến trình app-server là **một container riêng** (V2-ADR-12, §2.1). Mỗi nhóm một `CODEX_HOME` riêng trên máy chủ (`/var/lib/talentos/codex/{talent,manager,news}`), mount vào container. Các tiến trình cùng nhóm dùng chung thư mục này.
 - **Một thread chỉ nằm ở một tiến trình tại một lúc.** Bảng nóng là khóa: muốn mở lại thread ở tiến trình khác thì tiến trình đang giữ phải gỡ thread đó khỏi RAM, hoặc đã chết. Nếu không, hai tiến trình cùng ghi một file rollout và hai bản thread lệch nhau.
 - **[POC-05]** Nhiều app-server cùng ghi một `CODEX_HOME` (file rollout, file trạng thái, refresh token) có an toàn không. Không an toàn thì mỗi tiến trình một `CODEX_HOME` riêng (`…/talent/1`, `…/talent/2`); thread gắn cố định với tiến trình đã mở nó; tiến trình đó chết thì dựng lại thread từ Postgres (§2.2 bước 3 của KIEN_TRUC) thay vì mở lại từ đĩa.
 - `auth.json` của tài khoản ChatGPT dùng chung: **[POC]** chép cho từng `CODEX_HOME` hay dùng chung một file. Phải kiểm việc nhiều tiến trình cùng refresh token có làm hỏng phiên không (POC-05).
@@ -78,7 +78,7 @@ model = "<model chat, chọn sau POC>"
 model_reasoning_effort = "low"          # chat: thấp; tác vụ nền đặt theo từng lượt
 approval_policy = "never"               # không có người ngồi duyệt
 sandbox_mode = "read-only"              # không ghi file, không mạng từ shell
-web_search = "disabled"                 # nhóm xu hướng: "live" (+ allowed_domains nếu cần)
+web_search = "disabled"                 # tiến trình tìm tin: "live"
 model_auto_compact_token_limit = <95% giới hạn ngữ cảnh>   # lưới an toàn, xem §5
 
 [mcp_servers.talent_tools]              # cổng MCP Talent trong worker: công cụ ghi + sql_read
@@ -91,7 +91,7 @@ bearer_token_env_var = "CODEX_LOCAL_MCP_TOKEN"
 |---|---|---|---|
 | Talent | `talent_tools` (công cụ ghi + `sql_read`, [CONG_CU_VA_MA_PHIEN.md §5](CONG_CU_VA_MA_PHIEN.md#5-đường-đọc-cổng-sql-của-worker)) | `disabled` | |
 | Manager | `manager_tools` (công cụ Manager + `sql_read`) | `disabled` | Không có công cụ xác nhận |
-| Xu hướng | không có | `live` | Chỉ đọc web; kết quả trả về dạng JSON, worker tự ghi DB |
+| Tìm tin | không có | `live` | Trả JSON theo khuôn; worker ghi `daily_news`. Lệnh tìm web do OpenAI chạy, proxy vẫn chỉ mở tên miền OpenAI |
 
 Mức đặt theo tiến trình là đủ: việc tìm web đã chạy trên tiến trình riêng, và mỗi thread phải nằm trong một tiến trình mới chạy được.
 
@@ -109,7 +109,7 @@ README app-server (đọc 03/12/2026) nêu tên `thread/start`, `thread/resume`,
 | Gửi một lượt | `turn/start` (input: tin mới + dữ liệu vừa đổi) | `turnId`; khuôn JSON đầu ra cho tác vụ nền |
 | Dừng lượt (người dùng hủy, mất lease, quá giờ) | `turn/interrupt` | |
 | Chữ đang viết | thông báo delta của tin nhắn agent | qua bộ lọc bí mật (§6) → Redis pub/sub → SSE |
-| Gọi công cụ | item `mcpToolCall` bắt đầu / xong | hiện "đang lưu…"; ghi `agent_session_items`; đối chiếu nhật ký SQL |
+| Gọi công cụ | item `mcpToolCall` bắt đầu / xong | hiện "đang lưu…"; đối chiếu nhật ký SQL (`db_read_logs`). Item lời gọi công cụ không lưu Postgres |
 | Lượt xong | thông báo kết thúc lượt | trạng thái, văn bản cuối |
 | Số token | thông báo đếm token | token vào/ra **của lượt cuối**, giới hạn ngữ cảnh |
 | Hạn mức gói | `account/rateLimits/read` (README có `remainingPercent`, `resetsAt`, `spendControlReached`) | phần trăm còn lại, giờ hồi |
@@ -126,8 +126,8 @@ mức đầy = (token vào + token ra của LƯỢT VỪA CHẠY) ÷ giới hạ
 Dùng số của lượt cuối, không dùng tổng cộng dồn. Mỗi lượt Codex gửi lại cả thread, nên token vào của lượt cuối chính là kích thước thread hiện tại; cộng dồn thì đếm lặp nhiều lần.
 
 - So với ngưỡng **sau khi lượt xong**, nên Talent không phải chờ.
-- Lưu `fill_ratio` và `last_input_tokens` vào `agent_threads` ([DU_LIEU.md](DU_LIEU.md)), để lượt sau không phải tính lại.
-- ≥ 70%: xếp job `thread.summarize` vào làn nền. Job tóm tắt phần cũ hơn N tin, lưu `agent_threads.summary`.
+- Lưu `fill_ratio` và `last_input_tokens` vào `ai_conversations` ([DU_LIEU.md](DU_LIEU.md), `database-design/12` §5.2a), để lượt sau không phải tính lại.
+- ≥ 70%: xếp job `thread.summarize` vào làn nền. Job tóm tắt phần cũ hơn N tin, lưu `ai_conversations.summary`.
 - ≥ 85% **hoặc** `last_input_tokens` > `CODEX_THREAD_MAX_TOKENS` (khởi đầu 50.000; thread dài tốn hạn mức và trả lời chậm): đánh dấu `rollover_pending`. Lượt kế tiếp mở thread B gồm gói ngữ cảnh đọc mới, tóm tắt, N tin nguyên văn và việc đang dở. Thread B có mã phiên mới; mã của thread A bị xóa khỏi Redis. 15% còn lại để dự phòng lượt dài (kịch bản video).
 - Tóm tắt chưa xong lúc phải chuyển: chờ tối đa 2 giây, quá thì chuyển chỉ với N tin nguyên văn.
 - Nếu app-server không báo token: ước lượng từ số ký tự đã gửi và nhận (tiếng Nhật khoảng 1 token cho 1–1,5 ký tự) và hạ ngưỡng xuống 60% / 75%.
@@ -136,7 +136,7 @@ Dùng số của lượt cuối, không dùng tổng cộng dồn. Mỗi lượt
 
 ```typescript
 // mã giả; tên lệnh Codex là [POC]
-const c = await store.claim(eventId)                      // lease agent_runs như v1
+const c = await store.claim(eventId)                      // lease ai_runs
 const t = await threads.ensure(c)                         // §2.2 KIEN_TRUC: RAM → đĩa → dựng lại; cấp mã phiên khi mở mới
 if (t.rolloverPending) t = await threads.rollover(t)      // §5
 await store.markStarted(c, { threadId: t.id, manifest: t.manifest })
@@ -144,16 +144,16 @@ const turn = await pool.of(t).turnStart(t.codexThreadId, inputFor(c, t.sinceLast
 for await (const ev of turn.events) {
   if (ev.kind === 'delta') publish(c.runId, secretFilter.push(ev.text))  // SSE; giữ lại đuôi ngắn để bắt token bị cắt giữa hai delta
   if (ev.kind === 'tool') publish(c.runId, { tool: ev.name, phase: ev.phase })
-  if (ev.kind === 'item_done') await items.append(c, ev.item)   // agent_session_items, fence lease
+  if (ev.kind === 'message_done') await messages.append(c, ev.text)   // coach_messages / manager_ai_messages, fence lease
 }
 const done = await turn.completed
-await store.finish(c, outcomeFrom(done, c.runId), usageOf(done))   // completion_kind như v1 §2.6
+await store.finish(c, outcomeFrom(done, c.runId), usageOf(done))   // ai_runs.state + ai_usage_events
 await threads.recordFill(t, done.usage)                    // §5
 ```
 
-- **Bộ lọc bí mật:** mọi chữ trả lời, kể cả `final_text` và item lưu Postgres, đi qua bộ lọc trước khi tới người dùng. Mẫu: tiền tố token Supabase (`sbp_`), JWT (`eyJ…` dài), các trường của `auth.json` (`refresh_token`, `access_token`, `id_token`), giá trị của `CODEX_LOCAL_MCP_TOKEN`, khóa riêng PEM. Trúng mẫu thì cắt lượt bằng `turn/interrupt`, thay chữ bằng thông báo lỗi chung, ghi sự cố `SECRET_IN_OUTPUT` và báo AMCOLAB. Đây là lớp chặn theo chữ: AI bị dẫn dắt có thể mã hóa hay cắt nhỏ bí mật, nên lớp chính vẫn là tắt shell và không để secret trong container.
+- **Bộ lọc bí mật:** mọi chữ trả lời, kể cả văn bản cuối và tin lưu Postgres, đi qua bộ lọc trước khi tới người dùng. Mẫu: tiền tố token Supabase (`sbp_`), JWT (`eyJ…` dài), các trường của `auth.json` (`refresh_token`, `access_token`, `id_token`), giá trị của `CODEX_LOCAL_MCP_TOKEN`, khóa riêng PEM. Trúng mẫu thì cắt lượt bằng `turn/interrupt`, thay chữ bằng thông báo lỗi chung, ghi sự cố `SECRET_IN_OUTPUT` và báo AMCOLAB. Đây là lớp chặn theo chữ: AI bị dẫn dắt có thể mã hóa hay cắt nhỏ bí mật, nên lớp chính vẫn là tắt shell và không để secret trong container.
 - Heartbeat 5 giây gia hạn lease và đọc `cancel_requested_at`. Có yêu cầu hủy thì gửi `turn/interrupt`.
-- Lời model nói "đã lưu" không bao giờ là bằng chứng. `final_text` khi có lệnh được dựng từ `business_commands` / `business_proposals` theo `run_id`, như v1.
+- Lời model nói "đã lưu" không bao giờ là bằng chứng. Khi có lệnh, văn bản xác nhận dựng từ kết quả `domain_operations` / `business_proposals` theo `ai_run_id`.
 - Cổng MCP biết `run_id` qua Redis: lúc gửi lượt, bộ chạy ghi `aic:thread-run:<threadId> = runId` (TTL 10 phút) để lệnh ghi gắn được `run_id`.
 
 ## 7. Lỗi và phục hồi
@@ -176,10 +176,10 @@ Phục hồi ở mức lượt, như v1 ADR-07. Lệnh nghiệp vụ được b�
 
 V1 gọi Responses API một lần (`runTask`). V2 không có API key, nên mỗi tác vụ là **một lượt trên một thread riêng** của Codex:
 
-- `ai_task_runs`, operation, outbox, lease theo `task_key`: giữ như v1 ([v1 Runtime §3.1](../ai-core/AI_RUNTIME_DESIGN.md#31-hợp-đồng-chung)).
+- Mỗi tác vụ là một dòng `ai_runs` (`kind` = loại tác vụ) trên một `ai_conversations` `kind='task'`, kèm operation + outbox + lease (`database-design/12` §5.2).
 - Lượt gửi kèm khuôn JSON đầu ra **[POC]**. Không ép được thì prompt yêu cầu chỉ trả JSON, và service kiểm bằng zod.
 - Thread riêng không có MCP ghi. Kết quả nghiệp vụ do **service của module** ghi trong giao dịch kết thúc task.
-- Danh sách tác vụ giữ theo v1 §3.2 (`daily_topics`, `daily_trends`, `caption`, `ng_check`, `post_time`, `daily_review`, `weekly_review`, `challenge_suggest`, `video_script`, `instruction_sandbox`…). Riêng `daily_topics` chạy như lượt đầu của thread ngày ([KIEN_TRUC.md §10.4](KIEN_TRUC.md#104-chủ-đề-đầu-ngày)). `daily_trends` chạy trên tiến trình xu hướng, **mỗi danh mục một lần**.
+- Danh sách tác vụ = giá trị `ai_runs.kind` ở `database-design/12` §5.2 (`daily_news`, `daily_themes`, `post_draft`, `ng_check`, `ng_rewrite`, `post_time`, `review`, `video_script`, `instruction_test`, `media_analysis`, `conversation_summary`, `escalation_detect`). Riêng `daily_themes` chạy như lượt đầu của thread ngày ([KIEN_TRUC.md §10.4](KIEN_TRUC.md#104-chủ-đề-đầu-ngày)). `daily_news` chạy trên tiến trình tìm tin, **một lượt mỗi ngày** cho mọi カテゴリー và nhóm chung; JSON trả về chia theo nhóm, worker ghi mỗi nhóm một dòng `daily_news`. Đề xuất チャレンジ chờ CR (12 §12).
 - `media_analysis` cần đưa ảnh vào lượt **[POC]**: Codex có nhận ảnh qua URL ký ngắn hạn hay chỉ file cục bộ.
 
 ## 9. Cấu trúc mã đề xuất

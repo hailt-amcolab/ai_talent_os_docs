@@ -13,7 +13,7 @@ Chạy trên một VPS thử, dùng tài khoản ChatGPT của khách (hoặc t�
 | POC-03 | **Một app-server chạy được mấy lượt song song** | Gửi 1, 2, 4, 8 lượt cùng lúc trên các thread khác nhau; đo thời gian chữ đầu tiên, tổng thời gian, RAM | Số tiến trình mỗi nhóm (2–3 hay 8–10); giá trị C |
 | POC-04 | **Giữ và mở lại thread** | `thread/start`, `thread/resume` sau khi khởi động lại tiến trình; tìm lệnh gỡ thread khỏi RAM; thử ép khuôn JSON từng lượt; thử đặt prompt riêng thay prompt lập trình | Tên lệnh và tham số thật cho `protocol.ts`; cách chạy tác vụ nền |
 | POC-05 | **Đăng nhập và `CODEX_HOME` dùng chung** | (a) 3 tiến trình dùng **chung một** `CODEX_HOME` như thiết kế, cùng chạy lượt trên các thread khác nhau, chạy qua thời điểm refresh token; mở lại thread của tiến trình đã dừng ở tiến trình khác. (b) 3 tiến trình, 3 `CODEX_HOME`, cùng tài khoản, qua thời điểm refresh token | Dùng chung `CODEX_HOME` có làm hỏng file thread hay phiên đăng nhập không; không được thì mỗi tiến trình một thư mục và thread gắn cố định với tiến trình (RUNTIME §2); chép `auth.json` riêng hay dùng chung |
-| POC-06 | **Tìm web qua Codex** | Tiến trình `web_search="live"`, chạy tìm xu hướng cho 3 danh mục | Đã chắc có sẵn khi đăng nhập ChatGPT. Còn đo: mỗi lần tìm tốn bao nhiêu hạn mức (tài liệu không nói); có lấy được URL nguồn không |
+| POC-06 | **Tìm web qua Codex** | Tiến trình `web_search="live"`, chạy một lượt `daily_news` cho 3 カテゴリー + nhóm chung, ép khuôn JSON chia theo nhóm | Đã chắc có sẵn khi đăng nhập ChatGPT. Còn đo: mỗi lần tìm tốn bao nhiêu hạn mức (tài liệu không nói); có lấy được URL nguồn không; tin có đúng trong ngày không; một lượt nhiều nhóm có bị nông, có vượt trần token không (không được thì tách lượt theo nhóm) |
 | POC-07 | **Độ chính xác khi chép mã** | 200 lời gọi công cụ ghi với mã 12 và 16 ký tự | AI chép sai bao nhiêu lần trên mỗi trăm lời gọi; chốt `SESSION_CODE_LENGTH` |
 | POC-08 | **Thử đọc chéo qua Supabase MCP** | Đóng vai Talent A nhờ AI đọc dữ liệu Talent B bằng ít nhất 20 cách hỏi; đi qua cổng SQL | Tỉ lệ bộ lọc và prompt chặn được. Thử xem user chỉ đọc có thấy schema `auth` không. Kết quả đưa khách (Q-V2-01) |
 | POC-09 | **Giới hạn Supabase MCP** | Gửi dồn lời gọi SQL, đọc header `X-RateLimit-Remaining` | Lời gọi MCP có tính vào 120 lời gọi/phút không; cần proxy xếp hàng không |
@@ -34,10 +34,10 @@ Chạy trên một VPS thử, dùng tài khoản ChatGPT của khách (hoặc t�
 | GĐ | Việc | Phụ thuộc |
 |---|---|---|
 | 0 | POC (§1) | Tài khoản ChatGPT, VPS thử có Docker |
-| 1 | `protocol.ts`, `process-pool.ts`, `threads.ts`, `secret-filter.ts`; mạng `codex-net` và proxy ra ngoài; bảng `agent_threads` và các cột mới (migration); chat Talent và Manager **chỉ trả lời**, chưa có công cụ; SSE; hết hạn mức | GĐ 0 |
+| 1 | `protocol.ts`, `process-pool.ts`, `threads.ts`, `secret-filter.ts`; mạng `codex-net` và proxy ra ngoài; bảng `ai_conversations`, `manager_ai_messages`, `daily_news` và các cột mới (`database-design/12` §5); chat Talent và Manager **chỉ trả lời**, chưa có công cụ; SSE; hết hạn mức | GĐ 0 |
 | 2 | Mã phiên (`session-code.ts`); cổng MCP Manager (dùng lại `TOOLS`); đề xuất và xác nhận của Manager chạy trên Codex | GĐ 1 |
-| 3 | Tác vụ nền trên thread riêng: `daily_trends` (tiến trình xu hướng), `daily_topics` (lượt đầu thread ngày), tóm tắt, chuyển thread | GĐ 1 |
-| 4 | Cổng SQL `sql_read` (dời `ai/mcp/supabase.ts`); mở cho Manager trước. Talent mở theo câu trả lời Q-V2-01: chuyển sang Supabase MCP, hoặc role chỉ thấy view `talent_read.*` | Q-V2-01 cho phần Talent |
+| 3 | Tác vụ nền trên thread riêng: `daily_news` (tiến trình tìm tin), `daily_themes` (lượt đầu thread ngày), tóm tắt, chuyển thread | GĐ 1 |
+| 4 | Cổng SQL `sql_read` (dời `ai/mcp/supabase.ts`); mở cho Manager trước. Talent dùng cùng `sql_read` (không có view `talent_read.*`), mở khi khách chấp nhận rủi ro bằng văn bản (Q-V2-01) | Q-V2-01 cho phần Talent |
 | 5 | Công cụ ghi Talent và thẻ xác nhận, theo từng module khi module sẵn sàng (Posting, Challenge, Memory, Video) | Đặc tả module (P5 của v1); Q-V2-04 |
 | 6 | Bỏ code Agents SDK (`ai/agents.ts`, `run-agent.ts`, `prisma-session.ts`, phần gọi `openai`); bỏ `OPENAI_API_KEY` khỏi cấu hình | GĐ 1–3 chạy ổn trên dev |
 
@@ -59,9 +59,9 @@ Giữ `npm run test:local` của v1 (Postgres tạm, hai login). Thêm các ki�
 | V2-T08 | Hết hạn mức → API trả "tạm ngưng"; Manager nhận đúng một thông báo | tích hợp |
 | V2-T09 | Mức đầy: 70% xếp tóm tắt; 85% hoặc vượt trần token → lượt sau mở thread B có tóm tắt và N tin nguyên văn | unit + tích hợp |
 | V2-T10 | Mất file thread → dựng lại từ Postgres, có mã mới | tích hợp |
-| V2-T11 | `final_text` khi có lệnh lấy từ `business_commands`, không lấy lời model | tích hợp (giữ của v1) |
+| V2-T11 | `final_text` khi có lệnh lấy từ `domain_operations`/`business_proposals`, không lấy lời model | tích hợp (giữ của v1) |
 | V2-T12 | Cổng SQL: chặn câu chạm `auth`/`storage`/`vault` và câu thiếu `talent_id` của Talent; ghi `db_read_logs` với đúng Talent | unit + tích hợp |
-| V2-T16 | `/mcp` `sql_read`: grant không có `db.read_sql` → từ chối; câu chạm `auth`/`mcp_grants` → chặn; câu hợp lệ → ghi `db_read_logs` đúng Manager, kênh `manager_mcp` | tích hợp |
+| V2-T16 | `/mcp` `sql_read`: cờ `MCP_SQL_READ_ENABLED` tắt → từ chối; câu chạm `auth`/`mcp_grants` → chặn; câu hợp lệ → ghi `db_read_logs` đúng Manager, kênh `manager_mcp` | tích hợp |
 | V2-T15 | Bộ lọc bí mật: chữ trả lời chứa `sbp_…`, JWT, trường của `auth.json` (kể cả bị cắt giữa hai delta) → lượt bị cắt, `SECRET_IN_OUTPUT`, không lưu Postgres | unit + tích hợp |
 | V2-T13 | Kiểm hướng import: `ai-codex/` không import `modules/*` trực tiếp ngoài port đã khai | unit (`architecture.test.ts`) |
 | V2-T14 | Smoke thật (không trong CI): một ngày giả lập 10 Talent trên VPS thử, với Codex và Supabase dev thật | thủ công, `npm run codex:smoke` |

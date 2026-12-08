@@ -2,7 +2,7 @@
 
 ## 1. Phạm vi và nguồn
 
-- **BE thật:** repo `ai-talent-os-be`, nhánh `main`, commit `6c84a27` (merge PR #59, 07/12/2026). Có 10 migration trong `prisma/migrations/` (`20261201000000_base_security` … `20261207000000_login_identifier_principal_kind`) và **19 bảng**. Bản đọc là clone ở `/home/legion/works/ai-talent-os-be`; bản clone trong thư mục repo này (`ai-talent-os-be/`) còn dừng ở ngày 01/12.
+- **BE thật:** repo `ai-talent-os-be`, nhánh `main`, commit `6c84a27` (merge PR #59, 07/12/2026). Có 10 migration trong `prisma/migrations/` (`20261201000000_base_security` … `20261207000000_login_identifier_principal_kind`) và **19 bảng**. Bản đọc là clone ở máy khác (`/home/legion/works/ai-talent-os-be`). Ngày 08/12 đã fetch clone đặt cạnh repo này trên máy `amcolab` (`works/ai-talent-os-be/`): `origin/main` = `6c84a27`, có đủ 10 migration. Đọc migration `20261207000000_login_identifier_principal_kind` bằng `git show origin/main:…`: cột `principal_kind`, FK kép tới `auth_principals`, UNIQUE (`email_hash`, `principal_kind`) khớp `05_data_dictionary.md`; `src/control/email.ts` đã đổi danh sách ràng buộc sang `auth_login_identifiers_email_hash_principal_kind_key`. Thư mục làm việc của clone đó chưa cập nhật (`git pull` dừng vì có thay đổi chưa commit của người dùng máy đó, không động vào).
 - **Tài liệu đem so:**
   - `05_data_dictionary.md`: từ điển sinh từ catalog DB demo `apps/api`, bản 30/11;
   - `04_database_schema.md` §2–§4;
@@ -167,7 +167,7 @@ Ký hiệu đánh giá:
 | 5 | `activity_logs`: quy ước ghi kết quả xử lý (cột `result` hoặc khóa cố định trong `metadata`) | Tech Lead quyết, BE làm | Vừa |
 | 6 | UNIQUE `auth_challenges.provider_challenge_id`, `auth_mfa_enrollments.factor_id`; hai CHECK của `auth_session_registry`; CHECK `endpoint` https | BE | Thấp |
 | 7 | Trigger chỉ thêm cho `activity_logs`, `manager_view_logs` | Tech Lead quyết | Thấp |
-| 8 | Sửa tài liệu theo BE: sinh lại 05 từ migration của `ai-talent-os-be` bằng `gen_tu_dien.py` (script hiện chạy migration `apps/api`, phải đổi đường dẫn và bootstrap schema `auth`); viết lại 04 §2–§3 theo 10 migration của BE; trong 10 đánh dấu `talent_manager_assignments`, `talent_status_events`, `email_deliveries` là đã làm (và theo BE); 01 BR-03 theo CHECK mới; 04 P-21, P-29 đã làm | Đội tài liệu (repo này) | **Đã làm 08/12** |
+| 8 | Sửa tài liệu theo BE: sinh lại 05 từ migration của `ai-talent-os-be` bằng `gen_tu_dien.py`; viết lại 04 §2–§3 theo 10 migration của BE; trong 10 đánh dấu `talent_manager_assignments`, `talent_status_events`, `email_deliveries` là đã làm (và theo BE); 01 BR-03 theo CHECK mới; 04 P-21, P-29 đã làm | Đội tài liệu (repo này) | **Đã làm 08/12** |
 | 9 | Từ nay gửi Dexxa cả các đề xuất đích của 10 cho Story liên quan, hoặc ghi rõ 10 chỉ là tham khảo, để tránh N1 lặp lại ở Sprint 2–7 | Tech Lead | Vừa |
 
 Mục 1–7 là thay đổi trong repo Dexxa: chỉ đề xuất ở đây, phải tạo task qua Dona, không sửa trực tiếp.
@@ -188,6 +188,7 @@ Nguyên tắc chọn:
 | Talent thường không bắt buộc `birth_date`; `display_name` có thể rỗng | **Sửa BE** (CHECK rẻ, dữ liệu đơn đã có ngày sinh NOT NULL) | Cùng task trên |
 | UNIQUE `provider_challenge_id`, `factor_id`; hai CHECK của sổ phiên; `attempts >= 0` | **Sửa BE**, ưu tiên thấp | Cùng task trên |
 | `activity_logs` không có kết quả xử lý | **Sửa BE**: thêm cột `result` cho phép NULL (QUY_TAC §3: trạng thái không để trong JSON) | Cùng task trên, sau khi Tech Lead đồng ý |
+| Trigger "talent luôn có người phụ trách" chặn「担当なし」(OI-238) | Chưa sửa: OI-238 là quyết định nội bộ, khách chưa xác nhận; Q&A表 No.88 ghi mỗi talent một manager phụ trách, No.88 ① / No.138 bắt buộc chuyển talent khi vô hiệu manager. Xem 12 §3 C-4 | Trước US-12, sau khi PM xác nhận với khách |
 | `outbox_events` không có `generation` | Sửa BE **khi làm** đăng bài, Upload-Post (nguyên tắc 4) | S5 |
 | `domain_operations` không có người thực hiện, chủ thể | Sửa BE **khi làm** lệnh qua AI (Control Plane) | S3 |
 | CHECK `endpoint` https của push | Sửa BE khi làm gửi push | S7 |
@@ -205,7 +206,7 @@ Nguyên tắc chọn:
 
 Hiện Dexxa chỉ đọc 6 file Drive do Tech Lead cấp (`S1-README.md`) và tài liệu nền FD-DATA của chính họ. database-design 01–10 không nằm trong luồng đó, nên dù sửa đúng họ cũng không đọc. Cần bốn thứ:
 
-1. **Một bản database-design đã khớp BE** (đã làm 08/12: 05 sinh lại, 01/02/03/04/10 và QUY_TAC §2/§9/§11 đã sửa; thiết kế đầy đủ ở `12_schema_hoan_chinh.md`). Nếu đưa bản hiện tại, Dexxa sẽ làm theo schema demo. Việc cần làm: sinh lại 05 từ 10 migration của `ai-talent-os-be` (đổi đường dẫn trong `gen_tu_dien.py`); viết lại 04 §2–§3; sửa 10 và 01 theo bảng ở mục 6.
+1. **Một bản database-design đã khớp BE** (đã làm 08/12: 05 sinh lại, 01/02/03/04/10 và QUY_TAC §2/§9/§11 đã sửa; thiết kế đầy đủ ở `12_schema_hoan_chinh.md`). Bản trước 08/12 theo schema demo, không được gửi.
 2. **Thiết kế đích theo Sprint, đánh số theo ID của Dexxa.** Mỗi bảng chưa có trong BE ghi: Sprint (S2…S7), Story (US-xx), 機能番号 (số chức năng) n-m, mã BR/AC của `Schedule_List scope.xlsx`; bỏ cột của luồng chưa làm. **Gấp nhất là bảng của S2 đang chạy (07–11/12)**: category, membership, hồ sơ và chỉ thị AI có phiên bản, mục tiêu follower (US-07…US-14). Bảng của các Sprint sau làm trước khi Sprint đó bắt đầu.
 3. **Đưa vào đúng kênh của Dexxa.** Tech Lead tải lên Drive như các file SRC-* khác, đặt mã (ví dụ SRC-DB-DESIGN). Sau đó qua Dona giao DexxaTech: thêm vào bảng "Nguồn đã đọc" của `S1-README.md` và ghi vào FD-DATA quy tắc "bảng mới theo SRC-DB-DESIGN; lệch thì ghi lý do và báo Tech Lead". Repo này không được sửa `ai-talent-os-docs` trực tiếp.
 4. **Vòng phản hồi một chiều.** Mỗi khi migration mới merge vào BE hoặc Tech Lead chốt một thay đổi schema trên Dona, repo này cập nhật database-design trong tuần đó. Có thể dùng chính cách đối chiếu của báo cáo này: so bảng và cột từ migration với 05. Nếu không có vòng này, tài liệu sẽ lệch lại sau 1–2 Sprint như lần này.

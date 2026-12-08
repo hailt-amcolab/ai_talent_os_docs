@@ -375,8 +375,8 @@ def main():
     print('# 05. Từ điển dữ liệu\n')
     print('> **Trạng thái 08/12/2026:** từ điển các bảng **đã có trong DB thật**, **sinh tự động** từ catalog sau khi chạy đủ migration của repo BE '
           '`ai-talent-os-be` (commit `6c84a27`, 10 migration; script `gen_tu_dien.py`; sửa mô tả trong script rồi chạy lại, đừng sửa tay phần bảng). '
-          'Bản trước (30/11) sinh từ DB demo `apps/api` và đã bị thay. Bảng chưa có trong BE: thiết kế đích ở `12_schema_hoan_chinh.md`. '
-          'Đối chiếu và các điểm BE còn thiếu: `11_doi_chieu_schema_BE_2026-12-08.md`. Cột "Yêu cầu" dùng mã ở `01_confirmed_requirements.md` hoặc mã Spec của Dexxa; "KT" là cột kỹ thuật.\n')
+          'Bảng chưa có trong BE: thiết kế đích ở `12_schema_hoan_chinh.md`. '
+          'Các điểm BE còn thiếu: `12_schema_hoan_chinh.md` §3. Cột "Yêu cầu" dùng mã ở `01_confirmed_requirements.md` hoặc mã Spec của Dexxa; "KT" là cột kỹ thuật.\n')
     print('Viết tắt: PK khóa chính, FK khóa ngoại (mọi khóa ngoại là ON DELETE RESTRICT trừ khi DDL ghi khác), FK kép = khóa ngoại nhiều cột '
           '(thường là `id` + `talent_id` để bảo đảm cùng chủ), UQ duy nhất, CK CHECK. "Quyền runtime" là quyền của nhóm `talent_runtime` '
           '(LOGIN `talent_api` của BE). "**Chặn ghi**" = trigger `reject_deferred_write` từ chối INSERT/UPDATE/DELETE (SQLSTATE 55000). '

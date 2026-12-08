@@ -65,14 +65,18 @@ Talent đọc bằng SQL qua `sql_read` (§5). Các công cụ đọc của v1 (
 
 | Talent nhờ | Công cụ | Tham số chính | Cách chạy | Trạng thái |
 |---|---|---|---|---|
-| Lưu bài AI vừa viết | `draft_create` | `topicRef?, caption, hashtags[], shotList[], script?` | Chạy ngay (mức 2) | Chờ module Posting |
+| Chọn một trong 3 chủ đề sáng nay khi Talent nói trong chat (cùng việc với nút「選ぶ」ở T-09) | `theme_choose` | `suggestionId` | Chạy ngay; ghi `theme_suggestions.selected_at` (mỗi lần đề xuất chọn tối đa một) | `database-design/12` §6.2 |
+| Lưu bài AI vừa viết | `draft_create` | `topicRef?, assetIds?, caption, hashtags[], shotList[], script?` | Chạy ngay (mức 2) | Chờ module Posting |
 | Sửa nháp | `draft_revise` | `draftId, expectedVersion, patch` | Chạy ngay | Chờ Posting; tối đa 2 lần viết lại AI ([KS] 確認28) do module kiểm |
 | Chọn chủ đề cho kỳ đăng tự động | `autopost_set_theme` | `periodId, expectedVersion, theme` | Chạy ngay | QA No.70/83 còn mở |
-| Trả lời thử thách nhỏ | `challenge_respond` | `challengeId, response` | Chạy ngay | Chờ module Challenge (QA72) |
-| Ghi nhớ điều Talent kể | `memory_note` | `kind, text, source` | Chạy ngay; chỉ thêm, không ghi đè; nhãn "AI suy luận" | Chờ module Coach & Personalization |
+| Trả lời thử thách nhỏ | `challenge_respond` | `challengeId, response` | Chạy ngay | チャレンジ còn là CR (QA72, `database-design/12` §12): chưa làm |
+| Ghi nhớ điều Talent kể | `memory_note` | `kind, text, source` | Chạy ngay; thêm một mục vào file `talents/<id>/memories.md`, không ghi đè; nhãn「AI の推測」 | `database-design/12` §10 |
+| Đọc file của mình (hồ sơ, chỉ thị, ghi nhớ, ghi chú) | `file_read` | `path` | Chỉ đọc; cổng chỉ cho `talents/<talent_id của mã phiên>/…` và `instructions/…` | `database-design/12` §5.5 |
 | Lưu ý tưởng, kịch bản video | `video_idea_draft` | `topicRef?, assetIds?, script` | Chạy ngay; chưa tính phí | Chờ module Video |
-| Đặt, dời, hủy lịch đăng bài của mình | `schedule_change` | `draftId\|postId, expectedVersion, action: set\|move\|cancel, at?, sns?` | **Tạo thẻ xác nhận** (§4) | Đề xuất của team 27/11, chưa hỏi khách (Q-V2-04) |
+| Đặt, dời, hủy lịch đăng bài của mình | `schedule_change` | `draftId\|postId, expectedVersion, action: set\|move\|cancel, at?, sns?, requestApproval?` | **Tạo thẻ xác nhận** (§4) | Đề xuất của team 27/11, chưa hỏi khách (Q-V2-04) |
 | Đăng ngay | `post_publish_now` | `draftId, expectedVersion, sns[]` | **Tạo thẻ xác nhận** (§4) | Như trên |
+
+`requestApproval`: Talent đánh dấu bài công việc để nhờ Manager duyệt, như ô「承認の依頼」ở màn bản nháp (要件定義書 24/11 mục 5-1 và màn bản nháp ❼: 「仕事に関わる投稿かどうかは、タレントが判断する」). AI chỉ đặt khi Talent nói rõ, không tự phân loại. Kiểm của màn hình (từ cấm, tài khoản SNS…) vẫn chạy như §4.
 
 Không có công cụ cho các việc sau:
 - **Talent kể chuyện sức khỏe, muốn nghỉ:** thread riêng ở làn nền tự phát hiện và báo Manager phụ trách (SCD 3-3).
@@ -82,16 +86,21 @@ Không có công cụ cho các việc sau:
 
 ### 3.2. Manager
 
-Dùng lại `TOOLS` của v1 (`ai/tools/index.ts`) với kênh `manager_ui`. Khác v1 ở hai chỗ: thêm tham số `sessionCode`, và actor lấy từ mã phiên thay vì `RunContext`.
+Dùng lại `TOOLS` của v1 (`ai/tools/index.ts`) với kênh `manager_chat` (M-17). Khác v1 ở hai chỗ: thêm tham số `sessionCode`, và actor lấy từ mã phiên thay vì `RunContext`.
 
 | Công cụ | Gọi vào | Ghi? |
 |---|---|---|
 | `talent_search {sessionCode, query, limit?}` | `registry.searchTalents` | Không |
 | `sql_read {sessionCode, query}` | Cổng SQL (§5), không buộc điều kiện `talent_id` | Không |
 | `context_read {sessionCode, talentId, sections[]}` | `coachConfig.readContext` (ghi `manager_view_logs`) | Không |
-| `instruction_history {sessionCode, instructionId, limit?}` | `coachConfig.instructionHistory` | Không |
-| `profile_prepare {sessionCode, talentId, expectedVersion, patch}` | `proposals.prepare('talent_profile.update')` | Chỉ tạo đề xuất |
-| `instruction_prepare {sessionCode, scope, situation, expectedVersion, change}` | `proposals.prepare('ai_instruction.write')` | Chỉ tạo đề xuất; category trả `FEATURE_NOT_READY` |
+| `file_read {sessionCode, path}` | Đọc file trên Storage: `talents/…`, `instructions/…` (ghi `manager_view_logs` khi là file của talent) | Không |
+| `instruction_history {sessionCode, instructionId, limit?}` | `activity_logs` `ai_instruction.*` + các file `v<n>.md` | Không |
+| `profile_prepare {sessionCode, talentId, expectedVersion, patch}` | `proposals.prepare('talent_profile.update')`; xác nhận thì ghi file `profile/v<n+1>.json`. Thông tin ngoài 5 ô (QA No.92) thêm vào ô `profile` | Chỉ tạo đề xuất |
+| `instruction_prepare {sessionCode, scope, scopeId?, expectedVersion, action, text?}` | `proposals.prepare('ai_instruction.write')`; `scope` = `global`/`category`/`talent` như `ai_instructions.scope`; `action` = `write` (bản mới, `text` ≤ 1.000 ký tự) / `revert` (quay về bản cũ, M-16「前の版に戻す」) / `enable` / `disable` (M-15「使う・使わない」); `write` và `revert` ghi file `v<n+1>.md` | Chỉ tạo đề xuất |
+
+Trong `/mcp` (ChatGPT, bản 1.4 ngày 08/12/2026) dùng cùng phần lõi nhưng khác ở hai chỗ: danh tính lấy từ token OAuth và `mcp_grants`, không có `sessionCode`; hai công cụ ghi là `profile_update`, `instruction_update`, chạy ngay sau khi Manager đồng ý trong hộp xác nhận của ChatGPT (kiểm `expectedVersion`), không tạo đề xuất (`chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md` §6, §7).
+
+Không có công cụ cho: thử chỉ thị (「試してみる」ở M-16 là nút trên màn, chạy `ai_runs.kind = 'instruction_test'`); đặt mục tiêu follower; duyệt bài; dừng đăng tự động; gửi tin cho Talent. Các việc này làm trên màn quản lý.
 
 Với Manager, `talentId` là tham số bình thường: Manager được xem mọi Talent (QA No.7). Mã phiên chỉ chứng minh **ai là Manager**. Không có công cụ xác nhận; Manager xác nhận trên màn quản lý như v1 (ADR-04).
 
@@ -99,10 +108,10 @@ Với Manager, `talentId` là tham số bình thường: Manager được xem m�
 
 `schedule_change` và `post_publish_now` không chạy ngay. Lý do: mã phiên chỉ chứng minh lời gọi là của Hana, không chứng minh Hana muốn đăng. AI còn có thể bị nội dung lạ điều khiển, như kết quả tìm web hay caption.
 
-- Dùng lại `business_proposals` của Control Plane với `channel='talent'` và hai loại lệnh mới `post.schedule_change`, `post.publish_now` ([DU_LIEU.md §1](DU_LIEU.md#1-postgres-đề-xuất-chưa-có-migration)). Không tạo bảng mới.
-- Đề xuất ghi cố định: bài, `draftId` + **phiên bản**, giờ, danh sách SNS (`before`/`patch` bất biến, `payload_hash`). Hạn dùng 10 phút.
+- Dùng lại `business_proposals` của Control Plane với `channel='talent_chat'` và hai loại lệnh `post.schedule_change`, `post.publish_now` ([DU_LIEU.md §1](DU_LIEU.md#1-postgres), `database-design/12` §5.4). Không tạo bảng mới.
+- Đề xuất ghi cố định: bài, `draftId` + **phiên bản**, giờ, danh sách SNS (`base_version` + `patch` bất biến, `payload_hash`). Hạn dùng 10 phút.
 - App hiện thẻ trong khung chat (FE đã có thẻ đề xuất ở `/pwa/coach`).
-- Talent bấm → `POST /api/v1/me/proposals/{id}/confirm` (mới; cần principal Talent thật và `requestKey`). Control Plane xác nhận và chạy trong một giao dịch, CAS theo phiên bản nháp. Nháp đã đổi thì `conflicted`, và Talent phải nhờ lại.
+- Talent bấm → `POST /api/v1/me/proposals/{id}/confirm` (mới; cần principal Talent thật; bấm lại không chạy lần hai nhờ `domain_operations` khóa `proposal.confirm:<id>`). Control Plane xác nhận và chạy trong một giao dịch, CAS theo phiên bản nháp. Nháp đã đổi thì `conflicted`, và Talent phải nhờ lại.
 - Talent bấm "không" → `rejected`. Thẻ quá hạn → `expired`.
 - Mọi kiểm của màn hình vẫn chạy như khi bấm trên màn hình: nội dung, từ cấm, duyệt của Manager, tài khoản SNS, trạng thái Talent. Lệnh từ chat không được đi đường tắt.
 - Không tự đăng lại bài lỗi (YK3 đoạn 387).
@@ -130,8 +139,8 @@ Manager dùng cùng cổng SQL: lọc `auth`/`storage`/`vault`, ghi nhật ký, 
 Quyết định của team ngày 03/12/2026: ChatGPT của Manager cũng đọc được toàn bộ dữ liệu bằng SQL. Chọn cách ít công nhất: không tạo view hay role mới, dùng lại chính cổng SQL ở trên.
 
 - Thêm công cụ `sql_read {query}` vào máy chủ MCP `/mcp` (`src/mcp/`). Không có `sessionCode`: danh tính Manager lấy từ token OAuth của `/mcp` và grant trong `app_private.mcp_grants`, như các công cụ khác của `/mcp`.
-- Công cụ gọi cùng phần lõi với `sql_read` của cổng Manager (`mcp-gateway/sql-read.ts`): chặn câu không phải `SELECT`/`WITH`, chặn `auth`, `storage`, `vault`, `app_private.auth_*`, `idempotency_requests`, `mcp_grants`; cắt số dòng trả về; ghi `db_read_logs` với `actor_kind='manager'`, kênh `manager_mcp`.
-- Grant phải có quyền riêng `db.read_sql`, Manager không tự có. Thu hồi grant là tắt ngay.
+- Công cụ gọi cùng phần lõi với `sql_read` của cổng Manager (`mcp-gateway/sql-read.ts`): chặn câu không phải `SELECT`/`WITH`, chặn `auth`, `storage`, `vault`, `app_private.auth_*`, `password_reset_requests`, `mcp_grants`, `db_read_logs` (`database-design/12` §5.5); cắt số dòng trả về; ghi `db_read_logs` với `actor_kind='manager'`, kênh `manager_mcp`.
+- Bật chung cho mọi Manager bằng cờ `MCP_SQL_READ_ENABLED` (bản 1.4 bỏ danh sách quyền theo kết nối). Tắt cờ là tắt ngay.
 - Dùng chung token Supabase và giới hạn 120 lời gọi/phút với AIコーチ (§5.4), nên cổng xếp hàng chung.
 
 Giới hạn còn lại, phải nói với khách:
@@ -140,9 +149,9 @@ Giới hạn còn lại, phải nói với khách:
 - Câu SQL tự do không gắn chắc được với "đã xem talent nào", nên `manager_view_logs` (QA No.7) chỉ ghi được khi kết quả có cột `talent_id`; phần còn lại chỉ có trong `db_read_logs`.
 - Trang khách mục 4 và `agent_spec/chatgpt-mcp-spec/` hiện ghi "ChatGPT không có SQL". Đây là đổi so với điều đã trình khách, cần khách đồng ý trước khi mở trên dữ liệu thật.
 
-### 5.3. Muốn chặn thật
+### 5.3. Giới hạn của cách chặn
 
-Bộ lọc chữ chỉ giảm rủi ro. Muốn DB bảo đảm Talent chỉ đọc dữ liệu của mình thì đổi phần chuyển tiếp của `sql_read`: thay vì gửi sang Supabase MCP, cổng chạy câu SQL bằng role chỉ thấy view `talent_read.*`, lọc theo Talent mà mã phiên trỏ tới (Bảo mật §2, phương án (b) của khách). Công cụ và prompt giữ nguyên; chỉ đổi phía sau cổng.
+Bộ lọc chữ chỉ giảm rủi ro, DB không bảo đảm Talent chỉ đọc dữ liệu của mình. Thiết kế v2 chốt AI đọc mọi bảng nghiệp vụ qua `sql_read` (V2-ADR-07), không dựng view `talent_read.*` hay role riêng (`database-design/12` §5.5). Vì vậy khách phải chấp nhận rủi ro này bằng văn bản (Bảo mật §2, Q-V2-01).
 
 ### 5.4. Giới hạn tần suất
 

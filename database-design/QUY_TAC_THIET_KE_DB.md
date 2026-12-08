@@ -1,6 +1,6 @@
 # Quy tắc thiết kế DB — AI育成OS (hệ điều hành đào tạo tài năng bằng AI)
 
-> **Trạng thái 30/11/2026:** bộ quy tắc duy nhất để agent thiết kế và viết migration cho DB thật. Không có bảng demo/test; OneDrive đã bỏ (khách chốt 02/12/2026), ảnh và video nằm ở Supabase Storage. Đường dẫn mã tính từ gốc repo BE (`ai-talent-os-be`); cách dựng lớp DB và Auth ở `supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md` §5.
+> **Trạng thái 08/12/2026** (bản đầu 30/11; 08/12 sửa §2, §9, §11 theo DB thật của BE): bộ quy tắc duy nhất để agent thiết kế và viết migration cho DB thật. Không có bảng demo/test, trừ ngoại lệ đã được Tech Lead duyệt ở §9. OneDrive đã bỏ (khách chốt ở họp 02/12/2026), ảnh và video nằm ở Supabase Storage. Thiết kế bảng: `12_schema_hoan_chinh.md`. Đường dẫn mã tính từ gốc repo BE (`ai-talent-os-be`); cách dựng lớp DB và Auth ở `supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md` §5.
 
 Ký hiệu: **Phải** = bắt buộc; **Không** = cấm; **Nên** = mặc định, đổi được nếu có lý do ghi lại.
 
@@ -57,10 +57,10 @@ if (n !== 1) throw new AppError('VERSION_CONFLICT', 409)
 - `talent_runtime`: GRANT tường minh từng bảng + policy `USING (true)`. RLS không tự lọc theo Talent, nên service **phải** lấy chủ sở hữu từ phiên đã xác thực và kiểm owner ở mọi truy vấn; FK kép là lớp chặn thứ hai.
 - Bảng log/nhật ký: `talent_runtime` chỉ SELECT/INSERT.
 - Manager xem dữ liệu Talent → ghi `manager_view_logs` trong cùng transaction.
-- Role tối thiểu cho tác vụ nền (ví dụ `talent_dispatcher` chỉ đụng outbox).
+- Nên dùng role tối thiểu riêng cho tác vụ nền, chỉ có quyền trên bảng nó cần (DB hiện chỉ có `talent_runtime`; thêm role là thay đổi mức B của 12 §11).
 - **Không** dùng owner, `BYPASSRLS`, `SECURITY DEFINER` để né thiếu quyền.
 - **Không** lưu bí mật dạng rõ. Bảng chứa bí mật phải thêm vào danh sách bảng bị chặn trong bộ lọc SQL của cổng `sql_read`, để model không đọc được.
-- Đường đọc bằng SQL (AI Core v2, 03/12/2026, [CONG_CU_VA_MA_PHIEN.md §5](../agent_spec/ai-core-v2/CONG_CU_VA_MA_PHIEN.md)): AIコーチ của talent, AIコーチ của Manager và ChatGPT của Manager (`/mcp`) đều gọi `sql_read` trên cổng của worker; cổng chỉ cho `SELECT`/`WITH`, lọc theo chữ (không thay được quyền DB), ghi `db_read_logs` (người đọc, talent, câu SQL, số dòng), rồi chuyển sang Supabase MCP chế độ `read_only`. Token Supabase chỉ ở worker. Với talent, việc chỉ đọc dữ liệu của mình **chưa** được DB bảo đảm (rủi ro R1).
+- Đường đọc bằng SQL `sql_read` (khi bật): đi qua cổng SQL của worker; cổng chỉ cho `SELECT`/`WITH`, lọc theo chữ (không thay được quyền DB), ghi `db_read_logs` (người đọc, talent, câu SQL, số dòng), rồi chuyển sang Supabase MCP chế độ `read_only`. Token Supabase chỉ ở worker. Người dùng: ChatGPT của Manager qua `/mcp` (cờ `MCP_SQL_READ_ENABLED`, cần khách đồng ý bằng văn bản), AI ở M-17, và AIコーチ của talent chỉ ở phương án v2 (12 §5.5). DB **không** bảo đảm talent chỉ đọc được dữ liệu của mình qua đường này.
 
 ## 6. Thao tác có hiệu ứng ngoài: operation + outbox
 
@@ -74,7 +74,7 @@ Redis/BullMQ chỉ chuyển ID; trạng thái thật nằm trong Postgres. Khôn
 6. Dùng id operation làm idempotency key của nhà cung cấp; không có thì đối soát/bù. Không hứa "đúng một lần".
 7. Payload đọc lại theo tham chiếu; outbox **không** chứa bí mật hay dữ liệu cá nhân.
 8. Thông báo trong app + push ghi cùng transaction, UNIQUE `event_key`.
-9. Ghi qua AI (Control Plane): model chỉ gọi tool trong danh sách cho phép, không nhận SQL ghi hay credential. Đề xuất ghi vào `business_proposals`; Manager xác nhận → `business_commands` chạy trong một transaction.
+9. Ghi qua AI (Control Plane): model chỉ gọi tool trong danh sách cho phép, không nhận SQL ghi hay credential. Đề xuất ghi vào `business_proposals`; người có quyền xác nhận (Manager, hoặc Talent với thẻ xác nhận của chính mình) → thực hiện trong một transaction, `domain_operations` làm biên nhận. Không tạo bảng lệnh hay bảng idempotency riêng cho AI (12 §5.4).
 
 ## 7. Thứ tự khóa
 
@@ -95,8 +95,9 @@ hội thoại agent → đơn đăng ký → manager/talent → principal → ph
 
 ## 9. Bảng của tính năng chưa làm
 
-- DB thật (repo BE) **không tạo trước** bảng của luồng chưa làm; bảng được tạo trong migration của Story dùng tới nó, theo `12_schema_hoan_chinh.md`. Danh sách bảng chặn ghi cũ (`billing_accounts`, `social_accounts`…) là của DB demo `apps/api`, không còn áp dụng.
+- DB thật (repo BE) **không tạo trước** bảng của luồng chưa làm; bảng được tạo trong migration của Story dùng tới nó, theo `12_schema_hoan_chinh.md`. Danh sách bảng chặn ghi cũ (`billing_accounts`, `social_accounts`…) là của DB demo cũ, không còn áp dụng.
 - Nếu buộc phải tạo bảng trước khi luồng được mở (ví dụ để nạp dữ liệu mẫu), gắn trigger `app_private.reject_deferred_write` (SQLSTATE `55000`, đã có trong migration nền) cho thao tác chưa được phép. Mở chặn: khách quyết định → cập nhật tài liệu → migration mới → test. **Không** gỡ trigger chỉ để code chạy được.
+- **Không** tạo bảng dữ liệu mẫu riêng (quyết định 08/12; bỏ `talent_sns_samples`, `talent_activity_samples` của US-07 G-2). Dữ liệu mẫu và dữ liệu kiểm thử nạp thẳng vào bảng chính bằng lệnh seed riêng, chỉ ở dev/kiểm thử. Màn cần bảng của Sprint sau: `12_schema_hoan_chinh.md` §4.8.
 
 ## 10. Quy tắc migration
 
@@ -110,7 +111,7 @@ hội thoại agent → đơn đăng ký → manager/talent → principal → ph
 
 ## 11. Danh tính và email đăng nhập (08/12/2026)
 
-Nguồn: Dona #39598 (US-06, tài khoản văn phòng bằng email của manager), quyết định của Tech Lead ở journal 247686, 247783, 247813 ngày 07/12/2026; tài liệu nền `ai-talent-os-docs/foundation-design/FD-AUTH.md` mục FD-AUTH-013 (đã duyệt 07/12); yêu cầu khách là ghi chú FCP ngày 07/12 ở dòng AC-9-1-07, tab SP1_Scope của `Schedule_List scope.xlsx`. Code đã merge ở PR #59 của `ai-talent-os-be` (commit `6c84a27`, migration `20261207000000_login_identifier_principal_kind`); đã đối chiếu ngày 08/12, kết quả ở `11_doi_chieu_schema_BE_2026-12-08.md`.
+Nguồn: Dona #39598 (US-06, tài khoản văn phòng bằng email của manager), quyết định của Tech Lead ở journal 247686, 247783, 247813 ngày 07/12/2026; tài liệu nền `ai-talent-os-docs/foundation-design/FD-AUTH.md` mục FD-AUTH-013 (đã duyệt 07/12); yêu cầu khách là ghi chú FCP ngày 07/12 ở dòng AC-9-1-07, tab SP1_Scope của `Schedule_List scope.xlsx`. Code đã merge ở PR #59 của `ai-talent-os-be` (commit `6c84a27`, migration `20261207000000_login_identifier_principal_kind`); đã đối chiếu ngày 08/12.
 
 **Quy tắc nghiệp vụ.** Một email dùng cho tối đa 2 tài khoản, và chỉ được là cặp 1 manager + 1 tài khoản văn phòng (事務所アカウント). Mọi trường hợp khác vẫn là trùng, báo 「このメールアドレスは既に登録されています」 (email này đã được đăng ký):
 
@@ -130,7 +131,7 @@ Nguồn: Dona #39598 (US-06, tài khoản văn phòng bằng email của manager
 - Email thật nằm ở hai chỗ đã có: `talents.email` / `managers.email` (để hiển thị, gửi thư) và `app_private.auth_login_identifiers.email_hash` (để tra khi đăng nhập, chống trùng). **Không** tạo bảng mới, **không** ghi email thật vào `user_metadata`/`app_metadata` (không đặt được UNIQUE, và nằm trong JWT gửi xuống trình duyệt).
 - `auth_login_identifiers` thêm cột `principal_kind text NOT NULL` (`manager`/`talent`; tài khoản văn phòng là `talent`), FK kép `(auth_user_id, principal_kind)` → `auth_principals` như `managers`/`talents`; UNIQUE `(email_hash)` đổi thành UNIQUE `(email_hash, principal_kind)`. Cột phải nằm ngay trong bảng này vì Postgres không cho UNIQUE trải qua hai bảng.
 - UNIQUE mới tự chặn talent–talent, talent–văn phòng, văn phòng–văn phòng (cùng `talent`) và manager–manager. Nó **không** chặn talent thường–manager (khác loại), nên BE vẫn phải kiểm "loại `talent` dùng chung email với manager thì phải là `account_type = 'office'`" trong cùng giao dịch ghi, sau khóa `lockInTransaction(LockSpace.Email, email_hash)` (`src/control/email.ts`). Đây là kiểm trên hai bảng nên không làm bằng CHECK (§3).
-- Mã lỗi: tên ràng buộc UNIQUE mới phải có trong danh sách ràng buộc được đổi thành `409 EMAIL_ALREADY_REGISTERED` (`src/control/email.ts`, hiện liệt kê `auth_login_identifiers_email_hash_key`).
+- Mã lỗi: tên ràng buộc UNIQUE mới phải có trong danh sách ràng buộc được đổi thành `409 EMAIL_ALREADY_REGISTERED` (`src/control/email.ts`; từ commit `6c84a27` danh sách đã là `auth_login_identifiers_email_hash_principal_kind_key`, kiểm ngày 08/12).
 
 **Đăng nhập, đặt lại mật khẩu, đếm sai.**
 
@@ -149,28 +150,3 @@ Nguồn: Dona #39598 (US-06, tài khoản văn phòng bằng email của manager
 5. Sau khi đã có email dùng chung thì **không** quay về UNIQUE `(email_hash)` được.
 
 Kết quả kiểm Supabase dev ngày 07/12 (Tech Lead, script tạm): tạo người dùng với địa chỉ `.invalid`, `generateLink(recovery)` + `verifyOtp`, đổi mật khẩu trong phiên recovery, chuyển email thật sang địa chỉ nội bộ đều ĐẠT. **Còn chưa kiểm** (điều kiện "Xong khi" của #39598, DexxaGate ACCEPT_ESCALATE 07/12): đọc lại địa chỉ nội bộ sau đăng nhập, đăng nhập sau khi đặt mật khẩu bằng quyền quản trị, và Auth logs không có thư nào gửi đi.
-
-## Phụ lục: đối chiếu BR & AC của báo giá (30/11/2026)
-
-> **08/12/2026:** cột "Bảng" và các "bảng đích" dưới đây là đề xuất cũ. Thiết kế bảng hiện hành nằm ở `12_schema_hoan_chinh.md`; bảng đã có ở `05_data_dictionary.md`. Phụ lục chỉ còn dùng để tra quy tắc BR của báo giá.
-
-Nguồn: sheet "BR & AC" và "BR & AC Dexxa" của `source_requiments/AC&BR/【AMCOLAB】見積用機能一覧_AI育成OS_PWAバージョン-2.xlsx` (bảng danh sách chức năng dùng báo giá; 107 quy tắc, 16 nhóm). "Bảng đích" = bảng chưa có migration, cần thiết kế khi làm tính năng. Thuật ngữ: 投稿案 (bản nháp bài đăng), 採用 (chọn dùng), 利用前/利用中/利用終了 (trước khi dùng/đang dùng/kết thúc), 支払い待ち (chờ thanh toán), 投稿しない (không đăng), 停止中のため保留 (tạm giữ vì đang dừng), 依頼 (yêu cầu), 事務所 (văn phòng), 登録完了 (đăng ký xong).
-
-| Nhóm | Quy tắc chính | Bảng | Còn thiếu / chờ khách |
-|---|---|---|---|
-| 1. Đăng ký, duyệt | BR-01-01…06: đơn qua URL/QR, email là Login ID, báo Manager (UI + email), duyệt gửi mật khẩu tạm, từ chối dùng mẫu cố định | `talent_applications` (`email_normalized` UNIQUE mọi trạng thái), `auth_principals`, `auth_login_identifiers`, `talents`; đích: `application_consents`, `email_deliveries` | Email đã có (đơn chờ, đơn bị từ chối, tài khoản đang có, tài năng 利用終了) không đăng ký lại, hiện 「既に登録されています」 (quyết định 30/11). Sau khi xóa dữ liệu 6 tháng vẫn chặn: việc xóa không xóa tài khoản Auth và `auth_login_identifiers` (quyết định 30/11, báo khách ghi vào điều khoản) |
-| 2. Onboarding | BR-02-01…09: đổi mật khẩu, đăng ký thanh toán, thêm PWA; 利用前 → 利用中; AI chưa đưa 投稿案 tới khi M-08 「登録完了」 | `talents.status`, `billing_accounts`; đích: `billing_agreements` | Cờ 「登録完了」 (`profile_completed_at`) |
-| 3. Kết nối SNS | BR-03-01…06: tự kết nối, tối đa 1 tài khoản mỗi SNS, IG Business/Creator, mất kết nối báo lại, không ngắt khi còn lịch | `social_accounts` (UNIQUE talent + platform) | Trạng thái `reauth_required`, thử với tài khoản thật |
-| 4. Đề xuất, viết bài | BR-04-01…11: nhắn sáng/trưa/tối, 3 chủ đề, AI chọn ảnh đã lưu, xác nhận áp cho cả daily và auto, sửa không giới hạn, không đăng bài chỉ có chữ, ẩn 投稿案 chưa 採用 sau 7 ngày | `theme_suggestions`, `posts`, `post_media`, `media_assets`; đích: `post_content_revisions`, `talent_posting_preferences` | Khóa cài đặt khung giờ; BR-04-11 còn ghi media trên OneDrive (mâu thuẫn; khách chốt 02/12/2026 dùng Supabase Storage, cần báo khách sửa BR) |
-| 5. Duyệt bài | BR-05-01…05: Talent tự đánh dấu bài công việc, gửi Manager phụ trách, trả lại có lý do, chưa duyệt tới giờ thì 投稿しない; auto và tài khoản công ty không qua duyệt | `post_approval_decisions`; đích: `post_reviews`, `talent_manager_assignments` (đúng 1 Manager phụ trách đang hiệu lực mỗi Talent và tài khoản công ty, Q&A表 No.88; mặc định người duyệt đơn / người tạo) | Trạng thái `returned`, `not_posted` |
-| 6. Đăng, kết quả | BR-06-01…09: 8 trạng thái bài, lỗi theo từng SNS, đăng lại chỉ SNS lỗi (giờ AI chọn), hủy về 投稿案, kết quả mỗi sáng, tổng kết tuần | `posts`, `post_deliveries`, `post_metric_snapshots`, `follower_snapshots` | 8 trạng thái; `generation` cho lần đăng lại; ngày tổng kết tuần |
-| 7. Auto Posting | BR-07-01…10: dùng song song với daily, chủ đề đổi qua chat, kỳ có ngày đầu/cuối, không dùng 1 ảnh 2 lần trong kỳ, nút dừng hủy lịch, 停止中のため保留 | đích: `auto_post_periods`, `auto_post_period_media` (UNIQUE kỳ + media) | Trạng thái `on_hold` |
-| 8. Video AI | BR-08-01…08: giá theo thời điểm 依頼, xác nhận giá, tạo bất đồng bộ, dùng/tạo lại/bỏ, tính phí từ lần đầu, lỗi được trừ, nhãn AI | `video_generations`, `video_generation_inputs`; đích: `video_proposals`, `price_revisions`, `video_cost_consents`, `video_usage_entries` | Đơn giá chưa chốt (QA No.3/5/50); độ dài, chất lượng cần POC (thử nghiệm) nhà cung cấp |
-| 9. Kết quả, mục tiêu | BR-09-01…04: chỉ xem của mình, mục tiêu mặc định 10.000/SNS, báo khi đạt; không xếp hạng | `follower_goals`; đích: `follower_goal_revisions`, `goal_achievements` | — |
-| 10. Thông báo | BR-10-01…05: trong app + push cho Talent, dashboard + email cho Manager phụ trách, đánh dấu đã xử lý, 3 ngày nhắc / 7 ngày báo Manager | `talent_notifications`, `manager_notifications`, `push_subscriptions`, `push_deliveries`; đích: `notification_events`, `manager_notification_recipients`, `email_deliveries` | Người nhận khi Manager phụ trách nghỉ hoặc bỏ sót (QA No.87) |
-| 11. Thu phí | BR-11-01…05: phí tháng + phí video theo kỳ, tài khoản công ty không trả, thu lỗi → 支払い待ち | `billing_accounts`; đích: `billing_agreements`, `billing_cycles`, `billing_charge_lines`, `billing_invoices`, `payment_attempts`, `payment_settlements` | Trạng thái `payment_waiting`; Paid/Free (BR-11-03) chưa chốt; lưu lịch sử thu (QA No.98) còn hỏi |
-| 12. Dừng sử dụng | BR-12-01…04: 利用終了 dừng AI, hủy lịch, chặn đăng nhập, không quay lại, xóa sau 6 tháng | `talents.status`; đích: `talent_status_events`, `lifecycle_actions`, `retention_cases`, `retention_receipts` | Xóa 6 tháng chỉ xóa dữ liệu nghiệp vụ, giữ tài khoản Auth để chặn đăng ký lại (quyết định 30/11) |
-| 13. Từ cấm | BR-13-01…03: AI kiểm theo ngữ cảnh trước khi đặt lịch, tự viết lại, đổi danh sách chỉ áp lần kiểm sau | `ng_words`; đích: `ng_rule_revisions`, `post_ng_checks` | — |
-| 14. Chỉ thị, category | BR-14-01…09: category gán Talent, chỉ thị Global/Category/Talent (Talent > Category > Global), thử trước khi lưu, sửa qua UI hoặc ChatGPT, Manager phụ trách, cài đặt, thử thách 6 trạng thái | `ai_instructions` (+versions), `talent_profiles` (+versions), `business_proposals`, `business_commands`; đích: `categories`, `talent_category_memberships`, `talent_manager_assignments`, `challenges`, `challenge_events`, `talent_memories` | Nhiều category và thứ tự (QA No.99); BR-14-05/QA No.92 ghi MD trên OneDrive (mâu thuẫn; khách chốt 02/12/2026 dùng Supabase Storage, cần báo khách sửa BR) |
-| 15. Tài khoản công ty | BR-15-01…08: Manager tạo, nhãn 事務所, không trả phí, Manager kết nối SNS hộ | `talents.account_type = 'office'` | Điều kiện 利用前 → 利用中 (BR-15-08) chưa trả lời |
-| 16. Manager | BR-16-01…05: thêm/vô hiệu Manager (không tự vô hiệu, không vô hiệu người cuối, chuyển Talent trước), TOTP lần đầu bằng QR, một loại quyền, nhật ký xem bất biến | `managers`, `auth_*`, `manager_view_logs` | Vô hiệu hóa phải chuyển Talent phụ trách sang Manager khác trước (Q&A表 No.88 ①). Đặt lại TOTP khi mất máy (BR-16-02) cần thiết kế luồng |

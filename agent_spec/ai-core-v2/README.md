@@ -27,7 +27,7 @@ Bản trình bày cho người ngoài nhóm: phần tiếng Việt của [THIET_
 | Hàng đợi BullMQ `agent-interactive`, `ai-tasks`, scheduler, reconciler | **Giữ** | Job gọi bộ chạy Codex thay vì `Runner` |
 | Coach Configuration (hồ sơ, chỉ thị AI, phiên bản) | **Giữ** | |
 | Prompt registry trong code | **Giữ**, đổi cách nạp | Prompt thay chỉ dẫn lập trình mặc định của Codex |
-| MCP Manager cho ChatGPT tại `/mcp` (OAuth, VT-08) | **Giữ**, thêm `sql_read` | Đây là ChatGPT của Manager gọi vào hệ thống, khác Codex trên VPS. Từ 03/12/2026 có thêm công cụ đọc SQL dùng chung cổng SQL ([CONG_CU_VA_MA_PHIEN.md §5.2a](CONG_CU_VA_MA_PHIEN.md#52a-chatgpt-của-manager-qua-mcp), V2-ADR-13) |
+| MCP Manager cho ChatGPT tại `/mcp` (OAuth, VT-08) | **Giữ**, thêm `sql_read` | Đây là ChatGPT của Manager gọi vào hệ thống, khác Codex trên VPS. Từ 03/12/2026 có thêm công cụ đọc SQL dùng chung cổng SQL ([CONG_CU_VA_MA_PHIEN.md §5.2a](CONG_CU_VA_MA_PHIEN.md#52a-chatgpt-của-manager-qua-mcp), V2-ADR-13). Từ 08/12/2026 (V2-ADR-14): không thêm màn hình, Manager xác nhận ngay trong ChatGPT, công cụ ghi chạy trực tiếp có kiểm phiên bản |
 | Agents SDK, `Runner`, `traceConfig`, `PrismaSession`, `runTask` qua Responses API | **Bỏ** | Thay bằng bộ chạy Codex ([RUNTIME_CODEX.md](RUNTIME_CODEX.md)) |
 | `OPENAI_API_KEY`, `store:false`, giá theo token | **Bỏ** | Chi phí là gói ChatGPT; đo bằng hạn mức tuần |
 | Công cụ đọc của Talent (`context_read`, `media_read`, `post_delivery_read`, `metrics_read`) | **Bỏ cho Talent** | Talent đọc bằng SQL qua cổng SQL của worker, cổng này chuyển tiếp sang Supabase MCP (rủi ro, xem Bảo mật §2) |
@@ -37,7 +37,7 @@ Bản trình bày cho người ngoài nhóm: phần tiếng Việt của [THIET_
 ## Bảy quyết định chính
 
 1. **Codex app-server là bộ máy AI duy nhất** (V2-ADR-01). Dùng một tài khoản ChatGPT gói cao nhất cho mọi tiến trình. Không API key.
-2. **Ít tiến trình, nhiều thread** (V2-ADR-02). Có ba nhóm tiến trình: nhóm Talent, nhóm Manager và một tiến trình tìm xu hướng. Không cấp một tiến trình cho mỗi người.
+2. **Ít tiến trình, nhiều thread** (V2-ADR-02). Có ba nhóm tiến trình: nhóm Talent, nhóm Manager và một tiến trình tìm tin tức trong ngày (V2-ADR-10). Không cấp một tiến trình cho mỗi người.
 3. **Mỗi Talent một thread mỗi ngày** (V2-ADR-03). Gói ngữ cảnh nạp một lần lúc mở thread đầu ngày. Postgres là nguồn thật; file thread trên đĩa chỉ là bộ nhớ đệm.
 4. **Danh tính công cụ ghi đi bằng mã phiên** (V2-ADR-05). Mã là chuỗi ngắn ngẫu nhiên đặt trong thread; Redis giữ mã trỏ tới ai. Không có tham số `talentId`.
 5. **Ghi luôn qua Control Plane** (V2-ADR-06). Đăng ngay và đổi lịch chỉ tạo thẻ xác nhận; Talent bấm trên app mới chạy.
@@ -101,5 +101,5 @@ Bản trình bày cho người ngoài nhóm: phần tiếng Việt của [THIET_
 | `ai-talent-os-docs/requirements/model/integrations.md` (INT-02), `decisions.md` (OI-30: trần chi phí OpenAI API) | Chỉ đổi sau khi khách đồng ý đổi A3; OI-30 chuyển thành hạn mức tuần của gói | Đã thêm ghi chú v2 (03/12/2026); vẫn chờ khách đồng ý đổi A3 |
 | `ai-talent-os-docs/foundation-design/` | Không nhắc cách gọi model; xem lại khi giao Dexxa phần AI | Không cần đổi lúc này |
 | `agent_spec/THIET_KE_NEN_TANG_TRINH_KHACH.html` | Đã theo v2 và V2-ADR-13 (03/12/2026); mục 4 và R13 ghi rõ là đề xuất, chờ khách đồng ý | Đã cập nhật 03/12/2026 |
-| `agent_spec/chatgpt-mcp-spec/` | Thêm công cụ `sql_read`, quyền grant `db.read_sql`, ca kiểm (V2-ADR-13) | Đã cập nhật 03/12/2026 |
+| `agent_spec/chatgpt-mcp-spec/` | Thêm công cụ `sql_read`, ca kiểm (V2-ADR-13); bản 1.4: không thêm màn hình, xác nhận trong ChatGPT, `sql_read` sau cờ (V2-ADR-14) | Đã cập nhật 08/12/2026 |
 

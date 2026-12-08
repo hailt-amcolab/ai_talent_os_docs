@@ -30,17 +30,15 @@ File này ghi những gì v2 thêm hoặc đổi.
 5. Tài liệu Supabase chỉ nói chế độ chỉ đọc chạy bằng một user Postgres chỉ đọc, không nói user đó thấy schema nào. Phải giả định đọc được cả `auth` (email của mọi người dùng) cho tới khi POC chứng minh ngược lại.
 6. Codex không nối thẳng Supabase MCP: mọi câu SQL đi qua cổng của worker, nên lọc và ghi nhật ký được trước khi gửi ([CONG_CU_VA_MA_PHIEN.md §5.2](CONG_CU_VA_MA_PHIEN.md#52-bốn-lớp-của-talent)). Lọc vẫn chỉ theo chữ.
 
-**Q-V2-01 — Cần khách chọn hướng:**
-- **(a)** Chấp nhận rủi ro bằng văn bản. Kèm số liệu thử đọc chéo của POC-08.
-- **(b)** Đổi phía sau cổng SQL: cổng chạy câu SQL bằng role chỉ thấy view `talent_read.*`, lọc theo Talent mà mã phiên trỏ tới, thay vì chuyển sang Supabase MCP ([CONG_CU_VA_MA_PHIEN.md §5.3](CONG_CU_VA_MA_PHIEN.md#53-muốn-chặn-thật)). Với hướng này, việc chỉ xem dữ liệu của mình được DB bảo đảm, không còn dựa vào prompt.
+**Q-V2-01 — Cần khách chấp nhận rủi ro bằng văn bản:** thiết kế đã chốt AI đọc qua `sql_read` (V2-ADR-07), không dựng view `talent_read.*` hay role riêng (`database-design/12` §5.5). Gửi khách kèm số liệu thử đọc chéo của POC-08 ([CONG_CU_VA_MA_PHIEN.md §5.3](CONG_CU_VA_MA_PHIEN.md#53-giới-hạn-của-cách-chặn)).
 
-Chưa có câu trả lời thì không mở đường đọc Talent ở môi trường có dữ liệu thật.
+Khách chưa đồng ý thì không mở đường đọc Talent ở môi trường có dữ liệu thật.
 
 ## 3. Prompt injection và AI tự hành động
 
 - Caption, kết quả tìm web, tin nhắn có thể chứa câu điều khiển AI. Các nội dung này được đặt trong khối "dữ liệu, không phải chỉ dẫn" (như v1).
 - Lệnh có hậu quả bên ngoài (đăng, đổi lịch) phải qua thẻ xác nhận do Talent bấm. Lệnh tốn tiền (tạo video) không có công cụ.
-- Nhóm Talent và nhóm Manager tắt tìm web (`web_search="disabled"`). Chỉ tiến trình xu hướng được tìm web, và tiến trình đó không có công cụ ghi.
+- Nhóm Talent và nhóm Manager tắt tìm web (`web_search="disabled"`). Chỉ tiến trình tìm tin được tìm web, và tiến trình đó không có MCP (V2-ADR-10). Kết quả tìm web vào gói ngữ cảnh trong khối "dữ liệu, không phải chỉ dẫn".
 - Codex là agent lập trình nên có sẵn công cụ shell và sửa file. Biện pháp:
   - **container riêng** cho mỗi tiến trình (V2-ADR-12, [RUNTIME_CODEX.md §2.1](RUNTIME_CODEX.md#21-container)): image chỉ có Codex CLI, không có mã nguồn hay `.env`, chỉ mount `CODEX_HOME` của đúng nhóm, hệ thống file gốc chỉ đọc, không root, bỏ mọi capability;
   - **không có secret trong container** ngoài `auth.json`: token Supabase ở worker;
@@ -67,7 +65,7 @@ Mã R1…R13 trùng với bảng rủi ro trên trang trình bày (THIET_KE_NEN_
 
 | Mã | Rủi ro | Khả năng | Ảnh hưởng | Cách giảm | Kiểm bằng |
 |---|---|---|---|---|---|
-| R1 | Talent đọc dữ liệu Talent khác qua SQL | Cao | Cao | Q-V2-01; cổng SQL lọc + nhật ký; phương án (b) | POC-08 |
+| R1 | Talent đọc dữ liệu Talent khác qua SQL | Cao | Cao | Q-V2-01 (khách chấp nhận bằng văn bản); cổng SQL lọc + nhật ký | POC-08 |
 | R2 | Hết hạn mức tuần giữa tuần | Trung bình | Cao (AI ngưng cho mọi người) | Báo 80%; "tạm ngưng" rõ ràng; trần token mỗi thread; khách mua thêm (Q-V2-02) | POC-01 |
 | R3 | Điều khoản gói ChatGPT không cho dùng tự động cho nhiều người dùng cuối. Điều kiện A3 của báo giá cũng loại trừ cách chạy tự động gói ChatGPT ([README](README.md#việc-cần-người-quyết)) | Chưa rõ | Rất cao (phải đổi kiến trúc) | Khách đọc điều khoản và xác nhận; thỏa thuận đổi điều kiện A3 bằng văn bản | Q-V2-02 |
 | R4 | Điều khoản dữ liệu của gói: lịch sử Codex nằm trong tài khoản ChatGPT; có dữ liệu Talent dưới 18 tuổi | Chưa rõ | Cao | Tắt cho OpenAI dùng dữ liệu để huấn luyện; khách xác nhận điều khoản (§4) | Q-V2-03 |
