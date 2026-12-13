@@ -1,105 +1,102 @@
 # AI Core v2: huấn luyện viên AI chạy bằng Codex
 
-**Bản 0.1 · 03/12/2026 · Trạng thái: THIẾT KẾ, chưa có code, chưa POC.**
+**Bản 1.0 · 13/12/2026 · Trạng thái: đặc tả để lập trình. Chưa có code, chưa POC.**
 
-AI Core v2 thay phần gọi model của [AI Core v1](../ai-core/README.md) (Agents SDK + Responses API, cần API key) bằng **Codex app-server** cài trên VPS. Codex đăng nhập bằng **một tài khoản ChatGPT dùng chung** của khách. Lý do: khách không đăng ký OpenAI API key, và sẽ không đăng ký.
+AI Core v2 là phần AI của AI育成OS (hệ điều hành đào tạo tài năng bằng AI): AIコーチ (huấn luyện viên AI) của từng Talent, trợ lý AI của Manager ở màn M-17, và các tác vụ AI chạy nền. Mọi lượt AI chạy trên **Codex app-server** cài trên VPS, đăng nhập bằng **một tài khoản ChatGPT dùng chung** của khách. Không dùng OpenAI API key.
 
-Bản trình bày cho người ngoài nhóm: phần tiếng Việt của [THIET_KE_NEN_TANG_TRINH_KHACH.html](../THIET_KE_NEN_TANG_TRINH_KHACH.html), đăng tại https://claude.ai/artifact/4uqXdVxzRMmzzHbYYxL5tm (trang cũ 76utNMXH1qrqHTyUADkthX đã xóa ngày 03/12/2026). Bản HTML của trang cũ (đã cũ, chỉ để tra lại): [TRANG_KIEN_TRUC_CODEX.html](TRANG_KIEN_TRUC_CODEX.html). Bộ tài liệu này là bản chi tiết để giao lập trình. Khi trang trình bày và bộ tài liệu khác nhau, bộ tài liệu đúng.
+## Bộ tài liệu này đứng một mình
+
+Agent lập trình chỉ nhận ba bộ tài liệu:
+
+| Bộ | Dùng để |
+|---|---|
+| `agent_spec/ai-core-v2/` (bộ này) | Toàn bộ hành vi, hợp đồng, luồng, kiểm thử của AI Core v2 |
+| `database-design/` | Thiết kế bảng: `12_schema_hoan_chinh.md` (nguồn duy nhất cho bảng), `05_data_dictionary.md` (bảng đã có trong DB thật), `QUY_TAC_THIET_KE_DB.md` (quy tắc bắt buộc) |
+| `agent_spec/chatgpt-mcp-spec/` | Máy chủ MCP `/mcp` cho ChatGPT của Manager (OAuth, công cụ, lỗi). Bộ này chỉ quy định phần lõi dùng chung với `/mcp` (công cụ đọc, `sql_read`) |
+
+Không có code mẫu. Mọi thứ agent cần để viết code nằm trong ba bộ trên. Chỗ nào bộ này nói "đã có trong repo đích" thì chỉ là gợi ý dùng lại; nếu repo đích chưa có thì làm theo hợp đồng ghi ở đây. Câu trích tài liệu của khách (Q&A表 No., [KS] 確認 (mục cần xác nhận), 要件定義書 (bản định nghĩa yêu cầu)) là căn cứ, không phải tài liệu agent phải đọc.
+
+Khi bộ này và `database-design/12` khác nhau về bảng hay cột, theo 12. Khi bộ này và `chatgpt-mcp-spec` khác nhau về `/mcp`, theo `chatgpt-mcp-spec`. Gặp chỗ hai bên mâu thuẫn mà không rõ bên nào đúng: dừng và hỏi Tech Lead, không tự chọn.
 
 ## Đọc theo thứ tự
 
-| # | Tài liệu | Đọc khi |
+| # | Tài liệu | Nội dung |
 |---|---|---|
-| 1 | [KIEN_TRUC.md](KIEN_TRUC.md) | Lần đầu: thành phần, nhóm tiến trình, thread, gói ngữ cảnh, luồng chính, đồng thời, hết hạn mức |
-| 2 | [RUNTIME_CODEX.md](RUNTIME_CODEX.md) | Viết bộ chạy (worker): khởi động app-server, cấu hình từng nhóm, lệnh và sự kiện, đo mức đầy, chuyển thread, lỗi và phục hồi, tác vụ nền |
-| 3 | [CONG_CU_VA_MA_PHIEN.md](CONG_CU_VA_MA_PHIEN.md) | Viết cổng MCP: mã phiên trong Redis, công cụ ghi của Talent, công cụ Manager, thẻ xác nhận, Supabase MCP |
-| 4 | [DU_LIEU.md](DU_LIEU.md) | Bảng Postgres cần đổi (đề xuất, chưa có migration), khóa Redis, file thread trên đĩa |
-| 5 | [BAO_MAT_VA_RUI_RO.md](BAO_MAT_VA_RUI_RO.md) | Mối đe dọa, rủi ro, câu hỏi cho khách |
-| 6 | [ADR.md](ADR.md) | Muốn biết vì sao: V2-ADR-01…13 (ADR: bản ghi quyết định kiến trúc) |
-| 7 | [KE_HOACH_POC_VA_TRIEN_KHAI.md](KE_HOACH_POC_VA_TRIEN_KHAI.md) | Việc phải đo trước khi chốt, các giai đoạn, kiểm thử bắt buộc |
+| 1 | [KIEN_TRUC.md](KIEN_TRUC.md) | Thành phần, nhóm tiến trình, thread, gói ngữ cảnh, lịch trong ngày, luồng chính, đồng thời, hạn mức |
+| 2 | [LOP_KIEM_SOAT_GHI.md](LOP_KIEM_SOAT_GHI.md) | Control Plane (lớp kiểm soát ghi): ActorContext, bảng quyền, cách chạy lệnh, đề xuất và xác nhận, chống chạy lặp, giới hạn tần suất |
+| 3 | [RUNTIME_CODEX.md](RUNTIME_CODEX.md) | Bộ chạy (worker): lớp bọc giao thức, quản lý tiến trình và container, một lượt từ đầu đến cuối, chuyển thread, lỗi, tác vụ nền, cấu trúc mã |
+| 4 | [CONG_CU_VA_MA_PHIEN.md](CONG_CU_VA_MA_PHIEN.md) | Mã phiên, hai cổng MCP, hợp đồng từng công cụ, thẻ xác nhận, cổng SQL `sql_read` |
+| 5 | [API_VA_SU_KIEN.md](API_VA_SU_KIEN.md) | REST cho PWA và màn quản lý, sự kiện SSE, mã lỗi, thông báo |
+| 6 | [PROMPT_VA_TAC_VU.md](PROMPT_VA_TAC_VU.md) | Nội dung prompt, định dạng gói ngữ cảnh, khuôn JSON đầu ra của từng tác vụ |
+| 7 | [DU_LIEU.md](DU_LIEU.md) | Bảng dùng tới và đề xuất thêm (theo 12), khóa Redis, file trên đĩa, máy trạng thái |
+| 8 | [VAN_HANH.md](VAN_HANH.md) | Image Codex, proxy ra ngoài, tường lửa, đăng nhập ChatGPT, PM2, Redis, giám sát |
+| 9 | [BAO_MAT_VA_RUI_RO.md](BAO_MAT_VA_RUI_RO.md) | Mối đe dọa, rủi ro, câu hỏi cho khách |
+| 10 | [ADR.md](ADR.md) | Vì sao chọn như vậy: V2-ADR-01…17 (ADR: bản ghi quyết định kiến trúc) |
+| 11 | [KE_HOACH_POC_VA_TRIEN_KHAI.md](KE_HOACH_POC_VA_TRIEN_KHAI.md) | POC, giai đoạn, việc làm được trước POC, kiểm thử bắt buộc, điều kiện xong |
 
-## So với v1: giữ, thay, bỏ
+## Quyết định chính
 
-| Phần của v1 | v2 | Ghi chú |
-|---|---|---|
-| Business Control Plane `src/control/` (ActorContext, AccessPolicy, CommandBus, ProposalService, idempotency, giới hạn tần suất) | **Giữ nguyên** | Mọi lệnh ghi vẫn đi qua đây ([v1 Kiến trúc](../ai-core/AI_CORE_ARCHITECTURE.md)) |
-| REST `/api/v1/me/agent/*`, `/api/v1/admin/agent/*`, SSE qua Redis pub/sub, FE `/pwa/coach` | **Giữ** hợp đồng API | Nguồn chữ stream đổi từ SDK sang sự kiện app-server |
-| Hàng đợi BullMQ `agent-interactive`, `ai-tasks`, scheduler, reconciler | **Giữ** | Job gọi bộ chạy Codex thay vì `Runner` |
-| Coach Configuration (hồ sơ, chỉ thị AI, phiên bản) | **Giữ** | |
-| Prompt registry trong code | **Giữ**, đổi cách nạp | Prompt thay chỉ dẫn lập trình mặc định của Codex |
-| MCP Manager cho ChatGPT tại `/mcp` (OAuth, VT-08) | **Giữ**, thêm `sql_read` | Đây là ChatGPT của Manager gọi vào hệ thống, khác Codex trên VPS. Từ 03/12/2026 có thêm công cụ đọc SQL dùng chung cổng SQL ([CONG_CU_VA_MA_PHIEN.md §5.2a](CONG_CU_VA_MA_PHIEN.md#52a-chatgpt-của-manager-qua-mcp), V2-ADR-13). Từ 08/12/2026 (V2-ADR-14): không thêm màn hình, Manager xác nhận ngay trong ChatGPT, công cụ ghi chạy trực tiếp có kiểm phiên bản |
-| Agents SDK, `Runner`, `traceConfig`, `PrismaSession`, `runTask` qua Responses API | **Bỏ** | Thay bằng bộ chạy Codex ([RUNTIME_CODEX.md](RUNTIME_CODEX.md)) |
-| `OPENAI_API_KEY`, `store:false`, giá theo token | **Bỏ** | Chi phí là gói ChatGPT; đo bằng hạn mức tuần |
-| Công cụ đọc của Talent (`context_read`, `media_read`, `post_delivery_read`, `metrics_read`) | **Bỏ cho Talent** | Talent đọc bằng SQL qua cổng SQL của worker, cổng này chuyển tiếp sang Supabase MCP (rủi ro, xem Bảo mật §2) |
-| Kết nối Supabase MCP trong worker `ai/mcp/supabase.ts` (bộ lọc, `db_read_logs`) | **Giữ**, chuyển thành cổng SQL | Codex không nối thẳng Supabase; token Supabase chỉ nằm ở worker ([CONG_CU_VA_MA_PHIEN.md §5](CONG_CU_VA_MA_PHIEN.md#5-đường-đọc-cổng-sql-của-worker)) |
-| Danh tính công cụ lấy từ `RunContext` của SDK | **Thay** bằng mã phiên lưu Redis | [CONG_CU_VA_MA_PHIEN.md](CONG_CU_VA_MA_PHIEN.md) §1 |
-
-## Bảy quyết định chính
-
-1. **Codex app-server là bộ máy AI duy nhất** (V2-ADR-01). Dùng một tài khoản ChatGPT gói cao nhất cho mọi tiến trình. Không API key.
-2. **Ít tiến trình, nhiều thread** (V2-ADR-02). Có ba nhóm tiến trình: nhóm Talent, nhóm Manager và một tiến trình tìm tin tức trong ngày (V2-ADR-10). Không cấp một tiến trình cho mỗi người.
-3. **Mỗi Talent một thread mỗi ngày** (V2-ADR-03). Gói ngữ cảnh nạp một lần lúc mở thread đầu ngày. Postgres là nguồn thật; file thread trên đĩa chỉ là bộ nhớ đệm.
-4. **Danh tính công cụ ghi đi bằng mã phiên** (V2-ADR-05). Mã là chuỗi ngắn ngẫu nhiên đặt trong thread; Redis giữ mã trỏ tới ai. Không có tham số `talentId`.
-5. **Ghi luôn qua Control Plane** (V2-ADR-06). Đăng ngay và đổi lịch chỉ tạo thẻ xác nhận; Talent bấm trên app mới chạy.
-6. **Talent đọc bằng SQL qua Supabase MCP chỉ đọc, đi qua cổng SQL của worker** (V2-ADR-07). Đọc bằng Supabase MCP là chỉ đạo của team. Cổng SQL giữ token, lọc câu SQL và ghi nhật ký; Codex không giữ token Supabase. Đường đọc này vẫn **chưa chặn được** việc xem dữ liệu Talent khác, nên phải hỏi khách (Bảo mật §2).
-7. **Mỗi tiến trình Codex chạy trong container riêng, chặn mạng ra ngoài** (V2-ADR-12). Container không chứa code, `.env` hay token nào ngoài đăng nhập ChatGPT, chỉ mount `CODEX_HOME` của nhóm. Câu trả lời của AI đi qua bộ lọc bí mật trước khi tới người dùng, vì khung chat cũng là một đường đưa dữ liệu ra. Codex không cần hiểu code: prompt và ngữ cảnh đến qua stdin, dữ liệu qua MCP.
+1. **Codex app-server là bộ máy AI duy nhất** (V2-ADR-01). Một tài khoản ChatGPT cho mọi tiến trình.
+2. **Bốn nhóm tiến trình, nhiều thread** (V2-ADR-02): Talent, Manager, tác vụ nền, tìm tin. Không cấp một tiến trình cho mỗi người.
+3. **Mỗi Talent một thread mỗi ngày** (V2-ADR-03). Gói ngữ cảnh nạp một lần lúc mở thread; giữa ngày chỉ gửi phần đổi. Postgres là nguồn thật (V2-ADR-04).
+4. **Danh tính công cụ đi bằng mã phiên** lưu ở Redis (V2-ADR-05). Công cụ của Talent không có tham số `talentId`.
+5. **Mọi lệnh ghi qua Control Plane** (V2-ADR-06). Đặt lịch và đăng ngay chỉ tạo thẻ xác nhận; Talent bấm trên app mới chạy.
+6. **Mọi AI agent đọc DB bằng `sql_read`** (AIコーチ, AI ở M-17, ChatGPT của Manager qua `/mcp`) qua cổng SQL của worker, cổng này chuyển sang Supabase MCP chỉ đọc (V2-ADR-07, V2-ADR-13). Bộ lọc theo kênh (V2-ADR-15): AIコーチ chỉ đọc dữ liệu của chính Talent (`strict`); AI của Manager và ChatGPT đọc mọi thông tin trừ bảng xác thực và bảng bí mật (`open`).
+7. **Mỗi tiến trình Codex chạy trong container riêng**, mạng chỉ ra được OpenAI qua proxy, không có secret nào ngoài đăng nhập ChatGPT (V2-ADR-12). Câu trả lời đi qua bộ lọc bí mật trước khi tới người dùng.
+8. **Mọi tên lệnh Codex nằm sau một lớp bọc** (`CodexEngine`, V2-ADR-16). Code còn lại viết theo lớp bọc và kiểm bằng app-server giả; lớp bọc thật viết sau POC.
 
 ## Giả định (chưa xác minh)
 
-- Khách dùng gói ChatGPT cao nhất. Gói chỉ có giới hạn tuần, có thể mua thêm theo lượng dùng. Việc chọn gói là của khách.
+- Khách dùng gói ChatGPT có hạn mức đủ cho số Talent. Hạn mức tính theo cửa sổ 5 giờ và theo tuần; ước tính nhu cầu ở [KE_HOACH_POC_VA_TRIEN_KHAI.md §1.3.2](KE_HOACH_POC_VA_TRIEN_KHAI.md#132-gói-chatgpt-cần-mua-cho-q-v2-02). Chọn gói là việc của khách (Q-V2-02).
 - Tài khoản đã tắt cho OpenAI dùng dữ liệu để huấn luyện.
-- Khách giữ tài khoản. AMCOLAB hỗ trợ đăng nhập trên VPS; khi khách đổi tài khoản, AMCOLAB đăng nhập lại.
-- Tài liệu không dùng giờ cố định. Giờ gửi tin theo khung sáng/trưa/tối trong chỉ thị AI ([KS] 確認18 (mục cần xác nhận số 18)); "đầu ngày" là trước khung sớm nhất trong ngày.
+- Khách giữ tài khoản. AMCOLAB đăng nhập trên VPS; khách đổi tài khoản thì AMCOLAB đăng nhập lại ([VAN_HANH.md §4](VAN_HANH.md#4-đăng-nhập-chatgpt)).
+- Giờ nhắn sáng/trưa/tối là cài đặt chung ở `system_settings` (12 §9.4, Q&A表 No.73). Nhịp đề xuất chủ đề và khung giờ đăng nằm trong nội dung chỉ thị AI (12 §5.3, [KS] 確認14, Q&A表 No.56); AI tự đọc, code không phân tích văn bản chỉ thị.
 
-## Trạng thái
+## Phạm vi
+
+**Trong bộ này:** chat Talent ↔ AIコーチ, chat Manager ↔ AI ở M-17, đề xuất 3 chủ đề, tin nhắn theo giờ, tổng kết tuần, tìm tin tức trong ngày, các tác vụ AI mà module khác gọi (viết bài đăng tự động, kiểm từ cấm, viết lại vì từ cấm, chọn giờ đăng, kịch bản video, xem ảnh, thử chỉ thị, tóm tắt), hạn mức, cổng MCP, `sql_read`.
+
+**Không trong bộ này (module khác làm, AI Core chỉ cung cấp cổng):** màn hình, vòng đời bài đăng, gửi lên Upload-Post, tạo video bằng fal.ai, thanh toán, gửi push. Bộ này ghi rõ hợp đồng ở chỗ giao nhau.
+
+**Không làm:** phát hiện chuyện sức khỏe hay muốn nghỉ để báo Manager (khách bỏ, Q&A表 No.93, 12 §5.2); チャレンジ (thử thách) (CR, 12 §12); thu thập xu hướng toàn SNS (12 §12).
+
+## Trạng thái và điều kiện trước khi viết code
 
 | Phần | Trạng thái |
 |---|---|
-| Thiết kế | Bản 0.1, chờ review của Tech Lead |
-| POC | Chưa làm; danh sách ở [Kế hoạch §1](KE_HOACH_POC_VA_TRIEN_KHAI.md#1-poc-phải-đo-trước-khi-chốt) |
-| Code | Chưa có. Code v1 vẫn là code đang chạy |
-| Migration | Chưa viết. Đề xuất ở [DU_LIEU.md](DU_LIEU.md) |
+| Đặc tả | Bản 1.0. Đã duyệt 13/12/2026: V2-ADR-00…17, D-1 `result_ref`, D-2 danh sách chặn, thư viện `libpg-query`, đề xuất của Manager không hết hạn mà phát hiện đổi phiên bản (D-6) |
+| POC | Chưa làm ([Kế hoạch §1](KE_HOACH_POC_VA_TRIEN_KHAI.md#1-poc)) |
+| Code | Chưa có |
+| Migration | Chưa viết; bảng theo 12 §5 |
 
-## Việc cần người quyết
+Phải có trước khi đưa lên môi trường có dữ liệu thật (không chặn việc viết code ở giai đoạn A, [Kế hoạch §2](KE_HOACH_POC_VA_TRIEN_KHAI.md#2-giai-đoạn)):
 
-> **Cập nhật 08/12/2026 — nguồn mới đi ngược giả định "không API key".** Trả lời Q&A No.155 (FCP, họp định kỳ 04/12) mô tả AIコーチ chạy bằng OpenAI API, còn Manager soạn chỉ thị bằng ChatGPT gói cố định ở phía màn quản lý. `source_requiments/Schedule_List scope.xlsx` có mốc 4 「OpenAI API のクレジットの入金」 (khách nạp 20–50 USD để thử, hạn 10/12/2026) và mốc 6 「ChatGPT の有料プランのご契約」 (cho khoảng 5 Manager, dùng với MCP ở S3). Như vậy khách và FCP đang theo điều kiện A3 (OpenAI API), không phải v2. Cần Tech Lead xác nhận lại lý do "khách không đăng ký API key" trước khi viết code v2 hay gỡ v1. Chi tiết: [QA_UPDATE_2026-12-08.md](../../docs/requirement-review/corrections-2026-11-19/QA_UPDATE_2026-12-08.md) mục "Xung đột cần xử lý".
+- **Tài khoản:** khách giao tài khoản ChatGPT (đang chuẩn bị gói thuê bao).
+- **Khách:** Q-V2-02 (hạn mức, mua thêm, điều khoản dùng tự động), Q-V2-03 (điều khoản dữ liệu), Q-V2-06 (khung giờ đăng dự phòng). Chi tiết ở [BAO_MAT_VA_RUI_RO.md §6](BAO_MAT_VA_RUI_RO.md#6-câu-hỏi-cho-khách).
+- **Tech Lead:** đối chiếu số đo POC với con số ước tính ở [KE_HOACH_POC_VA_TRIEN_KHAI.md §1.3](KE_HOACH_POC_VA_TRIEN_KHAI.md#13-con-số-ước-tính-trước-poc) (lệch quá 30% thì sửa).
 
-- **Khách (trước hết):** điều kiện A3 của 御見積書 (báo giá) ghi "サーバーから自動実行するAIコーチはOpenAI APIを利用します。ChatGPTサブスクリプションを自動実行する方式は採用しません" (AIコーチ chạy tự động từ máy chủ dùng OpenAI API; không dùng cách chạy tự động gói ChatGPT), nguồn `ai-talent-os-docs/requirements/sources/estimate/06-prerequisites.md` dòng A3. V2 làm đúng điều A3 loại trừ. Báo giá đứng trên [YK2], nên trước khi làm v2 phải có thỏa thuận đổi điều kiện A3 với khách, bằng văn bản, kèm phần chi phí vận hành (dòng 7 "OpenAI API" của `04-running-cost.md`) và mục 28 của `03-tech-proposal.md`. Đây là việc thương mại, tách khỏi việc duyệt kỹ thuật.
-- **Khách:**
-  - Đường đọc Talent qua Supabase MCP: chấp nhận rủi ro bằng văn bản, hay đổi sang MCP SQL tự dựng (Bảo mật §2, Q-V2-01).
-  - Gói ChatGPT, mua thêm khi hết hạn mức (Q-V2-02).
-  - Điều khoản dữ liệu của gói ChatGPT so với yêu cầu quyền riêng tư (Q-V2-03).
-  - Đăng ngay / đổi lịch qua chat, có thẻ xác nhận (Q-V2-04; đây là đề xuất của team ngày 27/11, chưa hỏi khách).
-  - ChatGPT của Manager đọc SQL qua `/mcp` (V2-ADR-13, R13): đổi so với điều đã trình là "ChatGPT không có SQL".
-- **Tech Lead:**
-  - Duyệt V2-ADR-01…13.
-  - Chốt sau POC: số tiến trình, độ dài mã phiên, ngưỡng chuyển thread.
+## Quyết định của người dùng ngày 13/12/2026
 
-## Căn cứ
-
-- Trang kiến trúc cũ (đã xóa), bản HTML lưu ở [TRANG_KIEN_TRUC_CODEX.html](TRANG_KIEN_TRUC_CODEX.html). Mã rủi ro R1…R12 dùng chung giữa trang trình bày và [Bảo mật §5](BAO_MAT_VA_RUI_RO.md#5-sổ-rủi-ro).
-- Bộ v1 trong `agent_spec/ai-core/`.
-- Tài liệu Codex về `web_search` trong `config.toml` (giá trị `disabled|cached|indexed|live`, mặc định `cached`).
-- Tài liệu Supabase về giới hạn Management API (120 lời gọi/phút) và lời khuyến cáo không giao MCP cho người dùng cuối.
-- README của app-server (đọc 03/12/2026) chỉ mô tả một phần giao thức. Phần nào chưa có trong tài liệu được đánh dấu **[POC]** và không được thiết kế dựa trên đó trước khi đo.
-
-## Tài liệu phải cập nhật khi áp dụng v2
-
-Đã cập nhật ngày 03/12/2026 theo yêu cầu thay toàn bộ sang v2: tài liệu thiết kế nay mô tả v2 là kiến trúc đích; tài liệu v1 trong [../ai-core/](../ai-core/README.md) giữ nguyên nội dung và có dòng báo đầu file, vì code đang chạy vẫn là v1. Riêng code và cấu hình đang chạy chỉ đổi khi viết code v2. Việc áp dụng thật vẫn chờ Tech Lead duyệt ADR và khách đồng ý đổi điều kiện A3. Tài liệu nguồn của khách, sổ ghi và thư mục `history/` giữ nguyên.
-
-| Tài liệu | Phải đổi gì | Trạng thái |
+| Việc | Quyết định | Áp vào |
 |---|---|---|
-| `CLAUDE.md` (đoạn AI Core trong "Repository state") | Agents SDK, `Runner`/`traceConfig`, `store:false`, `PrismaSession`, AI Task Mode bằng Responses API → bộ chạy Codex; cờ `ENABLE_CODEX_CORE`; Talent đọc qua cổng SQL | Đã cập nhật 03/12/2026 |
-| [../ai-core/](../ai-core/README.md) (v1) | README: ghi phần nào bị thay (ADR-02/03/06/10/12/18). `AI_RUNTIME_DESIGN.md`, `AI_CORE_ARCHITECTURE.md`, `SECURITY_DESIGN.md` (bảng quyền Supabase MCP, Q-AI-04: nay cả Talent), `DATABASE_DESIGN.md` §5a, `HUONG_DAN_MO_RONG.md` (công thức thêm tool/task), `TEST_RUNBOOK.md`, `IMPLEMENTATION_PLAN.md` (T8.x), `KIEN_TRUC_AI_CORE.html` | Đã cập nhật 03/12/2026 |
-| `agent_spec/TECH_STACK_VA_CAU_TRUC_DU_AN.md` | Dòng thư viện `@openai/agents` + `openai` (bỏ), thêm Codex CLI ghim phiên bản và Docker; cây thư mục `src/ai-codex/`; worker **chạy trên máy chủ dưới PM2**, không còn là service `worker` của `docker-compose.yml` ([RUNTIME_CODEX.md §2.1](RUNTIME_CODEX.md#21-container)) | Chưa đổi: đổi khi viết code v2 |
-| `agent_spec/KIEN_TRUC_VPS.html` | Thêm container Codex, mạng `codex-net`, proxy ra ngoài; worker ngoài docker-compose | Đã cập nhật 03/12/2026 |
-| `docker-compose.yml`, `apps/api/.env.example` | Bỏ service `worker` (hoặc ghi chạy riêng); bỏ `OPENAI_API_KEY`, `OPENAI_BASE_URL`, biến giới hạn RPM của OpenAI; thêm biến ở [RUNTIME_CODEX.md §9](RUNTIME_CODEX.md#9-cấu-trúc-mã-đề-xuất) | Chưa đổi: đổi khi viết code v2 |
-| `Phan_tich/17_Tai_lieu_boi_canh_he_thong.md` (SCD) | Dịch vụ ngoài "OpenAI API" → OpenAI qua Codex, gói ChatGPT; dòng 93 còn nhắc OneDrive | Đã cập nhật 03/12/2026 |
-| `Phan_tich/18_Ha_tang_he_thong.md` | Nút "OpenAI API"; VPS cần Docker, container Codex, proxy ra ngoài; phần yêu cầu hạ tầng cho AI Core trỏ sang v2 | Đã cập nhật 03/12/2026 |
-| `Phan_tich/08_Tich_hop.md` §4 | "OpenAI API" → Codex app-server + gói ChatGPT; hạn mức tuần thay giá theo token | Đã cập nhật 03/12/2026 |
-| `database-design/QUY_TAC_THIET_KE_DB.md` (dòng 62–63), `database-design/09_technical_design.md` (dòng 35, 96) | Đường đọc Supabase MCP nay cho cả Talent và đi qua cổng SQL của worker; bảng bí mật vẫn phải vào danh sách chặn | Đã cập nhật 03/12/2026 |
-| `ai-talent-os-docs/requirements/model/integrations.md` (INT-02), `decisions.md` (OI-30: trần chi phí OpenAI API) | Chỉ đổi sau khi khách đồng ý đổi A3; OI-30 chuyển thành hạn mức tuần của gói | Đã thêm ghi chú v2 (03/12/2026); vẫn chờ khách đồng ý đổi A3 |
-| `ai-talent-os-docs/foundation-design/` | Không nhắc cách gọi model; xem lại khi giao Dexxa phần AI | Không cần đổi lúc này |
-| `agent_spec/THIET_KE_NEN_TANG_TRINH_KHACH.html` | Đã theo v2 và V2-ADR-13 (03/12/2026); mục 4 và R13 ghi rõ là đề xuất, chờ khách đồng ý | Đã cập nhật 03/12/2026 |
-| `agent_spec/chatgpt-mcp-spec/` | Thêm công cụ `sql_read`, ca kiểm (V2-ADR-13); bản 1.4: không thêm màn hình, xác nhận trong ChatGPT, `sql_read` sau cờ (V2-ADR-14) | Đã cập nhật 08/12/2026 |
+| Bộ máy AI | Chốt v2 (Codex + tài khoản ChatGPT); khách đang chuẩn bị tài khoản thuê bao. Thay điều kiện A3 của báo giá (OpenAI API) và Q&A表 No.155 | V2-ADR-01 |
+| Đọc DB | Mọi AI agent đọc được DB (AIコーチ, M-17, ChatGPT của Manager) | V2-ADR-07, V2-ADR-13 |
+| Bộ lọc SQL | Talent: `strict` (chỉ dữ liệu của mình, ẩn email/ngày sinh). Manager và ChatGPT: `open` (mọi thông tin trừ bảng xác thực) | [CONG_CU_VA_MA_PHIEN.md §5.3](CONG_CU_VA_MA_PHIEN.md#53-bộ-lọc-sql-readts), V2-ADR-15 |
+| Đặt lịch, đăng ngay qua chat | Có, bằng thẻ xác nhận | [CONG_CU_VA_MA_PHIEN.md §3.1](CONG_CU_VA_MA_PHIEN.md#31-công-cụ-của-talent) |
+| Talent 一時停止 (tạm dừng), 支払い待ち (chờ thanh toán) | Không được chat | [KIEN_TRUC.md §4.1](KIEN_TRUC.md#41-talent-nào-được-mở-thread-nhận-tin) |
+| `db_read_logs` | Giữ 7 ngày; role runtime đang dùng được cấp DELETE trên riêng bảng này | [DU_LIEU.md §1.6](DU_LIEU.md#16-xóa-dữ-liệu) |
+| Mã phiên Talent | Hết hạn 00:05 JST hôm sau | [CONG_CU_VA_MA_PHIEN.md §1.3](CONG_CU_VA_MA_PHIEN.md#13-vòng-đời) |
+| Nhóm tiến trình thứ tư (tác vụ nền, không MCP) | Giữ | V2-ADR-02 |
+| Số worker | Một worker duy nhất; tăng tải bằng số tiến trình Codex trong worker đó | [RUNTIME_CODEX.md §2](RUNTIME_CODEX.md#2-quản-lý-tiến-trình-process-poolts) |
+| Đường SSE | Qua Redis Stream, đọc tiếp bằng `Last-Event-ID` | [API_VA_SU_KIEN.md](API_VA_SU_KIEN.md) |
+| `daily_news` | Không xóa | [DU_LIEU.md §1.6](DU_LIEU.md#16-xóa-dữ-liệu) |
+| Đề xuất của Manager | Không hết hạn theo giờ; dữ liệu đổi thì Manager chọn cập nhật đè hoặc hủy | [LOP_KIEM_SOAT_GHI.md §5.2.1](LOP_KIEM_SOAT_GHI.md#521-đề-xuất-của-manager-khi-dữ-liệu-đã-đổi) |
+| D-1 `result_ref`, D-2 danh sách chặn, thư viện `libpg-query` | Duyệt | [DU_LIEU.md §1.4](DU_LIEU.md#14-đề-xuất-khác-với-12-ghi-vào-mục-khác-với-12-của-story) |
 
+Đây là quyết định người dùng báo trong phiên làm việc; văn bản xác nhận của khách (đổi A3, đọc DB, dữ liệu dưới 18 tuổi) chưa có trong repo. Khi có, ghi vào sổ quyết định của khách.
+
+## Lịch sử
+
+- 0.1 (03/12/2026): thiết kế đầu, dựa vào bộ v1 và code demo.
+- 0.2 (08/12/2026): bảng theo `database-design/12`.
+- 1.0 (13/12/2026): bộ đứng một mình. Bỏ mọi chỗ dựa vào bộ v1 và code demo; thêm Control Plane, REST/SSE, prompt và khuôn JSON, vận hành, lớp bọc giao thức. Sửa theo 12: bỏ tác vụ phát hiện báo Manager (No.93), viết lại không giới hạn (12 §6.3), giờ nhắn lấy từ `system_settings`, partial UNIQUE chỉ cho lượt chat, thêm nhóm tiến trình tác vụ nền. Trang HTML cũ `TRANG_KIEN_TRUC_CODEX.html` đã bỏ khỏi bộ (còn trong lịch sử git).

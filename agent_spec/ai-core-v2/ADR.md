@@ -1,164 +1,112 @@
 # AI Core v2 — Quyết định kiến trúc
 
-**Bản 0.1 · 03/12/2026.** Thuộc bộ [AI Core v2](README.md). ADR là bản ghi quyết định kiến trúc. Mọi ADR ở đây có trạng thái **Đề xuất**, chờ Tech Lead duyệt. Những ADR ghi "chờ POC" chỉ chốt sau khi có số đo.
+**Bản 1.0 · 13/12/2026.** Thuộc bộ [AI Core v2](README.md). ADR là bản ghi quyết định kiến trúc. **Người dùng duyệt cả 18 mục V2-ADR-00…17 ngày 13/12/2026.** Phần ghi "chờ POC" trong từng ADR chỉ là con số hoặc tên lệnh cần đo; hướng thiết kế đã chốt. Số đo lệch quá 30% so với ước tính ([KE_HOACH_POC_VA_TRIEN_KHAI.md §1.3](KE_HOACH_POC_VA_TRIEN_KHAI.md#13-con-số-ước-tính-trước-poc)) thì sửa con số, không mở lại ADR.
 
-Các ADR của v1 vẫn còn hiệu lực:
-- ADR-01 (modular monolith);
-- ADR-04 (xác nhận là lệnh đồng bộ của Control Plane);
-- ADR-05 (session ở Postgres; v2 đổi nội dung item);
-- ADR-07 (phục hồi ở mức lượt);
-- ADR-08 (prompt registry);
-- ADR-11 (Control Plane dùng chung);
-- ADR-14 (MCP cho ChatGPT của Manager);
-- ADR-15 (SSE);
-- ADR-16 (guardrail tất định);
-- ADR-17 (không vector).
+### V2-ADR-00 — Nguyên tắc giữ từ thiết kế trước
 
-Bị thay: ADR-02, ADR-03, ADR-06, ADR-10, ADR-12 (gọi model trực tiếp bằng API), ADR-18 (Supabase MCP: nay cả Talent cũng đọc, và Codex đọc qua cổng SQL của worker thay vì nối thẳng).
+- Modular monolith: API và worker trong một repo BE, module giao tiếp qua port.
+- Control Plane dùng chung cho màn hình, AI và `/mcp`; xác nhận đề xuất là lệnh đồng bộ trong một giao dịch ([LOP_KIEM_SOAT_GHI.md](LOP_KIEM_SOAT_GHI.md)).
+- Postgres giữ hội thoại; phục hồi ở mức lượt; prompt nằm trong code có phiên bản.
+- SSE cho chữ stream; kiểm tất định bằng code; không dùng vector DB.
+- `/mcp` cho ChatGPT của Manager theo `chatgpt-mcp-spec`.
 
-### V2-ADR-01 — Codex app-server thay Agents SDK và Responses API
+### V2-ADR-01 — Codex app-server thay OpenAI API
 
-- **Bối cảnh:** khách không đăng ký OpenAI API key và sẽ không đăng ký. Khách có gói ChatGPT.
-- **Quyết định:** mọi lượt AI (chat, tác vụ nền, tìm tin tức trong ngày) chạy qua `codex app-server` trên VPS, đăng nhập bằng một tài khoản ChatGPT dùng chung.
-- **Hệ quả:**
-  - Không có `store:false` và trace của SDK.
-  - Chi phí là hạn mức tuần của gói, không tính tiền theo token.
-  - Phụ thuộc vào một giao thức mà tài liệu mới mô tả một phần (R7).
-  - Phụ thuộc vào điều khoản gói (R3).
-- **Phương án đã bỏ:**
-  - `codex exec`: khởi động lại mỗi lần, chậm.
-  - ChatGPT MCP cho Talent: không phải là thứ cần thay.
+- **Trạng thái:** người dùng chốt v2 ngày 13/12/2026; khách đang chuẩn bị tài khoản ChatGPT (gói thuê bao).
+- **Bối cảnh:** khách không đăng ký OpenAI API key; dùng gói ChatGPT. Điều kiện A3 của báo giá (OpenAI API) và Q&A表 No.155 là thông tin cũ hơn quyết định này.
+- **Quyết định:** mọi lượt AI chạy qua `codex app-server` trên VPS, một tài khoản ChatGPT dùng chung.
+- **Hệ quả:** chi phí là hạn mức tuần, không tính theo token; phụ thuộc giao thức mới được mô tả một phần (R7) và điều khoản gói (R3).
+- **Đã bỏ:** `codex exec` (khởi động lại mỗi lần, chậm).
 
-### V2-ADR-02 — Ít tiến trình, nhiều thread; ba nhóm
+### V2-ADR-02 — Ít tiến trình, nhiều thread; bốn nhóm
 
-- **Quyết định:**
-  - Nhóm Talent dùng chung, nhiều lượt song song.
-  - Nhóm Manager dùng chung, có bộ công cụ riêng.
-  - Một tiến trình tìm tin có `web_search="live"` (V2-ADR-10).
-  - Không cấp một tiến trình cho mỗi người.
-- **Lý do:**
-  - Cấu hình MCP và tìm web đặt theo tiến trình, nên nhóm khác bộ công cụ phải là tiến trình khác.
-  - Tiến trình chỉ bận lúc AI đang viết; 300 Talent cần khoảng 4 lượt chạy cùng lúc nếu mọi người cùng một khung giờ, khoảng 2 nếu chia đều ba khung ([KIEN_TRUC.md §7](KIEN_TRUC.md#7-đồng-thời-và-hàng-đợi)).
-- **Chờ POC-03:** số lượt song song của một tiến trình quyết định cần 2–3 hay 8–10 tiến trình.
+- **Trạng thái:** nhóm thứ tư (tác vụ nền, không MCP) do người dùng chốt ngày 13/12/2026. Không thay bằng cách tắt công cụ theo từng thread: cách đó hỏng theo hướng mở (quên truyền tham số ở lượt sửa, lượt thử lại, `thread/resume` thì công cụ hiện lại), và tài liệu Codex chưa nói tắt được MCP khai trong `config.toml`. Chỉ xem lại nếu RAM của VPS không đủ.
+- **Quyết định:** nhóm Talent, nhóm Manager, nhóm tác vụ nền (không MCP), một tiến trình tìm tin (`web_search="live"`). Không cấp tiến trình cho mỗi người.
+- **Lý do:** cấu hình MCP và tìm web đặt theo tiến trình, nên bộ công cụ khác nhau phải là tiến trình khác nhau. Tác vụ nền (kiểm từ cấm…) phải độc lập và không có công cụ ghi, nên cần nhóm riêng không MCP.
+- **Chờ POC-03:** số lượt song song mỗi tiến trình.
 
 ### V2-ADR-03 — Mỗi Talent một thread mỗi ngày
 
-- **Quyết định:** mở thread ngày lúc đầu ngày (trước khung gửi tin sớm nhất), nạp gói ngữ cảnh 8 phần một lần; các lượt sau chỉ gửi tin mới và dữ liệu vừa đổi.
-- **Lý do:** mỗi lượt không phải nạp lại hồ sơ và số liệu, nên trả lời nhanh hơn và tốn ít hạn mức hơn. Mạch trò chuyện trong ngày được giữ.
-- **Hệ quả:** dữ liệu đổi giữa ngày (nháp mới, lịch mới) phải được bộ chạy gửi kèm ở lượt kế tiếp.
+- **Quyết định:** mở thread ngày trước `morning_time`, nạp gói ngữ cảnh 8 phần một lần; lượt sau chỉ gửi tin mới và phần đổi (so manifest).
+- **Lý do:** đỡ nạp lại hồ sơ, số liệu mỗi lượt → nhanh hơn, ít hạn mức hơn; giữ mạch trong ngày.
 
 ### V2-ADR-04 — Postgres là nguồn thật; file thread là bộ nhớ đệm
 
-- **Quyết định:** mọi tin nhắn được ghi vào `coach_messages` (Talent) hoặc `manager_ai_messages` (Manager); thread, tóm tắt và mức đầy ở `ai_conversations` (`database-design/12` §5). File rollout chỉ giữ 1–2 ngày; mất file thì dựng lại từ Postgres bằng gói ngữ cảnh + `summary` + N tin gần nhất. Item lời gọi công cụ không lưu.
-- **Lý do:** QA101; xóa sau 6 tháng ([KS] 確認55/56) chỉ làm được trên Postgres; đĩa VPS không phải nơi lưu lâu dài.
+- **Quyết định:** mọi tin ở `coach_messages` / `manager_ai_messages`; thread, tóm tắt, mức đầy ở `ai_conversations`. File thread giữ 1–2 ngày; mất thì dựng lại từ gói ngữ cảnh + `summary` + N tin.
+- **Lý do:** Q&A表 No.101; xóa 6 tháng sau 利用終了 ([KS] 確認55/56) chỉ làm được trên Postgres.
 
-### V2-ADR-05 — Danh tính công cụ bằng mã phiên ngắn lưu Redis
+### V2-ADR-05 — Danh tính công cụ bằng mã phiên lưu Redis
 
-- **Quyết định:** khi mở thread, bộ chạy tạo mã ngẫu nhiên 12–16 ký tự, lưu Redis (mã → người, thread, hạn) và đặt mã vào thread. Mọi công cụ ghi bắt buộc kèm mã. Không có tham số `talentId` cho Talent.
-- **Phương án đã bỏ:**
-  - **Bảng gán "tiến trình đang chạy cho ai":** một tiến trình chạy song song nhiều người, nên bảng gán bị lẫn.
-  - **Mã đã ký HMAC:** dài, AI dễ chép sai; không thu hồi được trước hạn.
-  - **`talentId` do AI điền:** Talent nhờ AI điền mã người khác là xong.
-- **Hệ quả:** thu hồi tức thì bằng cách xóa khóa; mã nằm trong file thread tới khi hết hạn (Bảo mật §1).
+- **Quyết định:** mã ngẫu nhiên 12–16 ký tự đặt vào thread; Redis giữ mã → người. Công cụ Talent không có `talentId`.
+- **Đã bỏ:** bảng "tiến trình đang chạy cho ai" (một tiến trình chạy nhiều người); mã ký HMAC (dài, khó thu hồi); `talentId` do AI điền.
 
-### V2-ADR-06 — Ghi luôn qua Control Plane; đăng và đổi lịch phải qua thẻ xác nhận
+### V2-ADR-06 — Ghi qua Control Plane; đặt lịch và đăng phải qua thẻ xác nhận
 
-- **Quyết định:** công cụ là adapter mỏng gọi `commands.execute` hoặc `proposals.prepare`. `schedule_change` và `post_publish_now` tạo đề xuất kênh `talent_chat`; Talent bấm trên app (API, không qua AI) thì mới chạy.
+- **Quyết định:** công cụ là adapter mỏng gọi `CommandBus.execute` hoặc tạo đề xuất. `post_schedule`, `post_publish_now` chỉ tạo đề xuất `talent_chat`; Talent bấm trên app mới chạy.
 - **Lý do:** mã phiên chứng minh "của ai", không chứng minh "muốn làm"; AI có thể bị nội dung lạ điều khiển.
 
-### V2-ADR-07 — Talent đọc bằng SQL qua Supabase MCP chỉ đọc, đi qua cổng SQL của worker
+### V2-ADR-07 — AI đọc bằng `sql_read` qua cổng SQL của worker
 
-- **Quyết định:**
-  - Đọc bằng Supabase MCP là chỉ đạo của team. Talent đọc tùy ý bằng SQL. Các công cụ đọc của Talent bị bỏ.
-  - Codex không nối thẳng `mcp.supabase.com`. AI gọi `sql_read {sessionCode, query}` trên cổng MCP của worker; cổng tra mã phiên, lọc câu SQL, ghi `db_read_logs`, rồi chuyển sang Supabase MCP. Manager dùng cùng cổng.
-- **Lý do:**
-  - Token Supabase không nằm trong container Codex, nên AI không in được token ra khung chat (R10).
-  - Lọc trước khi gửi và nhật ký gắn đúng Talent chỉ làm được ở phía worker.
-  - Dùng lại kết nối có sẵn của v1 (`ai/mcp/supabase.ts`).
-- **Hệ quả:** vẫn không chặn chắc được việc đọc dữ liệu Talent khác (R1). Phải hỏi khách (Q-V2-01). Không tạo view hay role riêng cho AI: rủi ro được khách chấp nhận bằng văn bản (Q-V2-01).
-- **Phương án đã bỏ:** Codex nối thẳng Supabase MCP. Token phải nằm trong container, và worker không lọc được câu SQL trước khi gửi.
+- **Quyết định:** đọc bằng Supabase MCP là chỉ đạo của team. Codex không nối thẳng `mcp.supabase.com`; gọi `sql_read` trên cổng MCP của worker; cổng lọc, ghi `db_read_logs`, chuyển sang Supabase MCP. Không tạo view hay role riêng cho AI (12 §5.5).
+- **Lý do:** token Supabase không vào container; lọc và nhật ký gắn đúng người chỉ làm được ở worker.
+- **Hệ quả:** DB không bảo đảm Talent chỉ đọc dữ liệu của mình (R1). Người dùng chốt 13/12/2026: mọi AI agent đọc được DB; tạm thời bộ lọc chỉ chặn bảng xác thực (V2-ADR-15).
 
-### V2-ADR-08 — Chuyển thread theo mức đầy của lượt cuối và trần tuyệt đối
+### V2-ADR-08 — Chuyển thread theo mức đầy của lượt cuối
 
-- **Quyết định:**
-  - 70%: tóm tắt trước, ở làn nền.
-  - 85% hoặc vượt ~50.000 token: chuyển sang thread mới ở lượt kế tiếp.
-  - 95%: tự nén của Codex làm lưới an toàn.
-  - Đo bằng token của lượt cuối, không dùng tổng cộng dồn.
-- **Chờ POC-02:** sự kiện đếm token có những trường nào.
+- **Quyết định:** 42.000 token (hoặc 70% cửa sổ) thì tóm tắt; 60.000 token (hoặc 85% cửa sổ) thì chuyển thread ở lượt sau; 95% cửa sổ thì Codex tự nén. Đo bằng token của lượt cuối. Ngưỡng tuyệt đối là chính, vì cửa sổ của model lớn hơn nhiều so với mức nên giữ; cách tính ở [KE_HOACH_POC_VA_TRIEN_KHAI.md §1.3](KE_HOACH_POC_VA_TRIEN_KHAI.md#13-con-số-ước-tính-trước-poc).
+- **Chờ POC-02:** sự kiện đếm token.
 
-### V2-ADR-09 — Tác vụ nền là một lượt trên thread riêng
+### V2-ADR-09 — Tác vụ nền là một lượt trên thread riêng không có công cụ
 
-- **Quyết định:** thay `runTask` (Responses API) bằng một lượt Codex trên thread riêng, không có MCP ghi; đầu ra kiểm bằng zod. Service của module ghi kết quả như v1. Riêng gợi ý chủ đề buổi sáng là lượt đầu của thread ngày.
-- **Chờ POC-04:** ép khuôn JSON theo từng lượt.
+- **Quyết định:** mỗi tác vụ một lượt trên thread dùng một lần ở nhóm tác vụ nền; đầu ra JSON kiểm bằng zod; module sở hữu dữ liệu ghi kết quả qua `AiTaskResultHandler` trong giao dịch kết thúc lượt. Riêng chủ đề, tin nhắn theo giờ, tổng kết tuần chạy trên thread ngày.
+- **Chờ POC-04:** ép khuôn JSON theo lượt.
 
 ### V2-ADR-10 — Tìm web chỉ ở tiến trình tìm tin
 
-- **Quyết định:** `web_search="live"` chỉ đặt cho tiến trình tìm tin. Tiến trình này chạy **một lượt** `daily_news` mỗi ngày cho mọi カテゴリー (danh mục) và nhóm chung (Talent chưa có カテゴリー), lúc đầu ngày trước khi mở thread ngày; JSON chia theo nhóm, worker ghi mỗi nhóm một dòng `daily_news` (`database-design/12` §5.2c). Nhóm Talent và nhóm Manager đặt `"disabled"`.
-- **Căn cứ:** 要件定義書 (24/11) 4-2:「候補には、世の中の話題・ニュースも入れること」; mục テーマの候補:「世の中の話題・ニュースは、AI の Web 検索の機能で調べる」; [YK2] 確認16.
-- **Lý do:**
-  - Tin trong ngày cần `live` (mặc định `cached`).
-  - Giảm đường đưa nội dung lạ vào thread có công cụ ghi: tiến trình tìm tin không có MCP.
-  - Tiết kiệm hạn mức: một lượt mỗi ngày, không theo từng カテゴリー hay từng Talent.
-  - Lượt lỗi thì thử lại cả lượt; vẫn lỗi thì `daily_themes` chạy không có tin. Nếu POC-06 cho thấy một lượt bị nông hoặc vượt trần token thì tách lượt theo nhóm, bảng không đổi.
-- **Không gồm:** thu thập xu hướng trên toàn SNS (bài, hashtag, nhạc đang lên): 要件定義書 xếp vào「機能を足す」(làm sau).
+- **Quyết định:** `web_search="live"` chỉ ở tiến trình tìm tin, không có MCP; một lượt `daily_news` mỗi ngày cho mọi カテゴリー và nhóm chung.
+- **Căn cứ:** 要件定義書 (24/11) 4-2「候補には、世の中の話題・ニュースも入れること」, mục テーマの候補「世の中の話題・ニュースは、AI の Web 検索の機能で調べる」; [YK2] 確認16.
+- **Không gồm:** thu thập xu hướng toàn SNS (12 §12).
 
 ### V2-ADR-11 — Hết hạn mức: ngưng rõ ràng, báo một lần
 
-- **Quyết định:**
-  - Đạt 80% thì báo Manager.
-  - Hết hạn mức thì app hiện "Huấn luyện viên AI tạm ngưng" và báo Manager một lần.
-  - Việc nền giữ lại, chạy khi hạn mức hồi lại hoặc khi khách mua thêm.
-- **Lý do:** gói chỉ có giới hạn tuần; mua thêm hay không là việc của khách (Q-V2-02).
+- **Quyết định:** 80% báo Manager; hết thì app hiện tạm ngưng, Manager nhận một thông báo; việc nền giữ lại.
 
-### V2-ADR-12 — Mỗi tiến trình Codex chạy trong container riêng, chặn mạng ra ngoài
+### V2-ADR-12 — Mỗi tiến trình Codex trong container riêng, chặn mạng ra ngoài
 
-- **Bối cảnh:** `sandbox_mode="read-only"` của Codex chỉ chặn ghi file và mạng của lệnh shell, **vẫn cho đọc**. Nếu Codex chạy cùng máy, cùng quyền với dự án thì AI có thể chạy shell để đọc code, `.env`, file của nhóm khác.
-- **Quyết định:**
-  - **Container:** mỗi tiến trình app-server là một container Docker. Worker spawn bằng `docker run -i …`, nên vẫn điều khiển qua stdin/stdout như cũ ([RUNTIME_CODEX.md §2.1](RUNTIME_CODEX.md#21-container)).
-  - **Image tối thiểu:** chỉ có Codex CLI (phiên bản ghim). Không có mã nguồn, `.env`, ổ dự án hay công cụ thừa.
-  - **Mount:** chỉ một thư mục `CODEX_HOME` của đúng nhóm đó (`config.toml`, `auth.json`, file thread). Hệ thống file gốc `--read-only`; `/tmp` là tmpfs.
-  - **Quyền:** user không phải root, `--cap-drop=ALL`, `--security-opt no-new-privileges`, giới hạn RAM và CPU.
-  - **Secret:** container không có biến môi trường bí mật nào ngoài token nội bộ của cổng MCP; token Supabase ở worker (V2-ADR-07).
-  - **Mạng:** mạng Docker `--internal`. Đường ra duy nhất là một container proxy chỉ cho tới OpenAI. Ngoài ra chỉ thấy cổng MCP của worker. Không tới Supabase, Postgres, Redis, API nội bộ hay Internet khác.
-  - **Bộ lọc bí mật:** worker quét câu trả lời trước khi đẩy tới người dùng.
-  - **Điều khiển Docker:** worker chạy trên máy chủ, user `talentos-worker` thuộc nhóm `docker`; không mount `docker.sock` vào container nào.
-  - **Lớp phụ:** `sandbox_mode="read-only"`, `approval_policy="never"`; tắt công cụ shell và sửa file nếu cấu hình cho phép **[POC]**.
-- **Lý do:** đọc tới code hay `.env` là việc phải không thể xảy ra, chứ không chỉ là việc bị cấm. Container làm cho các file đó không tồn tại trong tầm nhìn của AI. Codex không cần hiểu code: prompt và gói ngữ cảnh do worker gửi qua stdin, đọc và ghi dữ liệu đi qua MCP.
-- **Hệ quả:**
-  - Codex vẫn phải đọc được `auth.json` của chính container. Chặn mạng chỉ ngăn gửi file đi qua mạng; AI vẫn có thể in nội dung vào câu trả lời chat. Vì vậy phải tắt được shell (POC-10) và có bộ lọc bí mật.
-  - Cổng MCP của worker phải nghe trên địa chỉ cổng nối của `codex-net` thay vì `127.0.0.1`.
-  - VPS phải cài Docker; user `talentos-worker` gần bằng root vì thuộc nhóm `docker`.
-- **Phương án đã bỏ:** chỉ dùng user hệ điều hành riêng và sandbox của Codex. Cách này vẫn đọc được mọi file mà user đó có quyền đọc, và mạng không bị giới hạn.
-- **Chờ POC-10:** từ trong container, AI không đọc được code hay `.env`, không gọi được địa chỉ ngoài danh sách cho phép, không in được biến môi trường hay `auth.json` ra khung chat. Tắt được shell là điều kiện đi tiếp.
+- **Bối cảnh:** `sandbox_mode="read-only"` vẫn cho đọc file.
+- **Quyết định:** container tối thiểu, gốc chỉ đọc, không root, chỉ mount `CODEX_HOME` của nhóm; mạng `--internal`, ra ngoài qua proxy chỉ tới OpenAI; không secret ngoài `auth.json`; bộ lọc bí mật trên câu trả lời; worker chạy trên máy chủ, không mount `docker.sock` vào container nào ([RUNTIME_CODEX.md §2.1](RUNTIME_CODEX.md#21-container), [VAN_HANH.md](VAN_HANH.md)).
+- **Hệ quả:** AI vẫn đọc được `auth.json` của chính container → phải tắt được shell (POC-10) và có bộ lọc bí mật. User `talentos-worker` gần bằng root vì thuộc nhóm `docker`.
+- **Đã bỏ:** chỉ dùng user hệ điều hành riêng + sandbox của Codex.
 
 ### V2-ADR-13 — ChatGPT của Manager đọc SQL qua cổng SQL dùng chung
 
-- **Bối cảnh:** team muốn ChatGPT của Manager hỏi được toàn bộ dữ liệu, không chỉ qua công cụ nghiệp vụ. Manager được xem dữ liệu mọi talent (QA No.7).
-- **Quyết định (team, 03/12/2026):** thêm `sql_read {query}` vào `/mcp`, gọi cùng phần lõi với cổng SQL của V2-ADR-07 (lọc theo chữ, `db_read_logs`, chuyển sang Supabase MCP chỉ đọc). Danh tính từ OAuth/grant của `/mcp`; từ 08/12/2026 bật chung bằng cờ `MCP_SQL_READ_ENABLED` thay cho quyền `db.read_sql` theo kết nối (V2-ADR-14; [CONG_CU_VA_MA_PHIEN.md §5.2a](CONG_CU_VA_MA_PHIEN.md#52a-chatgpt-của-manager-qua-mcp)).
-- **Lý do:** ít công nhất; không phải tạo view và role riêng.
-- **Hệ quả:**
-  - Thay quy tắc cũ "ChatGPT không có SQL" (ADR-14/18 của v1, trang khách mục 4, `chatgpt-mcp-spec`). Cần khách đồng ý.
-  - Bộ lọc chỉ theo chữ; dữ liệu, kể cả của talent dưới 18 tuổi, đi vào tài khoản ChatGPT của Manager; ChatGPT có thể đem dữ liệu sang công cụ khác của nó.
-  - Dùng chung giới hạn 120 lời gọi/phút của Supabase với AIコーチ.
-- **Phương án đã bỏ:**
-  - Role `manager_reader` + view `manager_read.*`: DB bảo đảm giới hạn cột, nhưng tốn công chọn cột cho từng view. Làm sau nếu khách đòi chặn chắc hơn.
-  - Connector Supabase gắn thẳng vào ChatGPT: mỗi Manager cần tài khoản Supabase quyền developer; không biết Manager nào đọc gì.
+- **Quyết định (team, 03/12/2026):** thêm `sql_read {query}` vào `/mcp`, dùng chung `sql-read.ts` (luật Manager). Danh tính từ OAuth/grant của `/mcp`.
+- **Trạng thái:** người dùng chốt 13/12/2026: ChatGPT của Manager đọc được DB qua `/mcp`.
+- **Hệ quả:** thay quy tắc cũ "ChatGPT không có SQL" (R13); dùng chung giới hạn 120 lời gọi/phút.
+- **Đã bỏ:** role + view riêng cho Manager (tốn công chọn cột; làm sau nếu khách đòi).
 
-### V2-ADR-14 — ChatGPT của Manager: không thêm màn hình, xác nhận ngay trong ChatGPT
+### V2-ADR-14 — ChatGPT của Manager: không thêm màn hình, xác nhận trong ChatGPT
 
-- **Bối cảnh:** báo giá mục 10 (機能番号 2-3, 4,0 ngày công) và tiền đề A4 bắt hệ thống xác định Manager nào gọi (「マネージャーごとにMCP接続用の認証情報を発行して、AI育成OS側で利用者を特定します」) nhưng không có màn hình cho việc kết nối. [SD-M18] chỉ ghi 「ChatGPT からも確認と変更ができます」 ở màn thông tin talent và chỉ thị AI. Thiết kế 1.3 cần trang đồng ý, màn danh sách kết nối và trang xác nhận PWA, đều ngoài [SD-M18].
-- **Quyết định (người dùng, 08/12/2026):**
-  - Đăng nhập dùng M-01 (mật khẩu + TOTP); đường `/admin/oauth/consent` không có giao diện, tự đồng ý khi TOTP trong 5 phút. Không có màn danh sách kết nối; cắt bằng hết hạn (30 ngày, đề xuất), vô hiệu hóa Manager hoặc cờ.
-  - Manager xác nhận ngay trong ChatGPT: công cụ ghi không khai `readOnlyHint`, chạy trực tiếp (hồ sơ, chỉ thị: điều kiện `version = expectedVersion`; ghi chú: chỉ thêm, bỏ qua gọi lặp trong 10 phút); không dùng `business_proposals` cho `/mcp`.
-  - `mcp_grants` bỏ danh sách quyền và việc gắn phiên OAuth; mọi Manager cùng bộ công cụ (QA No.88). `sql_read` giữ, bật chung bằng cờ sau khi khách đồng ý bằng văn bản (R13).
-- **Lý do:** giữ trong phạm vi báo giá; xác nhận trong ChatGPT khớp [YK2] §6-4 chức năng 2-3 và Dexxa PERM-18.
-- **Hệ quả:**
-  - BE không chứng minh được Manager đã bấm đồng ý trong ChatGPT; Manager có thể đặt "luôn cho phép". Bù bằng `activity_logs`, file theo phiên bản, quay về bản cũ ở M-16. POC VT-08 ghi hành vi thực tế.
-  - Không ngắt được riêng một kết nối khi Manager vẫn đang làm việc; cần thì là yêu cầu thay đổi (MCP-G04, No.45).
-  - Người có bí mật client và lừa được Manager đăng nhập qua link của họ sẽ nhận quyền của Manager đó; bí mật client giữ như mật khẩu quản trị.
-  - Code `apps/api/src/mcp/` hiện có (26/11: `*_prepare`, `proposal_status`, trang `/pwa/confirm`) phải đổi khi làm thật.
-- **Phương án đã bỏ:**
-  - Không xác định Manager (kết nối không xác thực hoặc khóa dùng chung): trái báo giá mục 10, ai biết địa chỉ `/mcp` cũng đọc được dữ liệu.
-  - Thiết kế 1.3 (trang đồng ý có nội dung, màn kết nối, trang xác nhận PWA): ngoài [SD-M18].
+- **Quyết định (người dùng, 08/12/2026):** theo `chatgpt-mcp-spec` §5–§8, §17: đăng nhập qua M-01 + TOTP, không có màn kết nối; công cụ ghi chạy ngay có `expectedVersion`, không dùng `business_proposals`; `sql_read` bật chung bằng cờ `MCP_SQL_READ_ENABLED`.
 
+### V2-ADR-15 — Bộ lọc `sql_read` theo cây cú pháp; `strict` cho Talent, `open` cho Manager
+
+- **Trạng thái:** người dùng chốt 13/12/2026: kênh Talent dùng `strict`; kênh Manager (M-17) và `/mcp` dùng `open` (đọc mọi thông tin trừ bảng xác thực và bảng bí mật). Chế độ gắn cố định theo kênh, làm ở giai đoạn A.
+
+- **Bối cảnh:** lọc theo chữ không chặn được `talent_id = X OR true`.
+- **Quyết định:** phân tích bằng parser của Postgres; luật chung cho mọi kênh (chỉ SELECT, hàm cấm, bảng xác thực bị chặn); thêm cho Talent: chỉ đọc bảng trong danh sách; mỗi bảng có cột chủ sở hữu phải có vế `= <talentId>` ở mức AND cao nhất trong mọi câu SELECT con; ẩn email, ngày sinh ([CONG_CU_VA_MA_PHIEN.md §5.3](CONG_CU_VA_MA_PHIEN.md#53-bộ-lọc-sql-readts)).
+- **Hệ quả:** AIコーチ chỉ đọc được dữ liệu của chính Talent (R1 Trung bình); AI của Manager đọc mọi Talent, đúng Q&A表 No.7. Cần thư viện `libpg-query`. Câu thiếu vế `talent_id` bị chặn, AI phải viết lại.
+- **Đã bỏ:** lọc bằng regex (dễ lách); view/role riêng (12 §5.5 đã chọn không làm).
+
+### V2-ADR-16 — Mọi lệnh Codex đi qua giao diện `CodexEngine`, kiểm bằng app-server giả
+
+- **Bối cảnh:** tài liệu app-server chưa mô tả tham số, sự kiện chữ, kết thúc lượt, đếm token.
+- **Quyết định:** một giao diện `CodexEngine` ([RUNTIME_CODEX.md §1](RUNTIME_CODEX.md#1-giao-diện-codexengine)); chỉ `app-server.ts` biết tên lệnh. Mọi phần khác viết và kiểm theo app-server giả. `app-server.ts` viết sau POC; kiểm hợp đồng chạy tay mỗi lần đổi phiên bản.
+- **Lý do:** làm được phần lớn code trước POC; đổi phiên bản Codex chỉ sửa một file.
+
+### V2-ADR-17 — Giờ nhắn từ cài đặt chung; nhịp đề xuất do AI đọc từ chỉ thị
+
+- **Bối cảnh:** 12 §5.3 và §9.4 (Q&A表 No.73): giờ sáng/trưa/tối là cài đặt chung ở M-18; nhịp đề xuất ([KS] 確認14), nội dung lời nhắn và khung giờ đăng (No.56) nằm trong văn bản chỉ thị.
+- **Quyết định:** lịch chạy dùng giờ ở `system_settings`. Code không phân tích văn bản chỉ thị: lượt `daily_themes` trả `due`, lượt `scheduled_message` trả `send`, lượt `post_time` chọn giờ; AI tự đọc chỉ thị.
+- **Hệ quả:** mỗi Talent đủ điều kiện tốn một lượt mỗi khung, kể cả khi AI quyết không nhắn (chấp nhận; đo ở POC-01).
+- **Đã bỏ:** cột cấu hình nhịp đề xuất (12 không có; [KS] 確認14 đặt trong chỉ thị).

@@ -1,200 +1,227 @@
 # AI Core v2 — Kiến trúc
 
-**Bản 0.1 · 03/12/2026.** Thuộc bộ [AI Core v2](README.md). Số liệu thời gian và tải trong file này là **ước lượng, chờ POC**.
+**Bản 1.0 · 13/12/2026.** Thuộc bộ [AI Core v2](README.md). Số liệu thời gian và tải là **ước lượng, chờ POC**.
 
 ## 1. Thành phần
 
 | Thành phần | Chạy ở | Vai trò |
 |---|---|---|
-| PWA Talent, màn quản lý | Vercel | Chat, xem SSE, bấm thẻ xác nhận. Không đổi so với v1 |
-| API (Hono) | VPS / Vercel | `/me/agent/*`, `/admin/agent/*`, xếp việc vào BullMQ, nhận lệnh bấm nút. Không gọi Codex trực tiếp |
-| Control Plane `src/control/` | Trong API và worker | Kiểm quyền, lọc theo Talent, phiên bản (CAS), chống chạy lặp, lệnh ngay hoặc chờ xác nhận |
-| Redis + BullMQ | VPS | Hai làn ưu tiên (`agent-interactive`, `ai-tasks`), pub/sub cho SSE, **mã phiên** |
-| Lịch chạy (scheduler) | Worker | Đầu ngày: tìm tin tức trong ngày, rồi mở thread ngày. Gửi tin theo khung sáng/trưa/tối trong chỉ thị AI; nhắc nhở |
-| **Bộ chạy Codex** (worker Node.js) | VPS | Khởi động và giám sát các tiến trình app-server. Giữ bảng "thread nào đang nóng ở tiến trình nào". Tạo mã phiên. Nạp gói ngữ cảnh. Chuyển sự kiện thành SSE và lưu Postgres. Đo mức đầy, chuyển thread. Giới hạn C lượt chạy cùng lúc |
-| Nhóm Codex Talent | VPS, 1..N container | `codex app-server`, dùng chung, nhiều lượt song song; MCP: cổng Talent (công cụ ghi + `sql_read`); `web_search="disabled"` |
-| Nhóm Codex Manager | VPS, 1..M container | Bộ công cụ riêng: cổng Manager (công cụ Manager + `sql_read`); `web_search="disabled"`. Không cấp một tiến trình cho mỗi Manager |
-| Tiến trình tìm tin | VPS, 1 container | `web_search="live"`, không có MCP; trả JSON, worker ghi `daily_news` |
-| Cổng MCP Talent, cổng MCP Manager | Trong worker, nghe trên địa chỉ máy chủ trong mạng Docker `codex-net`, không mở ra ngoài VPS | Tra mã phiên trong Redis, gọi Control Plane. Công cụ `sql_read` lọc câu SQL, ghi `db_read_logs`, rồi chuyển sang Supabase MCP ([CONG_CU_VA_MA_PHIEN.md](CONG_CU_VA_MA_PHIEN.md)) |
-| Bộ lọc bí mật | Trong worker | Quét chữ trả lời trước khi đẩy SSE; thấy dạng token hay nội dung `auth.json` thì cắt lượt và báo AMCOLAB ([BAO_MAT_VA_RUI_RO.md §3](BAO_MAT_VA_RUI_RO.md#3-prompt-injection-và-ai-tự-hành-động)) |
-| Supabase MCP (chính thức) | `mcp.supabase.com` | `read_only`, `features=database`, chỉ `list_tables` và `execute_sql`; một token, **chỉ worker giữ**. Codex không nối thẳng |
-| Proxy ra ngoài | VPS, 1 container | Đường ra Internet duy nhất của `codex-net`; chỉ cho tới tên miền OpenAI mà Codex dùng |
-| OpenAI (qua Codex) | Ngoài | Một tài khoản ChatGPT dùng chung (`auth.json` trên VPS) |
-| Supabase Postgres | Ngoài | Nguồn thật: hội thoại, mã thread, hồ sơ, số liệu, đề xuất, lệnh, nhật ký |
+| PWA Talent, màn quản lý | Vercel | Gửi tin, nhận SSE, bấm thẻ xác nhận ([API_VA_SU_KIEN.md](API_VA_SU_KIEN.md)) |
+| API (Hono, TypeScript) | VPS, PM2 | REST `/api/v1/me/agent/*`, `/api/v1/admin/agent/*`, xác nhận đề xuất, SSE. Ghi tin và tạo lượt, xếp job. **Không** gọi Codex |
+| Control Plane | Thư viện dùng chung trong API và worker | Kiểm quyền, chạy lệnh trong giao dịch, đề xuất và xác nhận, chống chạy lặp ([LOP_KIEM_SOAT_GHI.md](LOP_KIEM_SOAT_GHI.md)) |
+| Redis | VPS | BullMQ (hai hàng đợi `agent-interactive`, `ai-tasks`), Redis Stream cho SSE, mã phiên, cờ hạn mức |
+| Worker (bộ chạy Codex) | VPS, PM2, **trên máy chủ, không trong container** | Lịch chạy; lấy job; chạy container Codex qua `docker run -i`; giữ bảng thread nóng; cấp mã phiên; dựng gói ngữ cảnh; đẩy chữ qua bộ lọc bí mật ra SSE; lưu Postgres; đo mức đầy, chuyển thread; hai cổng MCP; cổng SQL |
+| Nhóm Codex Talent | 1..N container | Thread ngày của Talent. MCP: cổng Talent. `web_search="disabled"` |
+| Nhóm Codex Manager | 1..M container | Hội thoại M-17. MCP: cổng Manager. `web_search="disabled"` |
+| Nhóm Codex tác vụ nền | 1..K container | Thread dùng một lần cho tác vụ (kiểm từ cấm, viết bài tự động, tóm tắt…). **Không có MCP**. `web_search="disabled"` |
+| Tiến trình tìm tin | 1 container | `web_search="live"`, không có MCP, trả JSON tin tức trong ngày |
+| Cổng MCP Talent, cổng MCP Manager | Trong worker, nghe ở `172.30.0.1` (cổng nối của mạng Docker `codex-net`) | Tra mã phiên, gọi Control Plane; `sql_read` lọc câu SQL, ghi `db_read_logs`, chuyển sang Supabase MCP |
+| Supabase MCP (chính thức) | `mcp.supabase.com` | `read_only=true`, `features=database`; chỉ worker gọi, bằng token chỉ worker giữ |
+| Proxy ra ngoài | 1 container | Đường ra Internet duy nhất của `codex-net`, chỉ cho tên miền OpenAI ([VAN_HANH.md §2](VAN_HANH.md#2-proxy-ra-ngoài)) |
+| OpenAI (qua Codex) | Ngoài | Tài khoản ChatGPT dùng chung |
+| Supabase Postgres, Storage | Ngoài | Nguồn thật: tin nhắn, lượt, hội thoại, đề xuất, nhật ký; file hồ sơ, chỉ thị, ghi nhớ |
 
 ```mermaid
 flowchart LR
-  PWA[PWA Talent] -- chat / SSE --> API
-  ADM[Màn quản lý] -- chat / xác nhận --> API
-  API -- xếp việc --> Q[(Redis · BullMQ)]
-  API -- lệnh bấm nút --> CP[Control Plane]
-  Q --> R[Bộ chạy Codex]
-  R -- tạo mã phiên --> Q
-  R -- nạp ngữ cảnh / lưu hội thoại --> CP
-  R <--> T[Nhóm Codex Talent]
-  R <--> M[Nhóm Codex Manager]
-  R <--> N[Codex tìm tin]
-  T -- công cụ ghi + mã phiên --> GT[Cổng MCP Talent]
-  M -- công cụ Manager + mã phiên --> GM[Cổng MCP Manager]
-  GT -- tra mã --> Q
-  GM -- tra mã --> Q
-  GT --> CP
-  GM -- chỉ tạo đề xuất --> CP
-  T -- sql_read + mã phiên --> GT
-  M -- sql_read + mã phiên --> GM
-  GT & GM -- SQL đã lọc, có nhật ký --> S[Supabase MCP]
-  T & M & X -- model, qua proxy ra ngoài --> O[OpenAI qua gói ChatGPT]
-  R -- lọc bí mật rồi đẩy SSE --> Q
-  CP --> DB[(Supabase Postgres)]
+  PWA[PWA Talent] -- REST / SSE --> API
+  ADM[Màn quản lý] -- REST / SSE --> API
+  API -- ghi tin, tạo lượt --> DB[(Supabase Postgres)]
+  API -- xếp job --> Q[(Redis)]
+  API -- xác nhận đề xuất --> CP[Control Plane]
+  Q --> W[Worker]
+  W <-- stdin/stdout --> T[Nhóm Talent]
+  W <-- stdin/stdout --> M[Nhóm Manager]
+  W <-- stdin/stdout --> K[Nhóm tác vụ nền]
+  W <-- stdin/stdout --> N[Tiến trình tìm tin]
+  T -- công cụ + mã phiên --> GT[Cổng MCP Talent]
+  M -- công cụ + mã phiên --> GM[Cổng MCP Manager]
+  GT & GM -- tra mã --> Q
+  GT & GM --> CP
+  GT & GM -- SQL đã lọc --> S[Supabase MCP]
+  T & M & K & N -- qua proxy --> O[OpenAI]
+  W -- lọc bí mật, đẩy sự kiện --> Q
+  CP --> DB
   S --> DB
+  W --> DB
 ```
 
 ## 2. Thread và tiến trình
 
-- **Thread** là sổ ghi hội thoại của một Talent (hoặc một hội thoại Manager, hoặc một tác vụ nền). 300 Talent là 300 thread, gần như không tốn tài nguyên.
-- **Tiến trình** chỉ bận vài giây khi AI đang trả lời. Lúc Talent đọc hoặc gõ, tiến trình rảnh và phục vụ người khác.
-- Một lượt có thể chạy trên bất kỳ tiến trình nào trong đúng nhóm. Bộ chạy ưu tiên tiến trình đang giữ thread đó nóng trong RAM.
+- **Thread** là sổ ghi hội thoại do Codex giữ. Mỗi thread ứng với một dòng `ai_conversations` (ID thread ở `engine_ref`). Ba loại (`ai_conversations.kind`): `daily` (Talent, một ngày), `manager` (một hội thoại M-17), `task` (một tác vụ nền, dùng một lần).
+- **Tiến trình** chỉ bận khi AI đang viết. Một lượt chạy được trên bất kỳ tiến trình nào trong đúng nhóm; worker ưu tiên tiến trình đang giữ thread đó trong RAM.
 
 ### 2.1. Ba chỗ giữ thread
 
 | Chỗ | Nội dung | Thời gian giữ | Mất thì sao |
 |---|---|---|---|
-| RAM của tiến trình | Thread đang nóng (lúc cao điểm vài chục) | Rảnh 15 phút thì gỡ | Mở lại từ đĩa, vài chục ms |
-| Đĩa VPS (`CODEX_HOME` của từng nhóm) | File rollout, mỗi thread một file | 1–2 ngày; xóa ngay khi Talent rút lui | Dựng lại từ Postgres |
-| Postgres | Mọi tin nhắn, mã thread, hồ sơ, số liệu | Theo quy định dữ liệu | Không được mất (nguồn thật) |
-
-Codex không tự dọn RAM hay đĩa; bộ chạy dọn. Nếu app-server không có lệnh gỡ thread khỏi RAM **[POC]**, bộ chạy khởi động lại tiến trình theo vòng: mỗi đêm, hoặc khi RAM vượt ngưỡng.
+| RAM của tiến trình | Thread đang nóng | Rảnh `CODEX_IDLE_UNLOAD_MINUTES` (15) thì gỡ | Mở lại từ đĩa |
+| Đĩa VPS (`CODEX_HOME` của nhóm) | File thread do Codex ghi | 2 ngày; xóa ngay khi Talent 利用終了 (kết thúc sử dụng) | Dựng lại từ Postgres |
+| Postgres | Mọi tin nhắn, hội thoại, tóm tắt, mức đầy | Theo quy định dữ liệu | Không được mất |
 
 ### 2.2. Mỗi lượt chat tìm thread thế nào
 
-0. Thread ngày đang có thuộc ngày hôm trước (Talent chat sau 00:00)? Mở thread ngày mới như bước 3, không dùng thread cũ: mã phiên của thread cũ đã hết hạn lúc 23:59.
-1. Thread có trong RAM của tiến trình nào trong nhóm? Có thì gửi lượt ngay (thường gặp nhất).
-2. Không có: file trên đĩa còn? Còn thì mở lại vào một tiến trình rảnh (`thread/resume` **[POC]**), vài chục ms.
-3. Không còn: dựng thread mới từ Postgres với gói ngữ cảnh đầy đủ (§3) và cấp mã phiên mới. Trường hợp này hiếm.
+0. Lấy dòng `ai_conversations` `kind='daily'`, `state='active'` của Talent. Không có, hoặc `day` khác ngày Nhật hiện tại: mở thread ngày mới (bước 3), đóng dòng cũ (`state='closed'`).
+1. `rollover_pending = true`: chuyển thread (§6) rồi chạy lượt trên thread mới.
+2. Thread đang nóng ở một tiến trình: gửi lượt ở đó.
+3. Không nóng: thử mở lại từ đĩa trên một tiến trình rảnh của nhóm (`resumeThread`). Lỗi thì dựng thread mới từ Postgres: gói ngữ cảnh đầy đủ (§3) + `summary` + N tin gần nhất, cấp mã phiên mới, ghi `engine_ref` mới vào cùng dòng `ai_conversations`.
+4. Trước mỗi lượt, kiểm mã phiên của thread còn trong Redis. Không còn: cấp mã mới và gửi kèm lượt này ([CONG_CU_VA_MA_PHIEN.md §1.3](CONG_CU_VA_MA_PHIEN.md#13-vòng-đời)).
 
 ## 3. Gói ngữ cảnh khi mở thread
 
-Mở thread ngày (đầu ngày) và dựng lại thread đều nạp đủ 8 phần. Thread ngày không nạp ít hơn, chỉ nạp ít lần hơn (một lần mỗi ngày thay vì mỗi lượt).
+Mở thread ngày, dựng lại thread và chuyển thread đều nạp đủ 8 phần. Định dạng chính xác và giới hạn ký tự của từng phần: [PROMPT_VA_TAC_VU.md §2](PROMPT_VA_TAC_VU.md#2-gói-ngữ-cảnh).
 
-| # | Phần | Nguồn | Loại |
-|---|---|---|---|
-| 1 | Chỉ dẫn huấn luyện viên AI (`agent.talent@N`) + **mã phiên** của Talent + quy tắc SQL (luôn lọc `talent_id` của mình) | Prompt registry, Redis | cố định |
-| 2 | Hồ sơ, chỉ thị AI và ghi nhớ của Talent | File trên Supabase Storage, con trỏ ở `talent_profiles.storage_path`, `ai_instructions.storage_path` (chỉ thị `is_enabled`); `memories.md` | đọc mới từ Storage |
-| 3 | Mục tiêu, thử thách nhỏ (hạn chót, tiến độ) | module Metrics & Goals, Challenge | đọc mới từ DB |
-| 4 | Số liệu hôm qua, kết quả bài gần đây theo từng SNS | module Metrics | đọc mới từ DB |
-| 5 | Tin tức trong ngày của カテゴリー (danh mục) Talent thuộc về | `daily_news` (dòng chung nếu Talent chưa có カテゴリー); 要件定義書 (24/11) 4-2:「候補には、世の中の話題・ニュースも入れること」; mục テーマの候補:「世の中の話題・ニュースは、AI の Web 検索の機能で調べる」; [YK2] 確認16 | đọc mới từ DB |
-| 6 | Việc đang dở: nháp chưa đăng (kèm phiên bản), ảnh/video đã tải, lịch đăng, đề xuất chờ duyệt, bài bị chặn | module Posting, Media | đọc mới từ DB |
-| 7 | N tin nhắn gần nhất | `coach_messages` (Talent) / `manager_ai_messages` (Manager) | nguyên văn, cắt theo số tin và số ký tự như `trimHistory` v1 |
-| 8 | Phần hội thoại cũ hơn N tin đó | `ai_conversations.summary`, làm sẵn ở làn nền | tóm tắt |
+| # | Phần | Nguồn |
+|---|---|---|
+| 1 | Phiên: mã phiên, `talentId`, ngày, giờ hiện tại JST, quy tắc SQL | Redis, đồng hồ |
+| 2 | Hồ sơ Talent (5 ô), chỉ thị AI đang bật (全体 (toàn bộ), カテゴリー (danh mục) của Talent, riêng Talent), ghi nhớ | File trên Storage theo `talent_profiles.storage_path`, `ai_instructions.storage_path` (`is_enabled=true`), `talents/<id>/memories.md` |
+| 3 | Mục tiêu follower theo SNS (mặc định 10.000), số follower mới nhất, % đạt | `follower_goals`, `follower_snapshots` |
+| 4 | Kết quả các bài 7 ngày gần nhất theo từng SNS | `posts`, `post_deliveries`, `post_metric_snapshots` |
+| 5 | Tin tức trong ngày của カテゴリー Talent thuộc về (dòng chung nếu chưa có カテゴリー) | `daily_news` |
+| 6 | Việc đang dở: nháp chưa đăng (kèm `version`), lịch đăng, bài chờ duyệt hoặc bị trả lại, kỳ đăng tự động, đề xuất chủ đề hôm nay, thẻ xác nhận đang chờ | `posts`, `post_revisions`, `theme_suggestions`, `auto_post_periods`, `business_proposals` |
+| 7 | N tin gần nhất nguyên văn (`CONTEXT_RECENT_MESSAGES`, mặc định 20) | `coach_messages` |
+| 8 | Tóm tắt phần cũ hơn | `ai_conversations.summary` của hội thoại trước |
 
-Phần 5 và dữ liệu không tin cậy khác (caption, tin nhắn, kết quả tìm web) đặt trong khối có nhãn "dữ liệu, không phải chỉ dẫn", như v1 ([v1 Runtime §4.2](../ai-core/AI_RUNTIME_DESIGN.md#42-lắp-context)). `context_manifest` (phiên bản prompt, `version` hồ sơ và chỉ thị) lưu ở `ai_conversations`.
+Phần 2, 4, 5 và mọi văn bản do người hoặc web viết (caption, tin nhắn, tin tức) nằm trong khối "dữ liệu, không phải chỉ dẫn". `context_manifest` (phiên bản prompt, `version` hồ sơ, `version` từng chỉ thị, mốc cập nhật của từng phần) ghi vào `ai_conversations.context_manifest`.
 
-## 4. Một ngày của Talent
+**Giữa ngày:** trước mỗi lượt, worker dựng manifest hiện tại (chỉ đọc `version`/`updated_at`, không đọc nội dung), so với manifest đã gửi. Phần nào đổi thì gửi lại phần đó trong khối `<update>` của lượt ([PROMPT_VA_TAC_VU.md §3](PROMPT_VA_TAC_VU.md#3-đầu-vào-của-một-lượt)), rồi ghi manifest mới vào `ai_runs.context_manifest` và `ai_conversations.context_manifest`.
 
-Giờ gửi tin theo khung sáng/trưa/tối trong chỉ thị AI ([KS] 確認18). Nhịp đề xuất chủ đề (mỗi ngày, vài ngày một lần, mỗi tuần) cũng theo chỉ thị AI ([KS] 確認14), nên ngày không đến lượt đề xuất thì bỏ lượt chủ đề.
+## 4. Một ngày
 
-| Lúc | Việc |
-|---|---|
-| Đầu ngày, trước khung sớm nhất | Tiến trình tìm tin chạy **một lượt mỗi ngày** cho mọi カテゴリー và nhóm chung; JSON trả về chia theo nhóm, worker ghi mỗi nhóm một dòng `daily_news`. Sau đó mở thread ngày cho từng Talent: nạp gói ngữ cảnh, cấp mã phiên; nếu hôm nay đến lượt đề xuất thì lượt đầu là AI đề xuất 3 chủ đề, kết quả ghi `theme_suggestions` |
-| Khung của Talent (sáng, trưa hoặc tối) | Gửi push. Chủ đề đã có sẵn, Talent không phải chờ AI. Trong 30 phút sau đó tạm dừng việc nền để nhường chỗ cho chat |
-| Trong ngày | Talent trả lời trong cùng thread; bộ chạy chỉ gửi tin mới và dữ liệu vừa đổi; chữ trả lời chạy ngay |
-| 23:59 JST | Mã phiên hết hạn |
-| Hôm sau | Thread mới; thread cũ bị xóa khỏi đĩa sau 1–2 ngày; lịch sử vẫn ở Postgres |
+Giờ theo Asia/Tokyo. `morning_time`, `noon_time`, `evening_time`, `weekly_review_weekday` đọc từ `system_settings` (12 §9.4; chưa có bảng thì dùng 08:00, 12:00, 20:00, thứ Hai). `T_open = morning_time − CODEX_DAY_OPEN_LEAD_MINUTES` (mặc định 90 phút).
+
+| Lúc | Việc | Lượt (`ai_runs.kind`) |
+|---|---|---|
+| `T_open` | Một lượt tìm tin cho mọi カテゴリー và nhóm chung; worker ghi mỗi nhóm một dòng `daily_news` | `daily_news` |
+| Sau khi tìm tin xong (hoặc `T_open + 20 phút` nếu lỗi) | Mở thread ngày cho mọi Talent đủ điều kiện (§4.1). Lượt đầu: AI xét theo chỉ thị xem hôm nay có đến lượt đề xuất không; có thì trả 3 chủ đề, ghi `theme_suggestions` | `daily_themes` |
+| `morning_time` (rải đều trong `SCHEDULED_SPREAD_MINUTES`, mặc định 10 phút; cùng cách cho khung trưa, tối) | Tin nhắn sáng (nhắc chủ đề nếu có). Ngày `weekly_review_weekday` thay bằng tổng kết tuần | `scheduled_message` / `review` |
+| `noon_time`, `evening_time` | Tin nhắn trưa, tối. AI trả `send=false` nếu chỉ thị không yêu cầu nhắn khung đó | `scheduled_message` |
+| 30 phút sau mỗi khung | Hàng `ai-tasks` tạm dừng job không gấp để nhường chat | — |
+| Cả ngày | Talent chat trong thread ngày | `chat` |
+| 00:00 | Mã phiên của ngày hết hạn lúc 00:05 (5 phút cho lượt đang chạy). Lượt chat đầu tiên của ngày mới mở thread mới (§2.2 bước 0) | — |
+| 03:00 | Dọn file thread cũ hơn 2 ngày; xóa `db_read_logs` cũ hơn 7 ngày; khởi động lại tiến trình theo vòng nếu cần | — |
+
+Tin nhắn theo giờ được ghi vào `coach_messages` (`sender='coach'`, `origin_kind='scheduled'` hoặc `'review'`) và tạo thông báo + push qua outbox ([API_VA_SU_KIEN.md §5](API_VA_SU_KIEN.md#5-thông-báo)).
+
+### 4.1. Talent nào được mở thread, nhận tin
+
+- `talents.status = 'in_use'` (利用中) và có dòng `talent_profiles` (AIコーチ bắt đầu đưa đề xuất từ lần lưu hồ sơ đầu, 12 §4.4, M-08 ❷).
+- Tài khoản văn phòng (`account_type='office'`) theo cùng quy tắc.
+- `paused` (一時停止), `payment_waiting` (支払い待ち), `before_use` (利用前), `ended` (利用終了): không mở thread, không nhắn. Talent ở các trạng thái này gửi tin chat thì nhận `TALENT_NOT_ACTIVE`. Talent 一時停止 và 支払い待ち không được chat: người dùng chốt 13/12/2026.
+
+### 4.2. Tác vụ do module khác gọi
+
+| Tác vụ (`ai_runs.kind`) | Ai gọi, lúc nào | Kết quả ghi vào |
+|---|---|---|
+| `post_draft` | Module Đăng tự động: mỗi bài của kỳ 自動投稿 (đăng tự động) | `posts` + `post_revisions` (`author='ai'`) |
+| `ng_check` | Module Bài đăng: trước khi đặt lịch hoặc gửi một bản nội dung | `post_ng_checks` |
+| `ng_rewrite` | Sau `ng_check` = `hit` (không báo Manager, Q&A表 No.71) | `post_revisions` (`author='ai_ng_rewrite'`), `post_ng_checks.rewritten_revision_id` |
+| `post_time` | Module Bài đăng: khi 採用 (chọn dùng), cần chọn giờ trong khung ở chỉ thị (Q&A表 No.56) | `posts.scheduled_at` |
+| `video_script` | Module Video: màn T-14 lập kế hoạch video | `video_generations.plan` |
+| `media_analysis` | Module Tư liệu: sau khi tải ảnh/video (nếu bật) | Trả kết quả cho module |
+| `instruction_test` | Màn M-16「試してみる」(thử) | Chỉ trả kết quả, không ghi nghiệp vụ |
+| `conversation_summary` | Worker: mức đầy ≥ 70% hoặc chuyển thread | `ai_conversations.summary` |
+
+Cách module gọi và nhận kết quả: [RUNTIME_CODEX.md §8](RUNTIME_CODEX.md#8-tác-vụ-nền).
 
 ## 5. Tính năng nào dùng thread nào
 
-| Tính năng | Thread | Vì sao |
+| Tính năng | Thread | Nhóm |
 |---|---|---|
-| Gợi ý 3 chủ đề | Thread ngày | Lượt đầu tiên, đầu ngày, những ngày đến lượt đề xuất |
-| Talent chat với huấn luyện viên AI | Thread ngày | Cần lịch sử trong ngày |
-| Viết caption, hashtag, kịch bản (chế độ 要確認 (xác nhận từng bài)) | Thread ngày | Dựa trên chủ đề và lời Talent vừa nói |
-| Viết lại (tối đa 2 lần, [KS] 確認28) | Thread ngày | Cần bản trước và góp ý |
-| Kiểm từ cấm | Riêng | Phải độc lập, không bị cuộc chat chi phối |
-| Phát hiện cần báo Manager (sức khỏe, muốn nghỉ; SCD 3-3) | Riêng, làn nền | Chạy song song, không chặn chat. Không phải công cụ của chat |
-| Viết bài đăng tự động (自動投稿 (tự động đăng)) | Riêng | Chạy nền theo lịch |
-| Tìm tin tức trong ngày | Riêng, tiến trình tìm tin | Một lượt mỗi ngày cho mọi カテゴリー, trước khi mở thread ngày |
-| Đánh giá tuần, tóm tắt hội thoại | Riêng | Tác vụ nền |
-| Manager chat | Theo hội thoại | Manager không có vòng lặp theo ngày |
-| Thử chỉ thị AI (sandbox) | Riêng | Không lẫn với dữ liệu thật; không ghi gì ngoài usage |
+| Đề xuất 3 chủ đề, tin nhắn theo giờ, tổng kết tuần | Thread ngày | Talent |
+| Talent chat, viết caption/hashtag/hướng dẫn chụp/kịch bản, viết lại theo góp ý | Thread ngày | Talent |
+| Tìm tin trong ngày | Thread riêng | Tìm tin |
+| Kiểm từ cấm, viết lại vì từ cấm, viết bài đăng tự động, chọn giờ, kịch bản video, xem ảnh, thử chỉ thị, tóm tắt | Thread riêng, dùng một lần | Tác vụ nền |
+| Manager chat ở M-17 | Một thread mỗi hội thoại | Manager |
 
-Thread riêng dùng một lần rồi bỏ. Kết quả mà Talent cần biết (ví dụ "bài bị chặn vì từ cấm") được đưa vào thread ngày ở lượt kế tiếp.
+Kết quả tác vụ nền mà Talent cần biết (ví dụ bài đã được viết lại vì từ cấm) tự hiện trong thread ngày ở lượt sau, qua phần 6 của gói ngữ cảnh (§3, "giữa ngày").
 
 ## 6. Thread quá dài
 
-Bộ chạy chuyển sang thread mới **giữa hai lượt**, nên Talent không thấy gì. Chi tiết đo ở [RUNTIME_CODEX.md §5](RUNTIME_CODEX.md#5-đo-mức-đầy-và-chuyển-thread).
+Worker chuyển sang thread mới **giữa hai lượt**. Cách đo: [RUNTIME_CODEX.md §5](RUNTIME_CODEX.md#5-đo-mức-đầy-và-chuyển-thread).
 
 | Mức đầy | Việc |
 |---|---|
-| < 70% | Không làm gì |
-| ≥ 70% | Xếp việc "tóm tắt phần cũ" vào làn nền |
-| ≥ 85%, hoặc thread > ~50.000 token | Lượt kế tiếp mở thread B gồm: gói ngữ cảnh đọc mới, tóm tắt thread A, N tin gần nhất nguyên văn, việc đang dở. Thread B nhận mã phiên mới, mã cũ bị xóa |
-| ≥ 95% | Lưới an toàn: mức tự nén của Codex đặt ở đây |
-
-Sang ngày mới cũng làm y hệt: thread ngày mới là thread B, thread hôm qua là thread A.
+| Dưới 42.000 token | Không làm gì |
+| ≥ 42.000 token (`CODEX_SUMMARY_AT_TOKENS`) hoặc ≥ 70% cửa sổ | Xếp `conversation_summary` vào `ai-tasks` |
+| ≥ 60.000 token (`CODEX_THREAD_MAX_TOKENS`) hoặc ≥ 85% cửa sổ | Đặt `rollover_pending`. Lượt kế tiếp: dòng cũ `state='rolled'`; dòng mới (`previous_conversation_id` trỏ về dòng cũ) với gói ngữ cảnh đọc mới + tóm tắt + N tin nguyên văn; mã phiên mới, mã cũ bị xóa |
+| ≥ 95% cửa sổ | Tự nén của Codex (lưới an toàn) |
 
 ## 7. Đồng thời và hàng đợi
 
-Lúc đông nhất là 30 phút sau mỗi lần gửi tin theo khung sáng, trưa, tối. Ước lượng: lượt gợi ý chủ đề ~15 giây, lượt chat ~5 giây. Trong 30 phút đó, một nửa số Talent của khung mở app, mỗi người gửi 3 tin, lúc đông nhất gấp 3 lần mức trung bình. Công thức: lượt chạy cùng lúc = số lượt đến mỗi giây × số giây một lượt. Talent nào nhận tin khung nào là theo chỉ thị AI, nên có hai trường hợp:
+Ước lượng: lượt chủ đề ~15 giây, lượt chat ~5 giây. Lúc đông nhất là 30 phút sau mỗi khung nhắn: một nửa số Talent mở app, mỗi người gửi 3 tin, đỉnh gấp 3 lần trung bình.
 
-| Số Talent | Đợt chủ đề đầu ngày xong trong (10 lượt cùng lúc) | Lượt chat cùng lúc: mọi Talent cùng một khung (xấu nhất) | Lượt chat cùng lúc: chia đều ba khung |
-|---|---|---|---|
-| 30 | < 1 phút | 1 | 1 |
-| 100 | 2,5 phút | 2 | 1 |
-| 300 | 7,5 phút | 4 | 2 |
-| 1.000 | 25 phút | ~13 | ~5 |
-
-Đợt chủ đề đầu ngày phải xong trước khung sớm nhất; vì vậy giờ mở thread ngày tính lùi từ khung đó.
+| Số Talent | Đợt chủ đề sáng (10 lượt cùng lúc) | Lượt chat cùng lúc lúc đỉnh |
+|---|---|---|
+| 30 | < 1 phút | 1 |
+| 100 | 2,5 phút | 2 |
+| 300 | 7,5 phút | 4 |
+| 1.000 | 25 phút | ~13 |
 
 Quy tắc:
-- Chạy song song tới giới hạn C; phần vượt xếp hàng. Chờ quá 3 giây thì app hiện "Huấn luyện viên AI đang soạn…" kèm vị trí chờ.
-- Mỗi Talent chỉ một lượt tại một lúc (partial UNIQUE trên `ai_runs` đang chạy theo `talent_id`).
-- Tin gửi thêm trong lúc AI chưa trả lời xong được gộp thành một lượt.
-- Lúc cao điểm, người đang nói dở đi trước người mới mở app.
+- Tổng lượt chạy cùng lúc của worker ≤ `CODEX_MAX_CONCURRENT_TURNS` (C). Hàng `agent-interactive` (chat) luôn được lấy trước `ai-tasks`.
+- Mỗi Talent một lượt chat đang chờ hoặc đang chạy (partial UNIQUE trên `ai_runs` cho `kind='chat'`, 12 §5.2); Manager tương tự với `kind='manager_chat'`. Tác vụ nền của cùng Talent không bị chặn.
+- Tin gửi thêm khi lượt chưa bắt đầu: gộp vào lượt đó. Khi lượt đang chạy: lưu tin; xong lượt, worker tự tạo lượt mới cho các tin chưa được trả lời ([RUNTIME_CODEX.md §6](RUNTIME_CODEX.md#6-một-lượt-từ-đầu-đến-cuối)).
+- Chờ quá 3 giây: SSE gửi `queued` kèm vị trí; app hiện 「AIコーチが考えています…」.
 
-## 8. Hết hạn mức tuần
+## 8. Hạn mức tuần
 
-- Báo trước cho Manager khi đã dùng 80% hạn mức.
-- Khi hết: app hiện "Huấn luyện viên AI tạm ngưng" thay vì đứng im. Manager nhận thông báo **một lần**, không lặp. Việc nền dừng.
-- Khi hạn mức hồi lại hoặc khách mua thêm: chạy tiếp, xử lý lại việc nền đến hạn.
-- Nguồn số liệu hạn mức: `account/rateLimits/read` (README app-server có các trường `remainingPercent`, `resetsAt`) và/hoặc sự kiện kèm lượt **[POC]**.
+- Worker đọc hạn mức mỗi 5 phút và sau mỗi lượt (nếu sự kiện lượt có). Đạt 80%: thông báo mọi Manager đang hoạt động, một lần mỗi tuần.
+- Hết hạn mức: đặt cờ `aic:quota:exhausted` (hết hạn lúc `resetsAt`). API thấy cờ thì trả `QUOTA_EXHAUSTED` ngay, app hiện 「AIコーチは一時停止中です」. Manager nhận thông báo một lần. Job nền đến hạn giữ trong hàng, chạy khi cờ tắt.
+- Cờ tắt khi tới `resetsAt` hoặc khi lần đọc hạn mức kế tiếp thấy còn hạn mức (khách mua thêm).
 
 ## 9. Để trả lời nhanh
 
-Mục tiêu: chữ đầu tiên hiện sau dưới 2,5 giây (p95).
+Mục tiêu: chữ đầu tiên dưới 2,5 giây (p95, POC-12).
 
-- Chat dùng mức suy luận thấp; suy luận cao chỉ dùng cho việc nền. Đây là yếu tố tác động lớn nhất.
-- Thay prompt lập trình mặc định của Codex bằng prompt coach. Tắt công cụ không dùng (shell, sửa file **[POC]**).
-- Tiến trình và MCP chạy sẵn từ đầu, không bật khi người dùng đang chờ.
-- Khi Talent mở màn chat, app báo trước; bộ chạy mở sẵn thread.
-- Trả lời stream ra ngay. Lúc AI đang gọi công cụ, app hiện "đang lưu…".
-- Việc phụ (phát hiện cần báo Manager, tóm tắt, nhật ký) chạy ở làn nền.
-- Gói ngữ cảnh nạp sẵn phần hay dùng, để bớt lượt gọi công cụ (mỗi lần gọi thêm 1–3 giây).
-- Manager: nạp sẵn tổng quan; câu hỏi hay gặp dùng công cụ viết sẵn thay vì SQL.
+- Chat dùng mức suy luận `low`; tác vụ nền đặt theo từng loại ([PROMPT_VA_TAC_VU.md §5](PROMPT_VA_TAC_VU.md#5-tác-vụ-nền)).
+- Prompt coach thay chỉ dẫn lập trình mặc định của Codex.
+- Tiến trình và cổng MCP chạy sẵn từ khi worker khởi động.
+- Khi Talent mở màn chat, app gọi `POST /me/agent/warmup`; worker đưa thread vào RAM trước.
+- Gói ngữ cảnh nạp sẵn phần hay dùng để bớt lời gọi `sql_read`.
 
 ## 10. Luồng chính
 
 ### 10.1. Talent chat, AI lưu nháp
 
-1. PWA gửi `POST /me/agent/…/messages` (có `requestKey`). API ghi tin vào `coach_messages`, tạo `ai_runs` (`pending`) gắn `domain_operations` có khóa là `requestKey` (gửi lại không tạo lượt thứ hai) và xếp job `agent-interactive`.
-2. Bộ chạy nhận job, tìm thread ngày (§2.2), gửi lượt (`turn/start` **[POC]**) với tin mới.
-3. Chữ trả lời → bộ lọc bí mật → Redis pub/sub → SSE.
-4. Codex gọi `draft_create {sessionCode, …}` trên cổng MCP Talent. Cổng tra mã trong Redis → Talent Hana → Control Plane `commands.execute`. Kết quả trả về Codex. Lúc cần đọc dữ liệu, Codex gọi `sql_read {sessionCode, query}` trên cùng cổng ([CONG_CU_VA_MA_PHIEN.md §5](CONG_CU_VA_MA_PHIEN.md#5-đường-đọc-cổng-sql-của-worker)).
-5. Lượt xong: bộ chạy lưu tin trả lời vào `coach_messages`, usage vào `ai_usage_events`, mức đầy vào `ai_conversations`, rồi kết thúc `ai_runs`. Nếu có lệnh thì văn bản xác nhận lấy từ kết quả `domain_operations` / `business_proposals` theo `ai_run_id`, không lấy lời model.
+```mermaid
+sequenceDiagram
+  participant P as PWA
+  participant A as API
+  participant D as Postgres
+  participant W as Worker
+  participant C as Codex (nhóm Talent)
+  participant G as Cổng MCP Talent
+  P->>A: POST /me/agent/messages {requestKey, body}
+  A->>D: coach_messages + ai_runs(pending, kind=chat) + domain_operations(chat.send:<requestKey>)
+  A->>W: job agent-interactive {runId}
+  A-->>P: 202 {runId}
+  P->>A: GET /me/agent/runs/{runId}/stream
+  W->>D: lease ai_runs
+  W->>C: startTurn(thread, tin mới + phần đổi)
+  C-->>W: delta chữ
+  W-->>P: (qua Redis Stream → SSE) delta đã lọc
+  C->>G: draft_create {sessionCode, ...}
+  G->>D: Control Plane: posts + post_revisions + domain_operations
+  G-->>C: {ok, postId, version}
+  C-->>W: lượt xong + token
+  W->>D: coach_messages(coach) + ai_usage_events + ai_runs(succeeded) + mức đầy
+  W-->>P: done
+```
 
-### 10.2. Talent nhờ đăng ngay
+Văn bản báo "đã lưu" mà Talent thấy lấy từ kết quả lệnh (sự kiện `tool` và `proposal` của SSE), không lấy lời của model.
 
-1. Codex gọi `post_publish_now {sessionCode, draftId, expectedVersion, sns[]}`.
-2. Cổng tạo **thẻ xác nhận** (đề xuất kiểu Talent; [CONG_CU_VA_MA_PHIEN.md §4](CONG_CU_VA_MA_PHIEN.md#4-thẻ-xác-nhận-của-talent)), không đăng.
-3. App hiện thẻ: bài, phiên bản, giờ, SNS. Talent bấm → API (principal thật của Talent, không qua AI) → Control Plane xác nhận và chạy trong một giao dịch.
+### 10.2. Talent nhờ đặt lịch hoặc đăng ngay
 
-### 10.3. Manager sửa chỉ thị
+1. Codex gọi `post_schedule {sessionCode, postId, expectedVersion, action}` hoặc `post_publish_now {…}`.
+2. Cổng tạo **thẻ xác nhận** (`business_proposals`, `channel='talent_chat'`), không làm gì khác. SSE gửi `proposal`.
+3. App hiện thẻ (bài, phiên bản, giờ, SNS). Talent bấm → `POST /api/v1/me/proposals/{id}/confirm` bằng phiên đăng nhập của chính Talent → Control Plane chạy lệnh trong một giao dịch ([LOP_KIEM_SOAT_GHI.md §5](LOP_KIEM_SOAT_GHI.md#5-đề-xuất-và-xác-nhận)).
 
-Như v1 ([v1 Kiến trúc §9.2](../ai-core/AI_CORE_ARCHITECTURE.md)), chỉ khác ở hai chỗ:
-- danh tính Manager đi bằng mã phiên;
-- vòng lặp chạy trên nhóm Codex Manager.
+### 10.3. Manager sửa chỉ thị ở M-17
 
-Công cụ `instruction_prepare` chỉ tạo đề xuất. Manager bấm xác nhận trên màn quản lý (TOTP aal2). Xác nhận ghi file chỉ thị bản mới, đổi con trỏ `ai_instructions.storage_path`/`version` và ghi `activity_logs` ([`database-design/12` §5.3](../../database-design/12_schema_hoan_chinh.md)).
+1. Manager chat; Codex (nhóm Manager) đọc bằng `context_read` / `file_read` / `sql_read`.
+2. Codex gọi `instruction_prepare` → đề xuất `ai_instruction.write`, `channel='manager_chat'`.
+3. Manager bấm xác nhận trên M-17 (phiên `aal2`, tức đã qua TOTP) → Control Plane ghi file bản mới, đổi con trỏ `ai_instructions` với điều kiện `version`, ghi `activity_logs` (12 §5.3).
 
-### 10.4. Chủ đề đầu ngày
+### 10.4. Chủ đề buổi sáng
 
-Scheduler tạo `ai_runs` (`kind='daily_themes'`) + operation (`ai.task:daily_topics:<talentId>:<ngày>`). Khác v1: lượt thực thi là **lượt đầu của thread ngày**, kèm khuôn JSON của đầu ra **[POC]**. Service kiểm schema rồi ghi `theme_suggestions` trong cùng giao dịch kết thúc task. Nếu khuôn JSON không ép được theo từng lượt, dùng một thread riêng chỉ để lấy JSON, rồi đưa kết quả vào thread ngày.
+Lịch chạy tạo `ai_runs` (`kind='daily_themes'`) với operation `ai.daily_themes:<talentId>:<ngày>`. Lượt là lượt đầu của thread ngày, có khuôn JSON ([PROMPT_VA_TAC_VU.md §5.2](PROMPT_VA_TAC_VU.md#52-daily_themes)). Worker kiểm khuôn rồi ghi `theme_suggestions` (một `batch_id`, 3 dòng) trong cùng giao dịch kết thúc lượt. Nếu POC-04 cho thấy không ép được khuôn JSON trên thread có công cụ: chạy lượt trên thread riêng ở nhóm tác vụ nền với cùng gói ngữ cảnh, rồi gửi 3 chủ đề vào thread ngày ở lượt kế tiếp.

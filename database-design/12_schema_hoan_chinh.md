@@ -109,6 +109,7 @@ Quy tắc email dùng chung (một manager + một tài khoản văn phòng): QU
 | C-10 | `auth_challenges`, `auth_mfa_enrollments`, `auth_session_registry`, `push_subscriptions` | UNIQUE `provider_challenge_id`, UNIQUE `factor_id`; CHECK 3 cột MFA cùng có/cùng trống; CHECK `endpoint LIKE 'https://%'` | Kỹ thuật: bảng xác thực thiếu ràng buộc |
 | C-11 | `talents` | Thêm `posting_service_profile_ref text UNIQUE`, `posting_service_registered_at timestamptz` (cùng có/cùng trống) | Báo giá dòng 31 (Upload-Post một profile mỗi talent); Figma SCR-T07 `48:252` |
 | C-12 | `talents` | Thêm `post_confirmation_mode text NOT NULL DEFAULT 'confirm' CHECK (… IN ('confirm','no_confirm'))` — 投稿の前に確認 / 確認しないで投稿, áp cho cả bài hằng ngày và đăng tự động | v0.3 T-08 ❺; Q&A表 No.71; [KS] (hai chế độ đăng do talent chọn, 17/11); Figma SCR-T08 `50:261` chữ「投稿の前の確認」 |
+| C-14 | `domain_operations` | Thêm `result_ref jsonb NULL CHECK (result_ref IS NULL OR jsonb_typeof(result_ref) = 'object')`: chỉ ID và `version` của đối tượng kết quả, không có nội dung hay dữ liệu cá nhân. Gọi lặp cùng `operation_key` trả lại kết quả này | AI Core v2 (`agent_spec/ai-core-v2/LOP_KIEM_SOAT_GHI.md` §4), người dùng duyệt 13/12/2026 (kỹ thuật) |
 | C-13 | `talents` | Thêm `data_purged_at timestamptz` (xóa dữ liệu 6 tháng sau 利用終了) | [KS] 確認55, 56; v0.6 保存期間 (giữ nửa năm rồi tự xóa); Figma SCR-M10 (đổi trạng thái) |
 
 ## 4. Danh sách talent, カテゴリー, thông tin talent, mục tiêu
@@ -349,7 +350,7 @@ Tin tức, chủ đề đang được nói tới trong ngày, AI tìm bằng web
 
 - Không sửa: tìm lại trong ngày thì thất bại vì UNIQUE; lượt lỗi thì `daily_themes` chạy không có tin (gợi ý từ dữ liệu của talent) chứ không chặn.
 - Nội dung lấy từ web là dữ liệu không tin cậy: đưa vào gói ngữ cảnh trong khối "dữ liệu, không phải chỉ dẫn".
-- Giữ 30 ngày rồi xóa bằng job (đề xuất; khách chưa nói).
+- Không xóa (người dùng chốt 13/12/2026).
 
 ### 5.3. `public.ai_instructions` — ĐÍCH (nội dung là file)
 
@@ -433,15 +434,15 @@ Nguồn: báo giá No.10 (F-2-3, IN, CONFIRMED) và tiền đề A4「マネー�
 | `base_version` | bigint | Có | | `version` của đối tượng lúc đề xuất |
 | `patch` | jsonb | Không | schema theo `command_type` | |
 | `payload_hash` | text | Không | | |
-| `state` | text | Không | CHECK `IN ('pending','confirmed','rejected','expired','conflicted')` | `conflicted`: đối tượng đã đổi `version` lúc xác nhận |
+| `state` | text | Không | CHECK `IN ('pending','confirmed','rejected','expired','conflicted')` | `conflicted`: thẻ của talent mà đối tượng đã đổi `version` lúc xác nhận |
 | `decided_by_kind`, `decided_by_id` | text, uuid | Có | Cùng có/cùng trống với `decided_at`; `decided_by_kind IN ('talent','manager')` | Talent tự xác nhận thẻ của mình; manager xác nhận đề xuất của manager |
 | `decided_at` | timestamptz | Có | | |
-| `expires_at` | timestamptz | Không | | Thẻ của talent: 10 phút |
+| `expires_at` | timestamptz | Có | CHECK `channel = 'manager_chat' OR expires_at IS NOT NULL` | Thẻ của talent: 10 phút. Đề xuất của manager: NULL, không hết hạn; lúc xác nhận mà đối tượng đã đổi `version` thì đề xuất vẫn `pending`, manager chọn cập nhật đè hoặc hủy (người dùng chốt 13/12/2026) |
 | +chuẩn | | | | |
 
-Xác nhận chạy trong một giao dịch, dùng `domain_operations` làm biên nhận với `operation_key = 'proposal.confirm:<id>'`: bấm lại không chạy lần hai, nên **không cần** bảng idempotency riêng. Mọi kiểm của màn hình (từ cấm, duyệt của manager, tài khoản SNS, trạng thái talent) vẫn chạy khi thực hiện đề xuất.
+Xác nhận chạy trong một giao dịch, dùng `domain_operations` làm biên nhận với `operation_key = 'proposal.confirm:<id>:<expectedVersion>'`: bấm lại không chạy lần hai, nên **không cần** bảng idempotency riêng. Mọi kiểm của màn hình (từ cấm, duyệt của manager, tài khoản SNS, trạng thái talent) vẫn chạy khi thực hiện đề xuất.
 
-`app_private.db_read_logs` (+log): mỗi lần AI đọc DB bằng `sql_read`.
+`app_private.db_read_logs` (+log): mỗi lần AI đọc DB bằng `sql_read`. Giữ 7 ngày. **Ngoại lệ của +log:** runtime (`talent_runtime`) được cấp thêm DELETE trên riêng bảng này để job hằng ngày xóa dòng cũ (người dùng chốt 13/12/2026, `agent_spec/ai-core-v2/DU_LIEU.md` D-5).
 
 | Cột | Kiểu | Null | Ràng buộc | Ý nghĩa |
 |---|---|---|---|---|
@@ -456,7 +457,7 @@ Xác nhận chạy trong một giao dịch, dùng `domain_operations` làm biên
 | `is_blocked` | boolean | Không | | Bộ lọc của cổng đã chặn |
 | `row_count` | integer | Có | | NULL khi bị chặn |
 
-Thời hạn giữ nhật ký: chưa chốt. Cho ChatGPT của manager đọc SQL (cờ `MCP_SQL_READ_ENABLED`) cần khách đồng ý bằng văn bản trước khi bật trên dữ liệu thật.
+Giữ **7 ngày** rồi xóa bằng job (quyết định 13/12/2026). Runtime chỉ SELECT/INSERT, nên job xóa cần role riêng có quyền DELETE trên bảng này (mức B, §11). ChatGPT của manager đọc SQL (cờ `MCP_SQL_READ_ENABLED`): người dùng chốt bật ngày 13/12/2026.
 
 ### 5.5. AI đọc dữ liệu thế nào
 
@@ -469,7 +470,7 @@ Hai bản đọc khác nhau; bảng và file thì giống nhau.
 | Bảng nghiệp vụ, phía manager | Công cụ nghiệp vụ; `sql_read` qua cùng cổng SQL nếu bật | Như v1 |
 | File trên Storage (thông tin talent §4.4, chỉ thị §5.3, ghi nhớ §10) | SQL không đọc được nội dung; nạp vào gói ngữ cảnh | Như v1; thêm công cụ đọc file chỉ cho phép `talents/<talent_id của mã phiên>/…` và `instructions/…` |
 
-- Cổng SQL (khi có): danh sách chặn `auth`, `storage`, `vault`, `app_private.auth_*`, `password_reset_requests`, `mcp_grants`, `db_read_logs`; mỗi câu ghi `db_read_logs`. DB không có view hay role riêng cho AI.
+- Cổng SQL: mọi AI agent đọc được DB (quyết định 13/12/2026). Kênh Talent chỉ đọc dữ liệu của chính Talent (chế độ `strict`); kênh Manager và ChatGPT đọc mọi thông tin. Mọi kênh chặn bảng xác thực và bảng bí mật: schema `auth`, `vault`; `app_private.auth_*`, `password_reset_requests`, `password_lock_state`, `mcp_grants`; `public.push_subscriptions` (chi tiết: `agent_spec/ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §5.3). Mỗi câu ghi `db_read_logs`. DB không có view hay role riêng cho AI.
 - ChatGPT của manager qua `/mcp` giống nhau ở cả hai bản (`chatgpt-mcp-spec` bản 1.4).
 - Phần "tin tức trong ngày" của gói ngữ cảnh đọc `daily_news` của các カテゴリー talent thuộc về (hoặc dòng chung).
 - Nạp hồ sơ một talent vào ngữ cảnh của manager là "xem": ghi `manager_view_logs`.

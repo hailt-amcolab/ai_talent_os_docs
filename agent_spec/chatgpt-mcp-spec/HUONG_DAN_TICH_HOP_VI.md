@@ -1,11 +1,12 @@
+> **Bản 1.5 · 13/12/2026.** Bộ này đi cùng [AI Core v2](../ai-core-v2/README.md) và `database-design/12`; **không** dựa trên code demo (`apps/`) hay bộ AI Core v1. Danh mục công cụ dùng chung, quyền, lệnh ghi: [CONG_CU_VA_MA_PHIEN.md §3.2–3.3, §5](../ai-core-v2/CONG_CU_VA_MA_PHIEN.md#33-mcp-cho-chatgpt-của-manager), [LOP_KIEM_SOAT_GHI.md](../ai-core-v2/LOP_KIEM_SOAT_GHI.md). Chưa có code ở repo đích; OAuth chưa POC (VT-08).
 <!-- DELIVERY24112026 -->
 > **Bản 1.4 · 08/12/2026.** Hướng tối thiểu: không thêm màn hình (đăng nhập qua M-01, đường đồng ý không có giao diện, cắt kết nối bằng hết hạn hoặc vô hiệu hóa Manager); Manager xác nhận ngay trong ChatGPT, công cụ ghi chạy trực tiếp có `expectedVersion`; bỏ trang xác nhận PWA, `proposal_status`, capability theo kết nối và việc gắn phiên OAuth; giữ `sql_read` sau cờ `MCP_SQL_READ_ENABLED` (§5–§8, §17).
-> **Bản 1.3 · 08/12/2026.** Có thiết kế OAuth: Supabase OAuth 2.1 Server làm máy chủ cấp quyền, quyền nghiệp vụ ở `app_private.mcp_grants`, token chỉ ở Supabase và ChatGPT ([Hướng dẫn §5](HUONG_DAN_TICH_HOP_VI.md#5-oauth-máy-chủ-cấp-quyền-và-nơi-lưu-bản-13-08122026)). Chưa chạy POC VT-08.
-> **Bản 1.2 · 01/12/2026.** Hệ thống không dùng OneDrive (bỏ 30/11/2026, căn cứ QA No.101; khách chốt 02/12/2026). MCP đã có trong `apps/api/src/mcp/` từ 26/11 (token dev; OAuth thật chờ POC VT-08). Hồ sơ và chỉ thị nằm trong Postgres; ghi qua đề xuất của Control Plane, Manager xác nhận trên trang PWA, BE ghi đồng bộ trong một transaction có kiểm phiên bản. Không còn adapter Graph, worker ghi tệp, eTag hay `outcome_unknown`. Danh mục tool và hợp đồng chính xác: [AI Core — API §6](../ai-core/API_DESIGN.md#6-mcp). Bộ này giữ phần OAuth, quyền, bảo mật và ca kiểm.
+> **Bản 1.3 · 08/12/2026.** Có thiết kế OAuth: Supabase OAuth 2.1 Server làm máy chủ cấp quyền, quyền nghiệp vụ ở `app_private.mcp_grants`, token chỉ ở Supabase và ChatGPT ([Hướng dẫn §5](HUONG_DAN_TICH_HOP_VI.md#5-oauth-máy-chủ-cấp-quyền-và-nơi-lưu-bản-14-08122026)). Chưa chạy POC VT-08.
+> **Bản 1.2 · 01/12/2026.** Hệ thống không dùng OneDrive (bỏ 30/11/2026, căn cứ QA No.101; khách chốt 02/12/2026). Hồ sơ và chỉ thị nằm trong Postgres và Storage, ghi đồng bộ trong một transaction có kiểm phiên bản. Không còn adapter Graph, worker ghi tệp, eTag hay `outcome_unknown`. (Luồng đề xuất và trang xác nhận PWA của bản này đã thay ở bản 1.4.)
 
 ## Cập nhật nguồn24/11 — đối chiếu25/11/2026
 
-Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên dưới; giữ nội dung trước để truy vết. [Báo cáo và hash](../../docs/requirement-review/corrections-2026-11-19/DELIVERY_24112026_REVIEW.md). Chưa là baseline/AC đã duyệt.
+Phần cập nhật này thay nhận định cũ trên đúng chủ đề bên dưới; giữ nội dung trước để truy vết. Báo cáo và hash nằm ở `docs/requirement-review/corrections-2026-11-19/DELIVERY_24112026_REVIEW.md` của repo tài liệu (lịch sử; agent không cần đọc). Chưa là baseline/AC đã duyệt.
 
 ### AI agent và dữ liệu
 
@@ -17,19 +18,19 @@ G/H ghi xác nhận24/11: AI Coach là agent đọc/ghi Supabase; nhận chỉ t
 
 # Hướng dẫn triển khai MCP để gọi từ ChatGPT
 
-Bản 1.2 · 01/12/2026 (bỏ OneDrive, đồng bộ với code AI Core); bản gốc 19/11/2026 · **MCP chạy với token dev; chưa kiểm chứng kết nối ChatGPT thật (VT-08).**
+Bản 1.5 · 13/12/2026 (đi cùng AI Core v2); bản gốc 19/11/2026 · **Chưa có code ở repo đích; chưa kiểm chứng kết nối ChatGPT thật (VT-08).**
 
 ## 0. Kết quả review và mức sẵn sàng
 
-**MCP đã chạy với token dev, chưa đủ để bật production.** Đã có `/mcp` (Streamable HTTP, `@modelcontextprotocol/sdk`), bảng `app_private.mcp_grants`, đề xuất/xác nhận của Control Plane (`business_proposals`, `business_commands`) và trang xác nhận `/pwa/confirm/[proposalId]`; kiểm bằng `apps/api/src/mcp/mcp.integration.test.ts`. Chưa có Authorization Server và token OAuth thật (VT-08). Không lấy demo Auth làm bằng chứng đã có danh tính Manager production.
+**Chưa có code ở repo đích.** Cần viết: `/mcp` (Streamable HTTP, SDK MCP chính thức `@modelcontextprotocol/sdk`), bảng `app_private.mcp_grants` (12 §5.4), xác minh token OAuth (§5.4), công cụ theo §7 qua Control Plane của AI Core v2. Chưa có Authorization Server và token OAuth thật (VT-08). Code demo trong repo tài liệu (`apps/`) không phải căn cứ.
 
 | Điểm kiểm | Kết luận hiện hành |
 |---|---|
-| Backend | Giữ Hono/TypeScript trong `apps/api`; MCP endpoint và UI dùng service hồ sơ chung. FE không có API routes/server actions. |
-| MCP server và Agent | MCP SDK phía server cung cấp tool cho ChatGPT. Vercel AI SDK là ứng viên cho Agent **client** trong AI Core, không thay MCP server/OAuth và không bắt buộc cài để ChatGPT sửa hồ sơ. Không cần gọi thêm OpenAI model để chuyển tiếp một tool. |
+| Backend | Hono/TypeScript trong repo BE đích (`ai-talent-os-be`), cùng process API ([AI Core v2 KIEN_TRUC §1](../ai-core-v2/KIEN_TRUC.md#1-thành-phần)); MCP endpoint và màn hình dùng chung service hồ sơ. FE không có API routes/server actions. |
+| MCP server và Agent | MCP SDK phía server cung cấp tool cho ChatGPT. AI của hệ thống chạy bằng Codex trong AI Core v2 (V2-ADR-01), tách khỏi `/mcp`. `/mcp` không gọi model nào: ChatGPT của Manager tự là AI, BE chỉ chạy công cụ. |
 | Quyền Manager | QA hiện hành No.88 G88/H88: mọi Manager cùng cập nhật mọi Talent. Không tạo ACL theo assign/category để chặn cập nhật mặc định. Từ bản 1.4 grant không mang danh sách quyền riêng: mọi Manager còn hiệu lực dùng cùng bộ công cụ (§5.4). No.87/88 còn lệch cách gửi thông báo. |
 | UI và dữ liệu mới | BF19 trang PDF18, SD-M19 M-15 trang20/M-21 trang26 đã mô tả quản trị và ChatGPT cùng cập nhật; dữ liệu nằm trong Postgres, không có file ngoài để sửa trực tiếp. Mapping năm nhóm thông tin/giọng văn và điều kiện AI chạy còn KS No.39/QA No.92; không tự mở thêm field từ hình màn. |
-| Ghi dữ liệu | Xác nhận chạy lệnh Control Plane đồng bộ trong một transaction Postgres, kiểm `expectedVersion` (AI Core ADR-04). Không queue, worker hay outbox cho việc ghi hồ sơ/chỉ thị. |
+| Ghi dữ liệu | Xác nhận chạy lệnh Control Plane đồng bộ trong một transaction Postgres, kiểm `expectedVersion` ([AI Core v2 LOP_KIEM_SOAT_GHI §3](../ai-core-v2/LOP_KIEM_SOAT_GHI.md#3-lệnh)). Không queue, worker hay outbox cho việc ghi hồ sơ/chỉ thị. |
 | Protocol/client | 2025-11-25 là baseline có chủ đích, không tuyên bố phiên bản mới nhất. POC ghi protocol thực tế, SDK, cơ chế discovery và khả năng của workspace ChatGPT mục tiêu; không nâng revision bằng suy đoán. |
 | Mỗi Talent một Project | Đây là mô tả workflow nguồn cần giữ theo phạm vi. Không coi MCP tự tạo, nhận diện hoặc ràng buộc ChatGPT Project; Project không phải chứng cứ quyền. Hỗ trợ thực tế phải kiểm với workspace/khách theo MCP-G02. |
 
@@ -46,7 +47,7 @@ Phần còn chặn ghi production: AS/client registration/resource audience chư
 | Hướng MCP | QA sheet Q&A No.45, dẫn báo giá 前提条件A4 | Có căn cứ định hướng; chưa đối chiếu bản báo giá ký độc lập; không kết luận phạm vi thương mại |
 | Màn nhập thông tin trong ứng dụng | SD-M19 M-21 trang PDF26, M-15 trang20; BF19 trang18; KS sheet20261120 No.39; QA No.92 | UI và ChatGPT gọi cùng service; mapping/validation còn mở, không coi màn nhập chưa tồn tại về mặt yêu cầu |
 
-Tên nguồn tra tại [TAI_LIEU_NGUON](../../TAI_LIEU_NGUON.md). SCD 2-3, S02-01/S02-04 và workbook15 là truy vết nội bộ, không phải bằng chứng duyệt. OAuth, tên tool, hạn mức và bảng lưu dưới đây là **quyết định thiết kế đề xuất của đội**, cần review kỹ thuật. Xác nhận trong ChatGPT và việc không thêm màn hình là quyết định của người dùng ngày 08/12/2026, cần báo khách.
+Tên nguồn (YK2, SD-M19, BF19, KS, QA) là tài liệu của khách trong repo tài liệu; agent không cần đọc. SCD 2-3, S02-01/S02-04 và workbook15 là truy vết nội bộ, không phải bằng chứng duyệt. OAuth, tên tool, hạn mức và bảng lưu dưới đây là **quyết định thiết kế đề xuất của đội**, cần review kỹ thuật. Xác nhận trong ChatGPT và việc không thêm màn hình là quyết định của người dùng ngày 08/12/2026, cần báo khách.
 
 ## 2. Phạm vi tối thiểu
 
@@ -81,16 +82,18 @@ sequenceDiagram
   B-->>C: Kết quả
 ```
 
-| Vị trí (đã có) | Trách nhiệm |
+| Vị trí trong repo BE đích (cần viết) | Trách nhiệm |
 |---|---|
-| `apps/api/src/mcp/server.ts`, `auth.ts` | Registry tool kênh `manager_mcp`, transport, xác minh token (hiện chỉ `MCP_DEV_TOKENS`) |
-| `apps/api/src/control/` | ActorContext, AccessPolicy, ProposalService, CommandBus; dùng chung REST, agent, MCP |
-| `apps/api/src/modules/coach-config/handlers.ts` | Ghi `talent_profiles` / `ai_instructions` có điều kiện `version` |
-| `apps/api/src/container.ts`, `src/http/app.ts` | Inject và mount `/mcp` khi `ENABLE_MANAGER_MCP=true` |
-| FE: đường dẫn `/admin/oauth/consent` | Chỉ điều hướng: chưa đăng nhập → M-01, rồi gọi approve (§5.3); không có giao diện riêng. Trang `/pwa/confirm/[proposalId]` của demo không dùng cho kênh ChatGPT |
-| `apps/web/lib/messages.ts` | Toàn bộ câu hiển thị |
+| `src/mcp/server.ts` | Registry công cụ kênh `manager_mcp`, transport Streamable HTTP, error handler của SDK |
+| `src/mcp/auth.ts` | Xác minh token OAuth và `mcp_grants` ở mỗi lời gọi (§5.4) |
+| `src/ai-codex/mcp-gateway/read-core.ts` | `talent_search`, `context_read`, `file_read` dùng chung với công cụ của M-17 ([AI Core v2 RUNTIME §9](../ai-core-v2/RUNTIME_CODEX.md#9-cấu-trúc-mã)) |
+| `sql_read` | API chuyển câu SQL sang cổng nội bộ của worker; worker lọc, ghi `db_read_logs`, gọi Supabase MCP ([CONG_CU_VA_MA_PHIEN.md §3.3](../ai-core-v2/CONG_CU_VA_MA_PHIEN.md#33-mcp-cho-chatgpt-của-manager)). Token Supabase chỉ ở worker |
+| `src/control/` | ActorContext, bảng quyền, CommandBus ([LOP_KIEM_SOAT_GHI.md](../ai-core-v2/LOP_KIEM_SOAT_GHI.md)); lệnh `talent_profile.update`, `ai_instruction.write` ghi có điều kiện `version` |
+| Điểm gắn của app (composition root) | Mount `/mcp` khi `ENABLE_MANAGER_MCP=true` và có bộ xác minh OAuth |
+| FE: đường dẫn `/admin/oauth/consent` | Chỉ điều hướng: chưa đăng nhập → M-01, rồi gọi approve (§5.3); không có giao diện riêng |
+| Tệp câu chữ của FE | Toàn bộ câu hiển thị |
 
-Giữ Node/TypeScript/Hono theo kiến trúc. Module MCP không import trực tiếp module Auth hay module nghiệp vụ; đi qua Control Plane và inject ở composition root. FE chỉ gọi REST BE bằng `lib/api/client.ts`; không thêm Next API routes/server actions. Secret và token chỉ ở BE. Không cần OpenAI API key để ChatGPT gọi endpoint MCP này; tính năng AI khác có cấu hình riêng.
+Giữ Node/TypeScript/Hono theo kiến trúc. Module MCP không import trực tiếp module Auth hay module nghiệp vụ; đi qua Control Plane và inject ở composition root. FE chỉ gọi REST BE qua một client API duy nhất; không thêm Next API routes/server actions. Secret và token chỉ ở BE. Không cần OpenAI API key để ChatGPT gọi endpoint MCP này; tính năng AI khác có cấu hình riêng.
 
 Dùng SDK MCP chính thức, khóa phiên bản tương thích Node hiện hữu trong lockfile khi làm POC. Không đưa dependency vào app chỉ để hoàn thành tài liệu. Không tự viết parser JSON-RPC/OAuth server.
 
@@ -244,18 +247,18 @@ Mỗi lời gọi công cụ kiểm theo §5.4. Danh tính Manager lấy từ to
 
 ## 7. Danh mục công cụ và dữ liệu
 
-Phạm vi theo báo giá mục 10 (đăng ký, cập nhật thông tin talent) và [SD-M18] (thông tin talent và chỉ thị AI 「ChatGPT からも確認と変更ができます」), cộng `sql_read` (V2-ADR-13, ngoài báo giá, bật khi khách đồng ý). Dùng chung phần lõi với công cụ Manager của M-17 (`ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §3.2), khác ở chỗ: danh tính lấy từ token, không có `sessionCode`; công cụ ghi chạy ngay sau xác nhận trong ChatGPT (§6) thay vì tạo đề xuất.
+Phạm vi theo báo giá mục 10 (đăng ký, cập nhật thông tin talent) và [SD-M18] (thông tin talent và chỉ thị AI 「ChatGPT からも確認と変更ができます」), cộng `sql_read` (V2-ADR-13, ngoài báo giá, bật khi khách đồng ý). Dùng chung phần lõi với công cụ Manager của M-17 (`ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §3.2, §3.3), khác ở chỗ: danh tính lấy từ token, không có `sessionCode`; công cụ ghi chạy ngay sau xác nhận trong ChatGPT (§6) thay vì tạo đề xuất.
 
 | Công cụ | Gọi vào | Ghi? |
 |---|---|---|
 | `talent_search {query, limit?}` | `registry.searchTalents` | Không |
 | `context_read {talentId, sections[]}` | `coachConfig.readContext`, trả kèm `version` của từng phần; ghi `manager_view_logs` | Không |
 | `file_read {path}`: `talents/<id>/…`, `instructions/…` | Đọc file trên Storage, trả kèm `version` khi file có con trỏ (hồ sơ, chỉ thị); ghi `manager_view_logs` khi là file của talent | Không |
-| `sql_read {query}` | Cổng SQL dùng chung (`CONG_CU_VA_MA_PHIEN.md` §5.2a); chỉ khi `MCP_SQL_READ_ENABLED` | Không |
+| `sql_read {query}` | Cổng SQL dùng chung (`ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §5, luật Manager); chỉ khi `MCP_SQL_READ_ENABLED` | Không |
 | `profile_update {talentId, expectedVersion, patch}` | Command `talent_profile.update`: ghi file `profile/v<n+1>.json`. Thông tin ngoài 5 ô (ngày sinh, lịch xuất hiện…, QA No.92) ghi vào ô `profile` của file hồ sơ, không có file riêng: ChatGPT đọc ô `profile` hiện tại, gửi lại cả ô đã thêm dòng mới; M-08 hiện ngay và Manager sửa được ở đó | Có |
 | `instruction_update {scope, scopeId?, expectedVersion, action, text?}` | Command `ai_instruction.write`; `scope` = `global`/`category`/`talent`; `action` = `write` (`text` ≤ 1.000 ký tự) / `revert` / `enable` / `disable` | Có |
 
-`sql_read` (AI Core v2, V2-ADR-13): chỉ `SELECT`/`WITH`, đi qua cổng SQL của worker (chặn `auth`, `storage`, `vault`, `app_private.auth_*`, `password_reset_requests`, `mcp_grants`, `db_read_logs`; cắt số dòng; ghi `db_read_logs` với `actor_kind='manager'`, kênh `manager_mcp`, `mcp_grant_id`) rồi tới Supabase MCP `read_only`. Cờ `MCP_SQL_READ_ENABLED` tắt là tắt ngay cho mọi Manager. Rủi ro còn lại: bộ lọc chỉ theo chữ; dữ liệu mọi talent (kể cả dưới 18 tuổi) đi vào tài khoản ChatGPT của Manager; ChatGPT có thể đem sang công cụ khác của nó (R13). Cần khách đồng ý bằng văn bản trước khi bật cờ trên dữ liệu thật.
+`sql_read` (AI Core v2, V2-ADR-13): chỉ `SELECT`/`WITH`, đi qua cổng SQL của worker (chế độ `open`: chỉ chặn bảng xác thực và bảng bí mật: `auth`, `vault`, `app_private.auth_*`, `password_reset_requests`, `password_lock_state`, `mcp_grants`, `push_subscriptions`; cắt số dòng; ghi `db_read_logs` với `actor_kind='manager'`, kênh `manager_mcp`, `mcp_grant_id`, giữ 7 ngày) rồi tới Supabase MCP `read_only`. `/mcp` chạy trong API, còn token Supabase chỉ ở worker, nên API chuyển câu SQL sang cổng nội bộ của worker (luật đầy đủ: `ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §5.3). Người dùng chốt bật ngày 13/12/2026; cờ `MCP_SQL_READ_ENABLED` dùng để tắt ngay khi cần. Rủi ro còn lại: dữ liệu mọi talent (kể cả dưới 18 tuổi) đi vào tài khoản ChatGPT của Manager; ChatGPT có thể đem sang công cụ khác của nó (R13).
 
 Mọi công cụ đọc khai `readOnlyHint: true`. Cùng schema zod với công cụ của M-17; không nhận actorId, đường dẫn ngoài hai tiền tố trên, hay token qua tham số.
 
@@ -300,7 +303,7 @@ Lỗi dạng `ok:false,error:{code,requestId,retryAfterSeconds?}`; thành công 
 
 Route REST mới duy nhất cho MCP là `POST /api/v1/admin/mcp/authorizations/{id}/approve` · `/deny` (§5.6), theo chuẩn `/api/v1/admin/...` và lỗi REST của repo. Không có trang xác nhận đề xuất cho kênh ChatGPT.
 
-`/mcp` là protocol riêng, không bọc JSON-RPC bằng middleware REST. Khi thêm `/mcp`, gắn body limit, no-store, bộ xác minh OAuth (§5.4) và Origin policy riêng; `requireOrigin` của REST không được chặn lời gọi server-to-server thiếu Origin. Gắn error handler SDK trong subapp trước fallback REST `app.onError`. Không gắn module MCP production bên trong `ENABLE_AUTH_DEMO`.
+`/mcp` là protocol riêng, không bọc JSON-RPC bằng middleware REST. Khi thêm `/mcp`, gắn body limit, no-store, bộ xác minh OAuth (§5.4) và Origin policy riêng; `requireOrigin` của REST không được chặn lời gọi server-to-server thiếu Origin. Gắn error handler SDK trong subapp trước fallback REST `app.onError`. Không gắn `/mcp` sau cờ hay danh tính dùng cho thử nghiệm.
 
 ## 11. Cấu hình, triển khai và kết nối ChatGPT
 
@@ -310,8 +313,8 @@ Lộ trình:
 
 1. Bắt đầu registry/schema/ports và POC transport + auth bằng dữ liệu giả. Ghi quyết định AS/client/resource trong mục5 hoặc hồ sơ hiện có, không cần tạo một gói tài liệu mới. Mapping/template và UX có thể đối chiếu song song, nhưng chưa chốt thì ghi thật vẫn tắt.
 2. POC transport/discovery/OAuth với MCP Inspector và ChatGPT thật; thu evidence §12. Không bắt đầu bằng tool truy vấn tổng quát để “thử nhanh”.
-3. Tạo module/ports, migration additive theo `apps/api/PRISMA.md`, RLS/privileges và index theo query thực tế. Không thay bảng `auth.*`, không dùng `db push` lên remote; kiểm thử migration/replay trên DB test.
-4. Code AI Core 26/11 có tool đọc, `*_prepare`, `proposal_status` và trang xác nhận PWA. Bản 1.4 đổi sang công cụ ghi trực tiếp có `expectedVersion` (§6–§8). Bước còn lại: 2, 4–7.
+3. Tạo module/ports, migration additive theo `database-design/QUY_TAC_THIET_KE_DB.md` §10, RLS/privileges và index theo query thực tế. Không thay bảng `auth.*`, không dùng `db push` lên remote; kiểm thử migration/replay trên DB test.
+4. Viết công cụ theo §7 (đọc dùng chung `read-core.ts` với AI Core v2; ghi trực tiếp có `expectedVersion`, §6–§8).
 5. Deploy BE public HTTPS + FE HTTPS, allowlist origins/client/redirect, kiểm tra proxy/header/discovery ngoài mạng; không public DB/admin MCP.
 6. Theo [hướng dẫn kết nối chính thức](https://developers.openai.com/plugins/deploy/connect-chatgpt): tài khoản/workspace cho phép custom MCP, thêm URL `/mcp` và OAuth, cài/chọn công cụ rồi thử trong hội thoại mới. Tài liệu OpenAI hiện dùng tên Plugins; vị trí UI/khả năng gói cần kiểm tra trên workspace khách, không cam kết mọi tài khoản có cùng menu. Thay registry thì refresh kết nối theo UI hiện hành.
 7. Chạy toàn bộ ca bắt buộc, pilot giới hạn Manager/Talent; có bằng chứng mới bật ghi. Không cần publish công khai chỉ để thử nội bộ.
@@ -336,13 +339,13 @@ Hoàn tất kỹ thuật khi [AC/ca kiểm thử](CA_KIEM_THU_VI.md) có kết q
 
 ## 13. Kết luận review bản 1.1 (lịch sử; phần CAS/eTag, unknown/reconcile đã thay ở §14)
 
-Đã đối chiếu [tech stack](../TECH_STACK_VA_CAU_TRUC_DU_AN.md), code `apps/api/src/http/app.ts`/package/container, nguồn QA hiện hành No.78–92 và BF19/SD-M19. Giữ thiết kế preview/approval/commit, CAS/eTag, revoke và unknown/reconcile; sửa quyền Manager, phạm vi UI, queue/outbox và điểm mount MCP. Đây là review tác giả; tất cả test vẫn NOT RUN, không tự ký Independent Verification.
+(Lịch sử, không dùng làm căn cứ.) Đã đối chiếu tech stack và code demo lúc đó, nguồn QA hiện hành No.78–92 và BF19/SD-M19. Giữ thiết kế preview/approval/commit, CAS/eTag, revoke và unknown/reconcile; sửa quyền Manager, phạm vi UI, queue/outbox và điểm mount MCP. Đây là review tác giả; tất cả test vẫn NOT RUN, không tự ký Independent Verification.
 
 **Có thể bắt đầu:** code khung/ports, tool/schema không dữ liệu thật, POC OAuth/transport trên staging. **Chưa đủ:** ghi hồ sơ thật, đầy đủ hệ thống MCP cho mọi chức năng dự án, hoặc production. Chặn tương ứng ở MCP-G01–G06; không dùng scaffold pass thay POC ChatGPT và phê duyệt UX/template.
 
 ## 14. Bản 1.2 (01/12/2026)
 
-Bỏ OneDrive theo quyết định người dùng 30/11/2026: thay adapter Graph, ghi tệp `プロフィール.md`, eTag/If-Match, worker/BullMQ/outbox và `outcome_unknown` bằng luồng đề xuất → xác nhận → ghi đồng bộ có kiểm phiên bản đã chạy trong AI Core. Danh mục tool theo code (`profile_prepare`…, không có commit). Xóa `examples/commit-profile.ts` (mã thật ở `apps/api/src/control/`). Phần OAuth (§5), quyền (§6), lỗi và gate còn nguyên.
+Bỏ OneDrive theo quyết định người dùng 30/11/2026: thay adapter Graph, ghi tệp `プロフィール.md`, eTag/If-Match, worker/BullMQ/outbox và `outcome_unknown` bằng luồng đề xuất → xác nhận → ghi đồng bộ có kiểm phiên bản đã chạy trong AI Core. Danh mục tool theo code (`profile_prepare`…, không có commit). Xóa `examples/commit-profile.ts` (mã ở bản demo lúc đó, không dùng làm căn cứ). Phần OAuth (§5), quyền (§6), lỗi và gate còn nguyên.
 
 ## 15. AI Core v2 (03/12/2026)
 

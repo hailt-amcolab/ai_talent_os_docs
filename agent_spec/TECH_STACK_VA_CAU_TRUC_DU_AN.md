@@ -408,7 +408,7 @@ Biến cần cho tính năng auth (đăng nhập, đăng ký, TOTP, đặt lại
 | `RECAPTCHA_SECRET_KEY` | **Có** | Khóa bí mật reCAPTCHA v3, kiểm ở BE khi nộp đơn |
 | `RECAPTCHA_MIN_SCORE` | Không (0.5) | Điểm tối thiểu để nhận đơn |
 | `REDIS_URL` | **Có** | Redis của compose (`redis://127.0.0.1:6379` với worker trên máy); worker gửi thư kết quả đơn và mật khẩu tạm qua hàng đợi |
-| `ENABLE_CODEX_CORE`, `CODEX_*`, `TALENT_MCP_PORT`, `MANAGER_MCP_PORT`, `CODEX_LOCAL_MCP_TOKEN`, `SESSION_CODE_LENGTH`, `SUPABASE_MCP_TOKEN`, `SUPABASE_PROJECT_REF` | Khi bật AI | Biến của AI Core v2, danh sách và ý nghĩa ở [ai-core-v2/RUNTIME_CODEX.md §9](ai-core-v2/RUNTIME_CODEX.md#9-cấu-trúc-mã-đề-xuất). Không có `OPENAI_API_KEY`. `SUPABASE_MCP_TOKEN` chỉ worker đọc, không đưa vào container Codex |
+| `ENABLE_CODEX_CORE`, `CODEX_*`, `TALENT_MCP_PORT`, `MANAGER_MCP_PORT`, `CODEX_LOCAL_MCP_TOKEN`, `SESSION_CODE_LENGTH`, `SUPABASE_MCP_TOKEN`, `SUPABASE_PROJECT_REF` | Khi bật AI | Biến của AI Core v2, danh sách và ý nghĩa ở [ai-core-v2/RUNTIME_CODEX.md §9.1](ai-core-v2/RUNTIME_CODEX.md#91-biến-môi-trường). Không có `OPENAI_API_KEY`. `SUPABASE_MCP_TOKEN` chỉ worker đọc, không đưa vào container Codex |
 
 Supabase Auth **không** gửi thư: không cấu hình SMTP hay template trong Supabase Dashboard. Link đặt lại mật khẩu do BE tạo bằng `auth.admin.generateLink` rồi gửi qua SMTP của BE (chi tiết ở `supabase-db-auth-spec/`).
 

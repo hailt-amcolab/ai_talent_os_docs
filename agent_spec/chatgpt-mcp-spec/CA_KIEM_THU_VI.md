@@ -1,8 +1,9 @@
 # Acceptance criteria và ca kiểm thử MCP
 
+> **Bản 1.5 · 13/12/2026.** Bộ này đi cùng [AI Core v2](../ai-core-v2/README.md) và `database-design/12`; **không** dựa trên code demo (`apps/`) hay bộ AI Core v1. Danh mục công cụ dùng chung, quyền, lệnh ghi: [CONG_CU_VA_MA_PHIEN.md §3.2–3.3, §5](../ai-core-v2/CONG_CU_VA_MA_PHIEN.md#33-mcp-cho-chatgpt-của-manager), [LOP_KIEM_SOAT_GHI.md](../ai-core-v2/LOP_KIEM_SOAT_GHI.md). Chưa có code ở repo đích; OAuth chưa POC (VT-08).
 > **Bản 1.4 · 08/12/2026.** Theo hướng tối thiểu ([Hướng dẫn §17](HUONG_DAN_TICH_HOP_VI.md#17-bản-14-08122026)): xác nhận trong ChatGPT, công cụ ghi trực tiếp có `expectedVersion`, không thêm màn hình, `sql_read` sau cờ. Viết lại AC03–AC05, AC07 và ca MCP15–MCP35, MCP41, MCP43, MCP50–MCP58.
-> **Bản 1.3 · 08/12/2026.** Có thiết kế OAuth: Supabase OAuth 2.1 Server làm máy chủ cấp quyền, quyền nghiệp vụ ở `app_private.mcp_grants`, token chỉ ở Supabase và ChatGPT ([Hướng dẫn §5](HUONG_DAN_TICH_HOP_VI.md#5-oauth-máy-chủ-cấp-quyền-và-nơi-lưu-bản-13-08122026)). Chưa chạy POC VT-08.
-> **Bản 1.2 · 01/12/2026.** Hệ thống không dùng OneDrive (bỏ 30/11/2026, căn cứ QA No.101; khách chốt 02/12/2026). MCP đã có trong `apps/api/src/mcp/` từ 26/11 (token dev; OAuth thật chờ POC VT-08). Hồ sơ và chỉ thị nằm trong Postgres; ghi qua đề xuất của Control Plane, Manager xác nhận trên trang PWA, BE ghi đồng bộ trong một transaction có kiểm phiên bản. Không còn adapter Graph, worker ghi tệp, eTag hay `outcome_unknown`. Danh mục tool và hợp đồng chính xác: [AI Core — API §6](../ai-core/API_DESIGN.md#6-mcp). Bộ này giữ phần OAuth, quyền, bảo mật và ca kiểm.
+> **Bản 1.3 · 08/12/2026.** Có thiết kế OAuth: Supabase OAuth 2.1 Server làm máy chủ cấp quyền, quyền nghiệp vụ ở `app_private.mcp_grants`, token chỉ ở Supabase và ChatGPT ([Hướng dẫn §5](HUONG_DAN_TICH_HOP_VI.md#5-oauth-máy-chủ-cấp-quyền-và-nơi-lưu-bản-14-08122026)). Chưa chạy POC VT-08.
+> **Bản 1.2 · 01/12/2026.** Hệ thống không dùng OneDrive (bỏ 30/11/2026, căn cứ QA No.101; khách chốt 02/12/2026). Hồ sơ và chỉ thị nằm trong Postgres và Storage, ghi đồng bộ trong một transaction có kiểm phiên bản. Không còn adapter Graph, worker ghi tệp, eTag hay `outcome_unknown`. (Luồng đề xuất và trang xác nhận PWA của bản này đã thay ở bản 1.4.)
 
 Bản 1.1 · review theo kiến trúc hiện hành · **Toàn bộ ca dưới đây NOT RUN.** Đây là kế hoạch cho implementation; không phải kết quả chạy thật.
 
@@ -76,7 +77,7 @@ Mọi ca CRITICAL/HIGH phải pass và MCP-G01–G06 trong hướng dẫn đã c
 | MCP44 | — | (Bỏ 01/12/2026: không còn queue/outbox trong luồng ghi MCP) | — |
 | MCP45 | — | (Bỏ 01/12/2026: không còn queue/outbox trong luồng ghi MCP) | — |
 | MCP46 | HIGH / protocol | MCP request không Origin, body quá lớn, exception SDK; REST lỗi riêng | MCP có policy/body limit/no-store riêng; server-to-server hợp lệ không bị REST requireOrigin chặn; JSON-RPC không bị bọc REST |
-| MCP47 | HIGH / integration | Demo flag tắt; token demo/Talent gọi MCP production | Mount MCP theo feature flag riêng và danh tính production, không mượn ENABLE_AUTH_DEMO hoặc auto-confirm |
+| MCP47 | HIGH / integration | Production: token Talent, token thử hoặc token không do OAuth của ChatGPT cấp gọi `/mcp` | Bị từ chối (401); `/mcp` chỉ mount khi `ENABLE_MANAGER_MCP=true` và có bộ xác minh OAuth (§5.4); không có đường token thử ở production |
 | MCP48 | HIGH / E2E | initialize/list/challenge theo auth bootstrap đã chốt; registry metadata trước login | Đúng policy POC; nếu public metadata thì không có dữ liệu cá nhân/grant; tool dữ liệu luôn kiểm OAuth, scope và authority |
 | MCP49 | HIGH / integration | UI và MCP cùng sửa; cache còn hồ sơ cũ; field giọng văn chưa map | Chung service/version và invalidation; field chưa chốt bị từ chối, không tạo hai cơ chế ghi hồ sơ |
 | MCP50 | CRITICAL / integration | `sql_read` (V2-ADR-13): cờ `MCP_SQL_READ_ENABLED` tắt; câu `UPDATE`/`DELETE`; câu chạm `auth.users`, `mcp_grants`, `app_private.auth_*`; câu hợp lệ trả nhiều dòng | Cờ tắt → `FORBIDDEN`; câu ghi và bảng bị chặn → `SQL_BLOCKED`, không gửi tới Supabase; câu hợp lệ → số dòng bị cắt, `db_read_logs` đúng Manager, kênh `manager_mcp`, `mcp_grant_id` |
