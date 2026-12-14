@@ -1,6 +1,6 @@
 # AI Core v2 — Quyết định kiến trúc
 
-**Bản 1.0 · 13/12/2026.** Thuộc bộ [AI Core v2](README.md). ADR là bản ghi quyết định kiến trúc. **Người dùng duyệt cả 18 mục V2-ADR-00…17 ngày 13/12/2026.** Phần ghi "chờ POC" trong từng ADR chỉ là con số hoặc tên lệnh cần đo; hướng thiết kế đã chốt. Số đo lệch quá 30% so với ước tính ([KE_HOACH_POC_VA_TRIEN_KHAI.md §1.3](KE_HOACH_POC_VA_TRIEN_KHAI.md#13-con-số-ước-tính-trước-poc)) thì sửa con số, không mở lại ADR.
+**Bản 1.2 · 14/12/2026.** Thuộc bộ [AI Core v2](README.md). ADR là bản ghi quyết định kiến trúc. **Người dùng duyệt cả 18 mục V2-ADR-00…17 ngày 13/12/2026; V2-ADR-18, 19, 20, 21 và phần sửa V2-ADR-12 ngày 14/12/2026.** Phần ghi "chờ POC" trong từng ADR chỉ là con số hoặc tên lệnh cần đo; hướng thiết kế đã chốt. Số đo lệch quá 30% so với ước tính ([KE_HOACH_POC_VA_TRIEN_KHAI.md §1.3](KE_HOACH_POC_VA_TRIEN_KHAI.md#13-con-số-ước-tính-trước-poc)) thì sửa con số, không mở lại ADR.
 
 ### V2-ADR-00 — Nguyên tắc giữ từ thiết kế trước
 
@@ -14,21 +14,21 @@
 
 - **Trạng thái:** người dùng chốt v2 ngày 13/12/2026; khách đang chuẩn bị tài khoản ChatGPT (gói thuê bao).
 - **Bối cảnh:** khách không đăng ký OpenAI API key; dùng gói ChatGPT. Điều kiện A3 của báo giá (OpenAI API) và Q&A表 No.155 là thông tin cũ hơn quyết định này.
-- **Quyết định:** mọi lượt AI chạy qua `codex app-server` trên VPS, một tài khoản ChatGPT dùng chung.
+- **Quyết định:** mọi lượt AI chạy qua `codex app-server` trên máy chủ (trong container, V2-ADR-18), một tài khoản ChatGPT dùng chung.
 - **Hệ quả:** chi phí là hạn mức tuần, không tính theo token; phụ thuộc giao thức mới được mô tả một phần (R7) và điều khoản gói (R3).
 - **Đã bỏ:** `codex exec` (khởi động lại mỗi lần, chậm).
 
 ### V2-ADR-02 — Ít tiến trình, nhiều thread; bốn nhóm
 
-- **Trạng thái:** nhóm thứ tư (tác vụ nền, không MCP) do người dùng chốt ngày 13/12/2026. Không thay bằng cách tắt công cụ theo từng thread: cách đó hỏng theo hướng mở (quên truyền tham số ở lượt sửa, lượt thử lại, `thread/resume` thì công cụ hiện lại), và tài liệu Codex chưa nói tắt được MCP khai trong `config.toml`. Chỉ xem lại nếu RAM của VPS không đủ.
+- **Trạng thái:** nhóm thứ tư (tác vụ nền, không MCP) do người dùng chốt ngày 13/12/2026. Không thay bằng cách tắt công cụ theo từng thread: cách đó hỏng theo hướng mở (quên truyền tham số ở lượt sửa, lượt thử lại, `thread/resume` thì công cụ hiện lại), và tài liệu Codex chưa nói tắt được MCP khai trong `config.toml`. Chỉ xem lại nếu RAM của máy chủ không đủ.
 - **Quyết định:** nhóm Talent, nhóm Manager, nhóm tác vụ nền (không MCP), một tiến trình tìm tin (`web_search="live"`). Không cấp tiến trình cho mỗi người.
 - **Lý do:** cấu hình MCP và tìm web đặt theo tiến trình, nên bộ công cụ khác nhau phải là tiến trình khác nhau. Tác vụ nền (kiểm từ cấm…) phải độc lập và không có công cụ ghi, nên cần nhóm riêng không MCP.
 - **Chờ POC-03:** số lượt song song mỗi tiến trình.
 
 ### V2-ADR-03 — Mỗi Talent một thread mỗi ngày
 
-- **Quyết định:** mở thread ngày trước `morning_time`, nạp gói ngữ cảnh 8 phần một lần; lượt sau chỉ gửi tin mới và phần đổi (so manifest).
-- **Lý do:** đỡ nạp lại hồ sơ, số liệu mỗi lượt → nhanh hơn, ít hạn mức hơn; giữ mạch trong ngày.
+- **Quyết định:** mở thread ngày trước `morning_time`, nạp gói ngữ cảnh 8 phần một lần; lượt sau chỉ gửi tin mới và phần đổi (so manifest). Hồ sơ Talent và chỉ thị AI **không** đổi trong ngày: chụp lúc mở thread, sửa trong ngày có hiệu lực từ thread ngày hôm sau (sửa 14/12/2026 theo [v0.6] §2-4-14 「前日までに変えた内容を、その日の声かけと投稿案に使う」 và 確認事項の一覧 03/12 mục 3-2 No.11; trước đó gửi `<update>` ngay ở lượt sau). Ngoại lệ: lần lưu hồ sơ đầu tiên.
+- **Lý do:** đỡ nạp lại hồ sơ, số liệu mỗi lượt → nhanh hơn, ít hạn mức hơn; giữ mạch trong ngày; câu trả lời trong một ngày theo một bộ chỉ thị.
 
 ### V2-ADR-04 — Postgres là nguồn thật; file thread là bộ nhớ đệm
 
@@ -74,8 +74,9 @@
 ### V2-ADR-12 — Mỗi tiến trình Codex trong container riêng, chặn mạng ra ngoài
 
 - **Bối cảnh:** `sandbox_mode="read-only"` vẫn cho đọc file.
-- **Quyết định:** container tối thiểu, gốc chỉ đọc, không root, chỉ mount `CODEX_HOME` của nhóm; mạng `--internal`, ra ngoài qua proxy chỉ tới OpenAI; không secret ngoài `auth.json`; bộ lọc bí mật trên câu trả lời; worker chạy trên máy chủ, không mount `docker.sock` vào container nào ([RUNTIME_CODEX.md §2.1](RUNTIME_CODEX.md#21-container), [VAN_HANH.md](VAN_HANH.md)).
-- **Hệ quả:** AI vẫn đọc được `auth.json` của chính container → phải tắt được shell (POC-10) và có bộ lọc bí mật. User `talentos-worker` gần bằng root vì thuộc nhóm `docker`.
+- **Quyết định:** container tối thiểu (Node, Codex, cầu nối), gốc chỉ đọc, user `node`, bỏ mọi capability, chỉ mount `CODEX_HOME` của nhóm; mạng `codex-net` là `internal`, ra ngoài qua proxy chỉ tới OpenAI; không secret ngoài `auth.json`, `CODEX_LOCAL_MCP_TOKEN`, `CODEX_BRIDGE_TOKEN`; `shell_tool=false`; bộ lọc bí mật trên câu trả lời. Container do compose tạo và giữ (V2-ADR-18); không container nào mount `docker.sock` ([VAN_HANH.md §1, §5](VAN_HANH.md#5-compose)).
+- **Sửa 14/12/2026:** bản 13/12 để worker chạy trên máy chủ bằng PM2 và gọi `docker run -i`, nên user của worker gần bằng root (nhóm `docker`). Bản 1.1 chuyển sang V2-ADR-18: worker trong container, không có quyền Docker.
+- **Hệ quả:** AI vẫn đọc được `auth.json` của chính container nếu có shell → `shell_tool=false` phải có hiệu lực (POC-10) và có bộ lọc bí mật.
 - **Đã bỏ:** chỉ dùng user hệ điều hành riêng + sandbox của Codex.
 
 ### V2-ADR-13 — ChatGPT của Manager đọc SQL qua cổng SQL dùng chung
@@ -101,7 +102,7 @@
 ### V2-ADR-16 — Mọi lệnh Codex đi qua giao diện `CodexEngine`, kiểm bằng app-server giả
 
 - **Bối cảnh:** tài liệu app-server chưa mô tả tham số, sự kiện chữ, kết thúc lượt, đếm token.
-- **Quyết định:** một giao diện `CodexEngine` ([RUNTIME_CODEX.md §1](RUNTIME_CODEX.md#1-giao-diện-codexengine)); chỉ `app-server.ts` biết tên lệnh. Mọi phần khác viết và kiểm theo app-server giả. `app-server.ts` viết sau POC; kiểm hợp đồng chạy tay mỗi lần đổi phiên bản.
+- **Quyết định:** một giao diện `CodexEngine` ([RUNTIME_CODEX.md §1](RUNTIME_CODEX.md#1-giao-diện-codexengine)); chỉ `app-server.ts` biết tên lệnh. Từ 14/12/2026 `CodexEngine` nói JSON-RPC qua kết nối TCP tới cầu nối (V2-ADR-18), không qua stdin/stdout của tiến trình con. Mọi phần khác viết và kiểm theo app-server giả. `app-server.ts` viết sau POC; kiểm hợp đồng chạy tay mỗi lần đổi phiên bản.
 - **Lý do:** làm được phần lớn code trước POC; đổi phiên bản Codex chỉ sửa một file.
 
 ### V2-ADR-17 — Giờ nhắn từ cài đặt chung; nhịp đề xuất do AI đọc từ chỉ thị
@@ -110,3 +111,52 @@
 - **Quyết định:** lịch chạy dùng giờ ở `system_settings`. Code không phân tích văn bản chỉ thị: lượt `daily_themes` trả `due`, lượt `scheduled_message` trả `send`, lượt `post_time` chọn giờ; AI tự đọc chỉ thị.
 - **Hệ quả:** mỗi Talent đủ điều kiện tốn một lượt mỗi khung, kể cả khi AI quyết không nhắn (chấp nhận; đo ở POC-01).
 - **Đã bỏ:** cột cấu hình nhịp đề xuất (12 không có; [KS] 確認14 đặt trong chỉ thị).
+
+### V2-ADR-18 — Chạy hết trong docker compose; worker nói với Codex qua cầu nối TCP
+
+- **Trạng thái:** người dùng chốt 14/12/2026 ("về kiến trúc thì xem lại có thể triển khai hết trong docker không").
+- **Bối cảnh:** máy chủ thật đã chạy BE bằng docker compose (`migrate`, `api`, `worker`, `redis`) qua `tools/deploy.sh` của repo BE. Bản 13/12 đặt worker trên máy chủ bằng PM2 để gọi `docker run -i` cho từng tiến trình Codex: thêm một cách triển khai thứ hai, và user của worker phải thuộc nhóm `docker` (gần bằng root). `codex app-server` chỉ nói qua stdin/stdout.
+- **Quyết định:**
+  - Worker là service `worker` có sẵn của compose, nối hai mạng `backend` (`172.31.0.10`) và `codex-net` (`172.30.0.10`, `internal`).
+  - Mỗi tiến trình Codex là một service sống lâu dài (`codex-talent-<n>`, `codex-manager-<n>`, `codex-task-<n>`, `codex-news`), IP cố định. Trong mỗi container, cầu nối `bridge.mjs` (vài chục dòng Node, không thư viện ngoài) nghe TCP 4500: dòng đầu `AUTH <CODEX_BRIDGE_TOKEN>`, mỗi lúc một kết nối, mỗi kết nối sinh một `codex app-server` và nối stdin/stdout của nó với socket; đóng socket thì dừng tiến trình ([VAN_HANH.md §1.1](VAN_HANH.md#11-cầu-nối-bridgemjs)).
+  - Không container nào mount `docker.sock`. Khởi động lại tiến trình = đóng kết nối rồi kết nối lại; khởi động lại container do compose (`restart: unless-stopped`).
+  - Tường lửa máy chủ: một luật nft chặn mọi gói từ cầu nối `br-codexnet` vào máy chủ; không đụng luật khác (cổng SSH của máy chủ không phải 22).
+- **Hệ quả:** một cách triển khai (`deploy.sh` thêm image Codex, `.env.worker`, `.env.codex`); số tiến trình cố định theo compose, thêm sức là thêm service; cầu nối là mã tự viết phải có kiểm thử ([RUNTIME_CODEX.md §10.3](RUNTIME_CODEX.md)).
+- **Đã bỏ:** worker trên máy chủ bằng PM2 + `docker run -i` (quyền Docker); mount `docker.sock` vào worker (tương đương root); cầu nối dùng `socat` (không xác thực được kết nối).
+
+### V2-ADR-19 — REST của AI Core theo quy ước của repo BE
+
+- **Trạng thái:** người dùng chốt 14/12/2026.
+- **Quyết định:** thành công trả JSON trần; lỗi theo khuôn `{ error: { code, requestId, details? } }` của `src/http/errors.ts`; chống gửi trùng bằng header `Idempotency-Key` qua `src/control/idempotency.ts`; dùng mã lỗi đang có khi trùng nghĩa (`NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `INPUT_INVALID` 422…) ([API_VA_SU_KIEN.md](API_VA_SU_KIEN.md)).
+- **Lý do:** FE đã đọc khuôn này cho mọi màn hình; hai khuôn trong một API thì FE phải có hai đường xử lý lỗi.
+- **Đã bỏ:** khuôn `{ ok, data }` và `requestKey` trong thân của bản 1.0.
+
+### V2-ADR-20 — Thẻ trong hội thoại: code giữ luồng, AI chọn bước
+
+- **Trạng thái:** người dùng chốt hướng này ngày 14/12/2026, sau khi xem bản mẫu SP3 「テーマ → 動画（T-11 中心）」 (từ chủ đề tới video, lấy T-11 làm trung tâm). Khách **chưa** chốt bản mẫu: các bước cụ thể nằm trong bảng của `flow.ts` ([CONG_CU_VA_MA_PHIEN.md §6](CONG_CU_VA_MA_PHIEN.md#6-thẻ-trong-hội-thoại-và-bước-được-phép)) để đổi mà không sửa prompt hay cổng.
+- **Bối cảnh:** bản mẫu đặt cả chuỗi chủ đề → bản nháp → video trong hội thoại T-11: thẻ chọn chủ đề, ô gửi ảnh/video, thẻ bản nháp, ý tưởng video kèm giá và nút 「この内容で動画を作る」 (làm video với nội dung này), báo video xong ngay trong hội thoại, thẻ xem video, mỗi câu trả lời có nút cho bước tiếp. Bản 1.1 chỉ có chữ, sự kiện công cụ và thẻ xác nhận đặt lịch/đăng ngay; tạo video không có công cụ.
+- **Quyết định:**
+  - Code tính **bước hiện tại** (`stage`) và **các bước được phép** (`allowedActions`) của Talent từ Postgres (`ai-codex/flow.ts`, hàm thuần). AI nhận kết quả trong `<data name="flow">` và chỉ chọn trong đó.
+  - AI cho hiện thẻ bằng công cụ `ui_show` (loại thẻ, ID bản ghi, tên bước). Cổng tính lại `allowedActions` lúc gọi và từ chối bước ngoài danh sách, bản ghi không thuộc Talent. Chữ và nút trên thẻ do FE vẽ từ dữ liệu trong DB, không lấy từ lời model.
+  - Thẻ và nút lưu ở cột `coach_messages.ui_blocks` (D-8, 12 §5.1; người dùng chốt cập nhật thẳng vào bảng chính), tải lại lịch sử vẫn vẽ được.
+  - Nút có ba loại: `say` (gửi vào hội thoại như một tin, AI trả lời), `confirm` (xác nhận thẻ đề xuất), `screen` (REST hoặc màn của module khác, không qua AI). Đặt lịch, đăng vẫn qua thẻ xác nhận.
+  - Tạo video (người dùng chốt 14/12/2026): AI lưu ý tưởng và giá (`video_plan_save`) rồi hiện thẻ; Talent bấm 「この内容で動画を作る」 hoặc 「作り直す」 thì AI gọi `video_generate` và video được tạo ngay trong lượt đó. Cổng chỉ cho chạy khi lượt đang trả lời đúng tin có nút đó (trong 10 phút), một lần bấm một video; giá đổi so với thẻ thì từ chối. Thay câu "không có công cụ tạo video" của bản 1.1.
+  - Chọn lại chủ đề trong cùng đợt (「テーマから選び直す」, người dùng chốt 14/12/2026) khi chưa đặt lịch và không có video đang tạo hoặc chờ xem.
+  - Sự kiện của module khác (video xong, bỏ video, đã đặt lịch) do code ghi vào hội thoại qua `ConversationEventPort`: tin `system` kèm thẻ và nút bước tiếp do `flow.ts` tính. **Không** đánh thức AI.
+- **Lý do:** AI vẫn tự quyết gợi ý gì và nói gì, nhưng không nhảy sang bước sai, không tiêu tiền khi Talent chưa bấm nút có giá, không tự viết chữ trên nút. Đổi luồng theo ý khách chỉ sửa một bảng có kiểm thử. Báo sự kiện bằng code không tốn hạn mức ChatGPT.
+- **Hệ quả:** cột `coach_messages.ui_blocks` (D-8); thiết kế đích (chưa có trong BE) đổi ở `video_generations` (`planned`, `superseded`, `theme_suggestion_id`, `consent_message_id`) và `theme_suggestions` (`deselected_at`); sự kiện SSE `card`; mã lỗi `ACTION_NOT_ALLOWED`, `CONSENT_REQUIRED`, `VIDEO_PRICE_CHANGED`; `action` trong `POST /me/agent/messages`; POC-13, V2-T30…T33. Công cụ video phụ thuộc module Video; chưa có thì `FEATURE_NOT_READY`.
+- **Đã bỏ:** thẻ xác nhận thứ hai cho video (`video.generate` qua `business_proposals`, bản sáng 14/12): bấm hai lần cho một việc, người dùng chọn tạo ngay; bảng phụ `coach_message_cards` (bản chiều 14/12; người dùng chọn cập nhật vào bảng chính); model sinh HTML/markdown cho nút (không kiểm được, dễ bị chèn lệnh); để chỉ thị AI của Manager điều khiển luồng (chỉ thị là dữ liệu, ★ trong prompt); một lượt AI cho mỗi sự kiện video (tốn hạn mức, chậm hơn).
+
+### V2-ADR-21 — Prompt chat = lõi + guide theo nghiệp vụ; Manager chỉnh bằng mục chuẩn trong chỉ thị
+
+- **Trạng thái:** người dùng chốt 14/12/2026.
+- **Bối cảnh:** một `agent.talent@1` gánh cả chủ đề, bản nháp, video, đặt lịch, thẻ. Chỉnh một câu cho video là tăng phiên bản cả prompt, không biết có làm hỏng phần khác không; prompt dài dần thì model dễ bỏ sót luật. Codex chỉ nhận một prompt hệ thống mỗi tiến trình (`model_instructions_file`), nên không tách được thành nhiều prompt hệ thống mà không thêm nhóm tiến trình. Manager cần tinh chỉnh từng nghiệp vụ, nhưng màn M-16 chỉ có đối tượng và một ô 1.000 ký tự.
+- **Quyết định:**
+  - `agent.talent@n` chỉ giữ phần ít đổi: vai trò, chỉ thị của công ty, luật ★ (gồm luật tiền video), đọc dữ liệu, dẫn hội thoại.
+  - Cách làm từng nghiệp vụ nằm trong `guide.theme`, `guide.draft`, `guide.video`, `guide.schedule`: trong code, có phiên bản riêng; worker chọn theo `stage` của `flow.ts` và gửi trong khối `<guide>` của lượt khi tập guide đổi ([PROMPT_VA_TAC_VU.md §1.4](PROMPT_VA_TAC_VU.md#14-guide-theo-nghiệp-vụ-v2-adr-21)). Đổi guide không cần khởi động lại Codex.
+  - Mỗi phần (lõi, guide, tác vụ) có bộ ca thử 10–20 ca, chạy bằng `npm run codex:eval` trên server thử; phải đạt trước khi tăng phiên bản (§1.5). Phiên bản guide ghi trong `ai_runs.context_manifest.guides`.
+  - **Manager không sửa guide.** Manager chỉnh từng nghiệp vụ bằng sáu mục chuẩn trong nội dung chỉ thị (`## テーマ`, `## 下書き`, `## 動画`, `## 投稿時間`, `## 毎日の声かけ`, `## その他`; §1.6), đúng cách 12 §5.3 đặt "場面" là mục trong file. Guide và lời `<task>` chỉ AI đọc mục tương ứng; ưu tiên riêng Talent > カテゴリー > 全体 theo từng mục. M-16 có mẫu tiêu đề; M-17 sửa đúng mục được nhờ; 「試してみる」 chọn được nghiệp vụ (`purpose`).
+- **Lý do:** tách trách nhiệm: Manager chỉnh **nội dung theo ý công ty** (có hiệu lực từ ngày hôm sau, V2-ADR-03; không cần phát hành); lập trình viên chỉnh **cách làm** gắn với công cụ, thẻ và tiền (có ca thử). Sửa sai guide có thể làm AI gọi sai công cụ hay sai luồng tạo video có phí, nên không để trên màn hình. Không cần bảng hay cột mới.
+- **Hệ quả:** khối `<guide>` trong lượt; `purpose` trong `POST /admin/ai/instruction-tests`; script `codex:eval` và thư mục `ai-codex/prompts/evals/`; V2-T35; câu hỏi khách Q-V2-07 (giới hạn 1.000 ký tự cho cả sáu mục).
+- **Đã bỏ:** một prompt hệ thống cho mỗi nghiệp vụ (cần thêm nhóm tiến trình, mất thread chung trong ngày của Talent); cho Manager sửa guide trên màn hình (dễ hỏng luồng, ngoài màn M-16 khách đã thấy, là CR); cắt chỉ thị theo mục trong code (chỉ thị ngắn, AI đọc cả file vẫn rẻ hơn và không mất câu ngoài mục).
+

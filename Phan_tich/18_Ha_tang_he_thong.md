@@ -100,7 +100,7 @@ flowchart TB
   end
 
   subgraph VPS["Xserver VPS – container riêng"]
-    WK["Worker (trên máy, PM2): lô đầu ngày, gửi đăng bài,<br/>chờ video, lấy kết quả,<br/>gửi thông báo đẩy, bộ chạy Codex"]
+    WK["Worker (container của compose): lô đầu ngày, gửi đăng bài,<br/>chờ video, lấy kết quả,<br/>gửi thông báo đẩy, bộ chạy Codex"]
     CX["Container Codex app-server<br/>(AIコーチ, mạng codex-net)"]
   end
 
@@ -123,7 +123,7 @@ flowchart TB
   Q --> WK
   WK <--> DB
   WK <--> ST
-  WK <-- "stdin/stdout, cổng MCP" --> CX
+  WK <-- "TCP qua cầu nối, cổng MCP" --> CX
   CX -- "qua proxy" --> OAI
   WK <--> UP
   WK <--> FAL
@@ -259,8 +259,8 @@ Mục này xác định các thành phần và điều kiện vận hành cần 
 |---|---|---|
 | Frontend Next.js | Triển khai riêng theo phương án web của dự án | HTTPS; gọi REST BE; không đưa API nghiệp vụ vào Next API routes/server actions |
 | API/MCP Hono | Một service HTTP, có thể cùng image/mã nguồn với worker nhưng entrypoint riêng | URL HTTPS ổn định cho REST/MCP/webhook; chuyển đúng Authorization và header giao thức; cấu hình timeout theo request |
-| Worker agent/effect | Tiến trình riêng khỏi HTTP, chạy trên máy VPS dưới PM2 (không trong compose, vì phải khởi động container Codex); tách consumer và ngân sách interactive/batch | Chat không bị batch chiếm hết slot; timeout lượt Codex, heartbeat/fencing, graceful shutdown và restart |
-| Container Codex app-server | Mỗi tiến trình một container; nhóm talent, nhóm Manager, một tiến trình xu hướng; mạng `codex-net` `--internal`, ra ngoài chỉ qua proxy tới OpenAI | Docker trên VPS; RAM theo số container (giới hạn 1 GB mỗi cái theo cấu hình mẫu, chốt sau POC-03); `CODEX_HOME` quyền 0700 trên máy; đăng nhập lại khi khách đổi tài khoản ChatGPT |
+| Worker agent/effect | Tiến trình riêng khỏi HTTP, là service `worker` của docker compose (từ 14/12/2026, `agent_spec/ai-core-v2/` V2-ADR-18; trước đó dự định chạy trên máy dưới PM2); tách consumer và ngân sách interactive/batch | Chat không bị batch chiếm hết slot; timeout lượt Codex, heartbeat/fencing, graceful shutdown và restart |
+| Container Codex app-server | Mỗi tiến trình một container sống lâu dài của compose, có cầu nối TCP `bridge.mjs`; nhóm talent, nhóm Manager, nhóm tác vụ nền, một tiến trình tìm tin; mạng `codex-net` `internal`, ra ngoài chỉ qua proxy tới OpenAI | Docker trên VPS; RAM theo số container (giới hạn 1 GB mỗi cái theo cấu hình mẫu, chốt sau POC-03); `CODEX_HOME` quyền 0700 trên máy; đăng nhập lại khi khách đổi tài khoản ChatGPT |
 | Dispatcher/scheduler/reconciler | Có thể cùng deployment worker để khởi đầu, tách vai trò khi tải tăng | Claim/lease bền vững, chống chạy trùng khi nhiều process; phục hồi backlog từ DB |
 | Redis dành cho BullMQ | Mạng riêng; persistence và volume bền vững; `noeviction` | Không mở cổng công khai; đủ RAM/headroom và disk; theo dõi enqueue lỗi, lag và queue backlog |
 | Supabase Postgres/Auth | Dịch vụ DB/xác thực bên ngoài application host | Pool connection được chia theo vai trò; backup và kiểm restore; quyền DB tối thiểu, không dùng role owner cho agent |
