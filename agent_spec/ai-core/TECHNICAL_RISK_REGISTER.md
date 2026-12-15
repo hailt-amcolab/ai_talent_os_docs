@@ -47,7 +47,7 @@ Chuyển sang [Lịch sử triển khai §2](LICH_SU_TRIEN_KHAI.md#2-đánh-giá
 | VT-07 | Supabase dev đã áp những migration nào | `npm run db:status` (owner) | Biết nhánh A/B | — | P0 |
 | VT-08 | OAuth MCP với ChatGPT thật | POC theo [chatgpt-mcp-spec](../chatgpt-mcp-spec/README.md) | Kết nối, gọi tool, refresh, revoke | Tạm dùng M-17 cho mọi việc Manager; báo đầu mối dự án (căn cứ hợp đồng A4) | P1–P4 |
 | VT-09 | Tải buổi sáng 300 Talent | Script tạo Talent giả + model thật hoặc giả có độ trễ | Xong trước hạn khung với dư ≥ 30% | Tăng concurrency/worker, bắt đầu sớm hơn | P6 |
-| VT-10 | Prompt caching có tác dụng với cấu trúc prompt mới | Theo dõi `cached_tokens` trên staging một tuần | > 30% input chat là cached | Sắp xếp lại prompt, thêm `prompt_cache_key` theo Talent | P6 |
+| VT-10 | Prompt caching có tác dụng với cấu trúc prompt mới | Theo dõi `cached_tokens` trên staging một tuần | > 30% input chat là cached | Sắp xếp lại prompt, thêm `prompt_cache_key` theo Talent; danh sách việc cụ thể ở [Runtime §8.5](AI_RUNTIME_DESIGN.md#85-những-chỗ-nên-sửa-để-tối-ưu-token-và-cache-rà-16122026) | P6 |
 
 ## 4. Kết quả P0 (26/11/2026)
 

@@ -53,6 +53,8 @@ Cập nhật 01/12/2026. Lịch sử từng giai đoạn: [LICH_SU_TRIEN_KHAI.md
 
 **Chưa làm (lõi):** OAuth MCP (VT-08); đo tải buổi sáng thật (VT-09, cũng là lúc chọn giá trị limiter); job dọn `idempotency_requests` (chờ CR08); review bảo mật, backup/restore. Chi tiết: [Kế hoạch §3](IMPLEMENTATION_PLAN.md#3-việc-còn-lại).
 
+**Tối ưu token và cache (đề xuất 16/12/2026, chưa sửa mã):** 8 chỗ nên sửa (cắt lịch sử theo khối, thứ tự input `daily_topics`, `prompt_cache_key`, bỏ lượt model thừa sau tool ghi, bỏ `context_read` ở kênh Talent, tính giá token cached, `verbosity`/`reasoning.effort`, tóm tắt schema cho Manager) ở [Runtime §8.5](AI_RUNTIME_DESIGN.md#85-những-chỗ-nên-sửa-để-tối-ưu-token-và-cache-rà-16122026).
+
 **Chờ đặc tả module (P5):** caption, kiểm từ cấm, giờ đăng, phân tích media, tự đăng bài, thử thách, kịch bản video, metrics ([Kế hoạch §3.2](IMPLEMENTATION_PLAN.md#32-theo-module-nghiệp-vụ-p5-24-ngày-mỗi-module)).
 
 ## Việc cần người quyết

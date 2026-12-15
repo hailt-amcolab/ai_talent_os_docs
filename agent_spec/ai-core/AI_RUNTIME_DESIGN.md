@@ -399,6 +399,49 @@ Hiện chỉ có route `fast`, cấu hình bằng một biến `AI_COACH_MODEL`.
 
 Thứ tự prompt: chính sách tĩnh → định nghĩa tool → chỉ thị global → chỉ thị category/Talent → profile → lịch sử → tin mới. `prompt_cache_key = taskKey` (chat: `agent.talent`). Theo dõi `cached_tokens` trong `ai_usage_events` để xác nhận cache có tác dụng.
 
+> Lệch giữa tài liệu và mã (rà 16/12/2026): mã chat chưa gửi `prompt_cache_key` (`src/ai/agents.ts`), chỉ AI Task gửi (`src/ai/tasks/define.ts`, khóa = tên task). Xem §8.5 mục 3.
+
+### 8.5. Những chỗ nên sửa để tối ưu token và cache (rà 16/12/2026)
+
+**Trạng thái:** đề xuất, **chưa sửa mã**. Rà mã `apps/api/src/ai/` đối chiếu ba hướng dẫn của OpenAI: [Latency optimization](https://developers.openai.com/api/docs/guides/latency-optimization) (giảm độ trễ), [Prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching) (cache tiền tố prompt), [Keep the prefix unchanged](https://developers.openai.com/api/docs/guides/keep-prefix-unchanged) (giữ nguyên tiền tố). Phần tóm tắt dưới đây đọc ngày 16/12/2026; tài liệu OpenAI có thể đổi, cần đọc lại khi làm.
+
+**Điều tài liệu OpenAI nói (chỉ phần liên quan):**
+
+- Cache chỉ trúng khi **toàn bộ tiền tố** giống hệt tới điểm ngắt; thay đổi ở đâu thì mất cache từ đó trở đi. Tiền tố gồm định nghĩa tool, chỉ dẫn, lịch sử. Đổi model, tool, `parallel_tool_calls`, schema `text.format`, `reasoning.effort`, `text.verbosity` đều làm mất cache.
+- Phần tối thiểu được cache: 1.024 token hiển thị (GPT-5.6 trở lên); model cũ hơn tùy cấu hình.
+- Đọc cache tính 0,1× giá input (0,05× ở vài model). GPT-5.6 trở lên: ghi cache 30 phút = 1,25×, 12 giờ = 2,5× (`prompt_cache_options.ttl`). Model cũ hơn: `prompt_cache_retention` = `in_memory` hoặc `24h`.
+- Trước GPT-5.6, `prompt_cache_key` giúp định tuyến về cùng máy; mỗi khóa nên khoảng ≤ 15 request/phút, vượt thì tràn sang máy khác và mất cache. Từ GPT-5.6, khóa chủ yếu để tách thống kê theo khách/người dùng.
+- **GPT-6.2 trở lên:** tham số `instructions` cấp request được đặt **sau** `input` và luôn tính giá không cache; chỉ dẫn dùng lại phải nằm ở developer message đầu tiên trong `input`.
+- Cắt bớt, tóm tắt, sửa lịch sử cũ làm đổi tiền tố; model mới còn bỏ các reasoning item sau chỗ đổi → tốn thêm token suy luận. Nên chỉ nối thêm vào cuối.
+- Giảm độ trễ: sinh ít token hơn (`text.verbosity`, `reasoning.effort` thấp), gửi ít input hơn, gọi model ít lượt hơn, việc đã biết thì để mã làm. Đo TTFT (thời gian tới token đầu tiên) p50/p95 kèm số token input/cached/output.
+
+**Những gì mã v1 đã đúng:** phần tĩnh đặt trước (`prompts/registry.ts`); danh sách tool, `parallelToolCalls`, `reasoning.effort`, schema cố định trong một kênh; stream; `store:false`; câu trả lời của run có ghi do backend dựng (§2.6); tin tức tìm một lần/ngày dùng chung (§3.2).
+
+**Những chỗ nên sửa** (xếp theo lợi ích; cột "Công" là ước lượng):
+
+| # | Vấn đề trong mã | Căn cứ OpenAI | Cách sửa | Công |
+|---|---|---|---|---|
+| 1 | **Lịch sử cắt trượt từng lượt.** `session/history.ts` giữ 30 mục / 16.000 ký tự mới nhất (`worker.ts`). Khi đầy, mỗi lượt mới bỏ mục cũ nhất → phần lịch sử đổi đầu mỗi lượt, chỉ phần chỉ dẫn còn trúng cache. | Giữ nguyên tiền tố, chỉ nối thêm | Cắt theo khối: vượt ngưỡng thì cắt một lần xuống ~50% ngân sách, sau đó để nguyên cho nhiều lượt. Thêm unit test: hai lượt liên tiếp dưới ngưỡng có cùng tiền tố. | Nhỏ |
+| 2 | **`daily_topics` gần như không được cache.** Chỉ dẫn tĩnh ~400 token (< 1.024). Tin tức trong ngày (giống nhau cho mọi Talent) nằm **cuối** input, sau dữ liệu riêng (`tasks/daily-topics.ts`). | Phần dùng chung ở đầu và đủ 1.024 token | Đổi thứ tự input: ngày + thứ → tin tức → chỉ thị global → chỉ thị riêng Talent → profile → chủ đề 7 ngày gần đây. Cần tách chỉ thị global/Talent (hiện `reader.ts` sắp theo `situation`, xen kẽ hai loại). Đổi thứ tự là đổi prompt → tăng `task.daily_topics@3`. | Nhỏ |
+| 3 | **`prompt_cache_key`.** Chat không gửi khóa. `daily_topics` dùng một khóa cho cả mẻ ~300 lần gọi buổi sáng (§8.3: 5–10 request/phút, đỉnh có thể cao hơn). | ≤ 15 request/phút/khóa (model trước GPT-5.6) | Chat: `agent.talent:<talentId>` / `agent.manager:<managerId>` qua `modelSettings.providerData`. Task: `daily_topics:<ngày>:<nhóm>`, số nhóm theo số request/phút. Với GPT-5.6 trở lên vẫn giữ để thống kê theo người. | Nhỏ |
+| 4 | **Lượt gọi model cuối của run có ghi bị bỏ phí.** Sau `profile_prepare`/`instruction_prepare`, SDK gọi model thêm một lần để viết câu trả lời, rồi `finalOutcome` (`runtime/run-agent.ts`) thay bằng mẫu của backend. | Gọi ít lượt hơn; việc đã biết để mã làm | `toolUseBehavior` dừng run khi mọi tool trong bước là tool ghi và thành công. Lưu ý: run cần hai đề xuất (profile + chỉ thị) sẽ dừng sau đề xuất đầu → **đo tần suất trên log `business_proposals` trước khi sửa**. | Vừa |
+| 5 | **Dữ liệu lặp ở kênh Talent.** `context_read` trả lại profile, chỉ thị, mục tiêu vốn đã có trong prompt `agent.talent`; profile tới 5 × 4.000 ký tự, kết quả tool còn bị gửi lại theo lịch sử ở mọi lượt sau. | Chỉ gửi ngữ cảnh cần | Bỏ `'talent'` khỏi `channels` của `context_read` (`tools/index.ts`); cập nhật bảng tool §2.4 và test kênh. | Rất nhỏ |
+| 6 | **Chi phí tính sai, thiếu số đo.** `usageOf` (`runtime/run-agent.ts`) tính token cached theo giá input đầy đủ; chưa ghi `cache_write_tokens` (SDK có trả, VT-03); chưa đo TTFT. | Theo dõi cached, write, TTFT | Thêm `AI_PRICE_CACHED_INPUT_PER_MTOK` (và giá ghi cache nếu dùng GPT-5.6 trở lên); chi phí = (input − cached − write) × giá + cached × giá cache + write × giá ghi. Ghi thời điểm delta đầu tiên của run. Tỷ lệ trúng cache = cached / input, tính từ `ai_usage_events` (phục vụ VT-10). | Nhỏ |
+| 7 | **Token đầu ra.** `daily_topics` không đặt `reasoning.effort` (dùng mặc định của model); chat chưa đặt `text.verbosity`. | Sinh ít token hơn | `daily_topics`: `reasoningEffort: 'low'`, xem `reasoning_tokens` trước/sau. Chat Talent: `text.verbosity: 'low'`. Giữ cố định suốt hội thoại (đổi giữa chừng làm mất cache). | Rất nhỏ |
+| 8 | **Manager phải gọi `list_tables` trước khi viết SQL.** Kết quả (48 bảng) dài và nằm lại trong lịch sử; thêm một lượt gọi model. | Gọi ít lượt hơn; tiền tố tĩnh ≥ 1.024 token mới được cache | Đưa bản tóm tắt schema cố định (bảng nghiệp vụ, cột chính, sinh từ `schema.prisma`) vào prompt `agent.manager` (tăng version). Prompt vượt 1.024 token → được cache; model thường không cần gọi `list_tables`. | Vừa |
+
+**Phụ thuộc việc chọn model** (`AI_COACH_MODEL` chưa có giá trị mặc định, §8.1):
+
+- Trước GPT-5.6: mục 3 quan trọng cho định tuyến; đặt `prompt_cache_retention: '24h'` khi được phép.
+- GPT-5.6 trở lên: `prompt_cache_options.ttl` 30 phút đủ cho mẻ buổi sáng và một buổi chat; không cần 12 giờ.
+- **GPT-6.2 trở lên:** Agents SDK gửi chỉ dẫn agent qua `instructions` cấp request → phần này không bao giờ được cache. Phải chuyển khối tĩnh + dữ liệu Talent sang developer message đầu tiên trong `input` (cả `runTask`). Đây là thay đổi kiến trúc nhỏ của §2.2 và §3.1, làm khi chốt model.
+
+**Chưa kiểm chứng** (thư mục `apps/api` chưa cài `node_modules` lúc rà): Agents SDK 0.22 có chuyển `providerData.prompt_cache_key` và `text.verbosity` vào request không; với `store:false` SDK có tự thêm `include: ['reasoning.encrypted_content']` không (nếu không, reasoning giữa các bước tool bị bỏ và model phải suy luận lại). Kiểm bằng một request thật hoặc đọc mã SDK trước khi sửa.
+
+**Thứ tự đề xuất:** 1, 2, 5, 6 (nhỏ, rủi ro thấp, có test sẵn qua `npm run test:local`) → đo VT-10 một tuần → 4 (sau khi đo) → 3, 7 (khi chốt model) → 8.
+
+**Với AI Core v2:** v2 chạy trên Codex app-server bằng tài khoản ChatGPT, không trả tiền theo token, nên mục 3, 6 và phần giá không áp dụng; mục 1, 4, 5, 8 (ngữ cảnh ngắn hơn, ít lượt gọi hơn) vẫn có giá trị cho độ trễ và giới hạn dùng của tài khoản, nhưng v2 có gói ngữ cảnh và luồng một ngày riêng nên phải thiết kế lại trong `agent_spec/ai-core-v2/`, không chép từ đây.
+
 ## 9. Kiểm thử và đánh giá
 
 | Lớp | Cách | Chạy khi |
