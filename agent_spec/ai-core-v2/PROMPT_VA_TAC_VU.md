@@ -422,7 +422,12 @@ Lời `<task>` của mỗi tác vụ nói rõ mục chuẩn của chỉ thị c�
 
 ### 5.9. `media_analysis`
 
-- **Gọi:** module Tư liệu (tùy chọn). Cần đưa ảnh vào lượt **[POC-04]**: worker tải file từ Storage về `/codex-homes/task/tmp/<runId>/` (trong container Codex là `/codex/tmp/<runId>/`), truyền `images: [{ containerPath: '/codex/tmp/<runId>/1.jpg' }]`, xóa thư mục sau lượt ([DU_LIEU.md §4](DU_LIEU.md#4-đĩa-máy-chủ)). Video: chỉ ảnh khung đầu, worker trích bằng `ffmpeg` trong container worker (thêm `ffmpeg` vào image BE khi làm tác vụ này).
+- **Gọi:** module Tư liệu (tùy chọn). Cần đưa ảnh vào lượt **[POC-04]**: worker tải file từ Storage về `/codex-homes/task/tmp/<runId>/` (trong container Codex là `/codex/tmp/<runId>/`), truyền `images: [{ containerPath: '/codex/tmp/<runId>/1.jpg' }]`, xóa thư mục sau lượt ([DU_LIEU.md §4](DU_LIEU.md#4-đĩa-máy-chủ)). Video (sửa 15/12/2026, trước đây chỉ lấy khung đầu): worker trích **4 khung rải đều** bằng `ffmpeg` trong container worker (thêm `ffmpeg` vào image BE khi làm tác vụ này):
+  - Đọc thời lượng `d` bằng `ffprobe`. Khung thứ `i` (i = 0…3) lấy tại giây `(i + 0.5) × d / 4`, tức giữa mỗi phần tư video, để tránh khung đen ở đầu và cuối. Video ngắn hơn 1 giây thì chỉ lấy 1 khung.
+  - Mỗi khung là JPEG, cạnh dài tối đa 1024 px, lưu thành `1.jpg`…`4.jpg` theo thứ tự thời gian, rồi truyền cả 4 vào `images` theo đúng thứ tự đó.
+  - Thêm câu sau vào `<task>`: 「画像は同じ動画から時間順に切り出したコマです。動画全体の内容として1つにまとめてください。」 (Các ảnh là khung cắt theo thứ tự thời gian từ cùng một video; hãy tóm tắt thành nội dung của cả video.)
+  - Chỉ lấy hình, không xét âm thanh hay lời nói. Muốn chép lời thì phải chạy speech-to-text trên VPS, vì AI Core v2 không có API key. Việc này **chưa rõ**, chưa nằm trong phạm vi.
+  - Số khung là 4 cho đến khi chạy POC-04: phải đo xem 4 ảnh trong một lượt có vừa giới hạn và thời gian chạy không. Nếu không vừa thì giảm số khung.
 - **Khuôn:** `z.object({ summary: z.string().max(300), tags: z.array(z.string().max(30)).max(10), issues: z.array(z.enum(['blurry','dark','face_hidden','text_heavy','other'])) })`.
 - **Ghi:** handler của module Tư liệu. Không có bảng trong 12: nếu module muốn lưu thì thêm cột ở `media_assets` (mức A).
 
