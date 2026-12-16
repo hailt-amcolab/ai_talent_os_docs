@@ -1,6 +1,6 @@
 # Từ điển đầy đủ: mọi bảng, mọi cột, mỗi cột lưu gì và dùng để làm gì
 
-Trạng thái 08/12/2026. Tài liệu này chỉ để **tra cứu**, không phải nguồn gốc. Khi hai nơi khác nhau thì tin nguồn gốc:
+Trạng thái 08/12/2026; bảng AI (`coach_messages`, `ai_conversations`, `ai_runs`, `db_read_logs`, `media_assets`, `theme_suggestions`, `video_generations`, `video_generation_inputs`) cập nhật 16/12/2026 theo AI Core v1 (12, ghi chú đầu tài liệu). Tài liệu này chỉ để **tra cứu**, không phải nguồn gốc. Khi hai nơi khác nhau thì tin nguồn gốc:
 
 - **Phần 1 (bảng đã có, nhãn CÓ):** lấy từ `05_data_dictionary.md` (sinh từ DB thật, BE `origin/main` = `6c84a27`). Các cột **[C-n]** là cột sẽ thêm hoặc bỏ trên bảng đã có, theo `12_schema_hoan_chinh.md` §3.
 - **Phần 2 (bảng sẽ tạo, nhãn ĐÍCH, xếp theo nhóm chức năng):** lấy từ `12_schema_hoan_chinh.md` §4–§10. Không quy định Sprint: Dexxa tự chia. Bảng カテゴリー theo task Dexxa #39717. Các chức năng còn là CR không có bảng (12 §12).
@@ -486,7 +486,8 @@ Quyền runtime: SELECT, INSERT
 | `origin_kind` | text | Có | Lý do có tin: `chat` (trả lời chat), `scheduled` (tin nhắn sáng/trưa/tối), `reminder` (nhắc gửi ảnh), `review` (tổng kết tuần), `system` (tin hệ thống) |
 | `body` | text | Có | Nội dung tin, giữ nguyên xuống dòng và emoji. Tối đa 10.000 ký tự; tin của talent tối đa 1.000 ký tự |
 | `ai_run_id` | uuid | Không | Lượt AI đã sinh ra tin (FK `ai_runs`); NULL với tin của talent |
-| `conversation_id` | uuid | Không | Hội thoại chứa tin (FK `ai_conversations`; v1: hội thoại trong ngày, v2: thread Codex lúc có tin); dùng để dựng lịch sử và tóm tắt |
+| `conversation_id` | uuid | Không | Hội thoại chứa tin (FK `ai_conversations`; hội thoại trong ngày); dùng để dựng lịch sử và tóm tắt |
+| `ui_blocks` | jsonb | Không | Thẻ và nút trong hội thoại (mảng): `{kind:'card', card, refId, actions}` hoặc `{kind:'action', action, refId}` (nút talent đã bấm). Không lưu chữ hiển thị; FE vẽ thẻ từ bản ghi `refId` |
 | `created_at` | timestamptz | Có | Lúc gửi; dùng để sắp xếp và phân trang ngược |
 
 ### public.coach_message_attachments — ĐÍCH (12 §5.1b)
@@ -520,7 +521,7 @@ Quyền runtime: SELECT, INSERT
 
 ### app_private.ai_conversations — ĐÍCH (12 §5.2a)
 
-Một dòng là một hội thoại với AI, dùng chung AI Core v1 và v2. v1: hội thoại trong ngày của talent, hội thoại M-17 của manager; lịch sử gửi cho model dựng từ tin nhắn. v2: mỗi dòng ứng với một thread Codex; thread đầy (85% hoặc quá 50.000 token) thì chuyển sang dòng mới kèm tóm tắt; file thread trên đĩa VPS chỉ là bộ nhớ đệm. Cột ghi [v2] thì v1 để trống hoặc mặc định. Mã phiên (v2) không lưu ở DB.
+Một dòng là một hội thoại với AI (AI Core v1): hội thoại trong ngày của talent, hội thoại M-17 của manager; lịch sử gửi cho model dựng từ tin nhắn. Cột ghi [v2] thuộc phương án Codex đã bỏ: có trong DB nhưng v1 để trống hoặc mặc định.
 
 Quyền runtime: SELECT, INSERT, UPDATE
 
@@ -531,9 +532,9 @@ Quyền runtime: SELECT, INSERT, UPDATE
 | `talent_id` | uuid | Không | Talent (FK `talents`); bắt buộc khi `daily` |
 | `manager_id` | uuid | Không | Manager (FK `managers`); bắt buộc khi `manager` |
 | `day` | date | Không | Ngày Nhật; có khi và chỉ khi `daily`. Mỗi talent mỗi ngày chỉ một hội thoại đang dùng |
-| `engine_ref` | text | Không | v2: ID thread do Codex app-server trả, không trùng (bắt buộc ở v2); v1: trống |
+| `engine_ref` | text | Không | [v2] ID thread của phương án Codex; v1 để trống |
 | `previous_conversation_id` | uuid | Không | Hội thoại trước khi chuyển (FK `ai_conversations`) |
-| `state` | text | Có | `active` (đang dùng), `rolled` (đã chuyển sang dòng mới), `closed` (đã đóng) |
+| `state` | text | Có | `active` (đang dùng, mặc định), `rolled` (đã chuyển sang dòng mới), `closed` (đã đóng) |
 | `context_manifest` | jsonb | Không | [v2] Phiên bản prompt, `version` hồ sơ và chỉ thị đã nạp lúc mở thread; không chứa nội dung. v1 ghi theo từng lượt ở `ai_runs` |
 | `summary` | text | Không | Tóm tắt phần hội thoại cũ, nạp vào hội thoại kế tiếp |
 | `last_input_tokens` | integer | Không | Token vào của lượt cuối |
@@ -547,21 +548,23 @@ Quyền runtime: SELECT, INSERT, UPDATE
 
 ### app_private.ai_runs — ĐÍCH (12 §5.2)
 
-Mỗi lượt chạy AI là một dòng (v1: một lần `Runner` hoặc `runTask`; v2: một turn Codex trên một thread): trả lời chat, tin nhắn theo giờ, đề xuất 3 chủ đề, viết bài, viết lại vì từ cấm, tổng kết tuần, hội thoại M-17, tác vụ nền. Dùng để worker nhận việc, chống chạy trùng và lần vết. ChatGPT của manager qua `/mcp` không tạo dòng ở đây.
+Mỗi lượt chạy AI là một dòng (một lần `Runner` hoặc `runTask` của AI Core v1): trả lời chat, tin nhắn theo giờ, đề xuất 3 chủ đề, viết bài, viết lại vì từ cấm, tổng kết tuần, hội thoại M-17, tác vụ nền. Dùng để worker nhận việc, chống chạy trùng và lần vết. ChatGPT của manager qua `/mcp` không tạo dòng ở đây.
 
 Quyền runtime: SELECT, INSERT, UPDATE
 
 | Cột | Kiểu | Bắt buộc | Lưu gì / dùng để làm gì |
 |---|---|---|---|
 | `id` | uuid | Có | Khóa chính, DB tự sinh |
-| `conversation_id` | uuid | Không | Hội thoại của lượt (FK `ai_conversations`). v2 luôn có; v1 để trống với tác vụ nền |
-| `engine_ref` | text | Không | ID phía bộ chạy để đối chiếu: v2 là turn id của app-server, v1 là ID response cuối của OpenAI trong lượt |
+| `conversation_id` | uuid | Không | Hội thoại của lượt (FK `ai_conversations`); trống với tác vụ nền |
+| `engine_ref` | text | Không | ID response cuối của OpenAI trong lượt, để đối chiếu |
 | `talent_id` | uuid | Không | Talent được phục vụ (FK `talents`) |
 | `manager_id` | uuid | Không | Manager của hội thoại M-17 (FK `managers`). Có đúng một trong `talent_id`/`manager_id`; riêng `daily_news` thì cả hai trống |
 | `kind` | text | Có | Loại việc: `chat`, `manager_chat` (M-17), `scheduled_message`, `daily_news` (tìm tin tức trong ngày bằng web, theo カテゴリー), `daily_themes`, `post_draft`, `ng_check` (kiểm từ cấm), `ng_rewrite`, `post_time` (chọn giờ đăng), `review`, `video_script`, `instruction_test` (「試してみる」ở M-16), `media_analysis` (xem ảnh/video), `conversation_summary` (tóm tắt hội thoại cũ: v2 khi chuyển thread, v1 khi mở hội thoại ngày mới) |
-| `operation_id` | uuid | Không | Lệnh đã sinh ra lượt chạy (FK `domain_operations`), để không chạy trùng |
-| `state` | text | Có | `pending` (chờ) → `running` → `succeeded` / `failed` / `unknown` (không rõ kết quả, cần đối soát) |
-| `lease_token` | uuid | Không | Mã của worker đang giữ lượt; bắt buộc khi `running` |
+| `input` | jsonb | Có | Đầu vào của lượt (id tin cần trả lời, tham số tác vụ), mặc định `{}` |
+| `guides` | text[] | Có | Tên các hướng dẫn prompt đã nạp ở lượt (`theme`, `draft`…), mặc định rỗng |
+| `operation_id` | uuid | Không | Lệnh đã sinh ra lượt chạy (FK `domain_operations`); v1 chưa dùng |
+| `state` | text | Có | `pending` (chờ, mặc định) → `running` → `succeeded` / `failed`; `unknown` v1 không dùng. Mỗi người tối đa một lượt `chat`/`manager_chat` **đang chờ** (tin gửi thêm gộp vào đó); đang chạy vẫn tạo được lượt chờ mới |
+| `lease_token` | uuid | Không | Mã của worker đang giữ lượt; có khi và chỉ khi `running` |
 | `lease_until` | timestamptz | Không | Hạn giữ lượt; quá hạn thì worker khác được nhận lại |
 | `prompt_version` | text | Có | Phiên bản prompt trong code đã dùng |
 | `model` | text | Không | Tên model AI đã dùng |
@@ -680,16 +683,16 @@ Quyền runtime: SELECT, INSERT, UPDATE
 
 ### app_private.db_read_logs — ĐÍCH (12 §5.4)
 
-Nhật ký mỗi lần AI đọc DB bằng SQL qua công cụ `sql_read` (ChatGPT của manager khi bật cờ `MCP_SQL_READ_ENABLED`, AI ở M-17; AIコーチ của talent chỉ ở phương án v2, 12 §5.5). Chỉ thêm.
+Nhật ký mỗi lần AI đọc DB bằng SQL qua công cụ `sql_read` (AIコーチ của talent; sau này AI ở M-17 và ChatGPT của manager khi bật cờ `MCP_SQL_READ_ENABLED`, 12 §5.5). Chỉ thêm; giữ 7 ngày.
 
-Quyền runtime: SELECT, INSERT
+Quyền runtime: SELECT, INSERT, DELETE (job xóa dòng quá 7 ngày)
 
 | Cột | Kiểu | Bắt buộc | Lưu gì / dùng để làm gì |
 |---|---|---|---|
 | `id` | bigint | Có | Khóa chính, số tự tăng |
 | `actor_kind` | text | Có | Ai đang dùng AI: `talent` / `manager` |
 | `actor_id` | uuid | Có | ID người đó |
-| `channel` | text | Có | `talent_chat` (chỉ v2), `manager_chat`, `manager_mcp` |
+| `channel` | text | Có | `talent_chat`, `manager_chat`, `manager_mcp` |
 | `talent_id` | uuid | Không | Talent của hội thoại (FK `talents`) |
 | `conversation_id` | uuid | Không | Hội thoại (FK `ai_conversations`); NULL với `manager_mcp` |
 | `ai_run_id` | uuid | Không | Lượt AI liên quan (FK `ai_runs`) |
@@ -723,6 +726,11 @@ Quyền runtime: SELECT, INSERT, UPDATE
 | `height` | integer | Không | Chiều cao (ảnh, video) |
 | `duration_ms` | integer | Không | Độ dài video (mili giây) |
 | `state` | text | Có | `uploading` (đang tải; video tải theo kiểu TUS) / `ready` (dùng được) / `failed` |
+| `file_name` | text | Không | Tên file gốc lúc tải lên |
+| `ai_summary` | text | Không | AI tả ảnh/video (≤ 300 ký tự), để viết bài không phải xem lại |
+| `ai_tags` | text[] | Không | Thẻ nội dung (tối đa 10) |
+| `ai_issues` | text[] | Không | Lỗi chụp AI thấy: `blurry`, `dark`, `face_hidden`, `text_heavy`, `other` |
+| `ai_analyzed_at` | timestamptz | Không | Lúc phân tích xong |
 | `created_at` | timestamptz | Có | Lúc tải lên |
 | `updated_at` | timestamptz | Có | Lúc đổi trạng thái gần nhất |
 | `version` | bigint | Có | Khóa lạc quan |
@@ -738,10 +746,13 @@ Quyền runtime: SELECT, INSERT, UPDATE
 | `id` | uuid | Có | Khóa chính, DB tự sinh |
 | `talent_id` | uuid | Có | Talent được đề xuất (FK `talents`) |
 | `batch_id` | uuid | Có | Mã của một lần đề xuất (3 dòng cùng mã) |
+| `suggested_on` | date | Có | Ngày Nhật của lần đề xuất; chỉ chọn được chủ đề của hôm nay |
 | `position` | smallint | Có | Vị trí 1–3 trong lần đề xuất |
 | `title` | text | Có | Nội dung chủ đề |
+| `reason` | text | Không | Lý do AI gợi ý |
 | `ai_run_id` | uuid | Có | Lượt AI đã tạo đề xuất (FK `ai_runs`) |
-| `selected_at` | timestamptz | Không | Lúc talent chọn chủ đề này. Mỗi lần đề xuất chỉ chọn được tối đa một |
+| `selected_at` | timestamptz | Không | Lúc talent chọn chủ đề này (lần gần nhất) |
+| `deselected_at` | timestamptz | Không | Lúc talent bỏ chủ đề này để chọn lại chủ đề khác. Mỗi lần đề xuất tối đa một chủ đề đang chọn (`selected_at` có, `deselected_at` trống) |
 | `created_at` | timestamptz | Có | Lúc đề xuất |
 | `updated_at` | timestamptz | Có | Lúc sửa gần nhất |
 | `version` | bigint | Có | Khóa lạc quan |
@@ -1014,7 +1025,7 @@ Quyền runtime: SELECT, INSERT, UPDATE
 
 ### public.video_generations — ĐÍCH (12 §9.1)
 
-Một lần tạo video bằng AI (fal.ai) ở SCR-T14; kết quả xem ở SCR-T15.
+Một phương án hoặc một lần tạo video bằng AI (fal.ai), từ hội thoại hoặc SCR-T14; kết quả xem ở SCR-T15.
 
 Quyền runtime: SELECT, INSERT, UPDATE
 
@@ -1023,14 +1034,18 @@ Quyền runtime: SELECT, INSERT, UPDATE
 | `id` | uuid | Có | Khóa chính, DB tự sinh |
 | `talent_id` | uuid | Có | Talent yêu cầu (FK `talents`) |
 | `plan` | jsonb | Có | 動画の案 (phương án video): tiêu đề, chuyển động từng cảnh; có `schema_version` |
-| `status` | text | Có | `generating` 作成中 (đang tạo), `awaiting_review` 確認待ち (chờ xem), `adopted` 採用済み (đã dùng), `discarded` 不採用 (không dùng), `failed` 失敗 (lỗi) |
+| `status` | text | Có | `planned` 動画の案 (phương án, chưa tạo, chưa tính phí), `superseded` (phương án bị thay), `generating` 作成中 (đang tạo), `awaiting_review` 確認待ち (chờ xem), `adopted` 採用済み (đã dùng), `discarded` 不採用 (không dùng), `failed` 失敗 (lỗi) |
 | `unit_price` | bigint | Có | Giá một lần tạo tại lúc 依頼 (yêu cầu), tính bằng yên. Không đổi khi cài đặt giá thay đổi sau đó |
 | `currency` | char(3) | Có | Luôn là `JPY` |
-| `is_billable` | boolean | Có | Có tính phí hay không: lỗi thì không tính; tài khoản văn phòng không thu qua app |
-| `remade_from_id` | uuid | Không | Lần tạo gốc khi bấm「作り直す」(tạo lại) (FK kép chủ → `video_generations`) |
-| `operation_id` | uuid | Có | Lệnh gửi fal.ai (FK `domain_operations`), để không tạo trùng |
-| `provider_job_ref` | text | Không | Mã việc phía fal.ai |
-| `failure_code` | text | Không | Mã lỗi khi thất bại |
+| `is_billable` | boolean | Có | Có tính phí hay không (mặc định false, thành true lúc bắt đầu tạo): lỗi thì không tính; tài khoản văn phòng không thu qua app |
+| `theme_suggestion_id` | uuid | Không | Chủ đề của video (FK kép chủ → `theme_suggestions`) |
+| `post_id` | uuid | Không | Bài làm ra phương án (FK kép chủ → `posts`) |
+| `ai_run_id` | uuid | Không | Lượt AI viết phương án (FK `ai_runs`) |
+| `consent_message_id` | bigint | Không | Tin có nút 「この内容で動画を作る」 talent đã bấm (FK kép chủ → `coach_messages`); không trùng: một lần bấm một video. Trống khi còn `planned`/`superseded` |
+| `remade_from_id` | uuid | Không | Lần tạo gốc khi bấm「作り直す」(FK kép chủ → `video_generations`); AI Core v1 không ghi |
+| `operation_id` | uuid | Không | Lệnh gửi fal.ai (FK `domain_operations`); AI Core v1 để trống, chống trùng bằng `consent_message_id` |
+| `provider_job_ref` | text | Không | Mã việc phía fal.ai; webhook tìm video theo cột này |
+| `failure_code` | text | Không | Mã hoặc lý do lỗi ngắn (≤ 300 ký tự) |
 | `result_media_asset_id` | uuid | Không | Video kết quả (FK kép chủ → `media_assets`); không trùng |
 | `completed_at` | timestamptz | Không | Lúc tạo xong |
 | `created_at` | timestamptz | Có | Lúc yêu cầu |
@@ -1039,16 +1054,16 @@ Quyền runtime: SELECT, INSERT, UPDATE
 
 ### public.video_generation_inputs — ĐÍCH (12 §9.1)
 
-Ảnh đầu vào dùng để tạo video.
+Ảnh gốc dùng để tạo video (1–4 ảnh; số tối đa chờ khách, 確認62). Giữ bảng này, không dùng cột mảng.
 
-Quyền runtime: SELECT, INSERT
+Quyền runtime: SELECT, INSERT, DELETE (đổi ảnh khi video còn `planned`: xóa hết rồi thêm lại)
 
 | Cột | Kiểu | Bắt buộc | Lưu gì / dùng để làm gì |
 |---|---|---|---|
 | `video_generation_id` | uuid | Có | Lần tạo video (FK kép chủ → `video_generations`) |
 | `talent_id` | uuid | Có | Talent, dùng cho FK kép chủ |
 | `media_asset_id` | uuid | Có | Ảnh đầu vào (FK kép chủ → `media_assets`). Khóa chính là (`video_generation_id`, `media_asset_id`) |
-| `position` | smallint | Có | Thứ tự ảnh |
+| `position` | smallint | Có | Thứ tự ảnh (từ 1, không trùng trong một video); ảnh `position` nhỏ nhất gửi cho fal.ai |
 
 ### public.billing_accounts — ĐÍCH (12 §9.2)
 

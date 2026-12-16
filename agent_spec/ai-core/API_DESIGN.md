@@ -1,151 +1,172 @@
-# AI Talent OS — Thiết kế API và MCP
+# AI Core v1 — API
 
-> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. API giữ hợp đồng `/me/agent/*`, `/admin/agent/*`, SSE. Thêm `POST /api/v1/me/proposals/{id}/confirm` (thẻ xác nhận của talent) và công cụ `sql_read` trên `/mcp` ([CONG_CU_VA_MA_PHIEN.md](../ai-core-v2/CONG_CU_VA_MA_PHIEN.md) §4, §5.2a).
+REST và SSE cho Talent, cộng webhook fal.ai. Gắn vào app Hono của BE khi `ENABLE_AI_CORE=true` ([AI_CORE_ARCHITECTURE.md](AI_CORE_ARCHITECTURE.md) §2).
 
-**Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Route **đang có** trong `apps/api/src/http/` và `src/mcp/`: hội thoại agent, SSE, đề xuất/xác nhận ở `/api/v1/admin/proposals/*` (Control Plane chung, trả receipt ngay), sandbox chỉ thị, MCP. Hợp đồng chính xác: `apps/web/lib/api/openapi.json` (sinh bằng `npm run api:types` trong `apps/web`).
+## 1. Quy ước
 
-## 1. Quy ước chung
+- Mọi đường `/api/v1/me/*` qua `requireTalent` của BE (phiên đăng nhập Talent). Người gọi không phải Talent → `403 FORBIDDEN`. `talentId` luôn lấy từ phiên, không bao giờ từ URL hay thân request.
+- Lỗi theo khuôn BE: `{"error":{"code":"…","requestId":"…"}}`.
+- Thân request kiểm bằng zod `.strict()` (khóa lạ → lỗi). Sai khuôn → `422 INPUT_INVALID` (đường `messages`) hoặc `422 VALIDATION_FAILED` (các đường lệnh).
+- Lệnh nghiệp vụ ném `CommandError(code)`: `NOT_FOUND` → 404, mã khác → 409, thành công → `200 {"ok":true}`. Mã lệnh: [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §3.
+- Bản ghi của Talent khác trả `404 NOT_FOUND` (không lộ là có tồn tại).
+- Thời gian trả theo ISO 8601 UTC; ngày nghiệp vụ tính theo JST.
 
-- Talent: `/api/v1/me/...` (phiên Talent). Manager: `/api/v1/admin/...` (phiên Manager **AAL2/TOTP**). Middleware chọn theo route, không theo body.
-- Mọi POST thay đổi trạng thái nhận `requestKey: uuid` do client sinh một lần cho mỗi thao tác của người dùng và giữ qua retry/reload. Server lưu ở `idempotency_requests`: cùng key + cùng payload → trả lại response đã lưu; cùng key + khác payload → 409 `REQUEST_KEY_REUSED`.
-- Số bigint (version, sequence) trả dạng chuỗi; ID là UUID; thời gian ISO-8601 UTC.
-- Thành công trả JSON trực tiếp. Lỗi: `{ "error": { "code": "…", "requestId": "…", "issues": [{ "path", "message" }]? } }`.
-- Schema request/response viết bằng zod; OpenAPI sinh từ zod theo cách hiện có của dự án (`apps/web/lib/api/openapi.json`, `schema.d.ts`). FE chỉ gọi qua `lib/api/client.ts`.
-
-| HTTP | Khi |
-|---|---|
-| 400 | JSON hỏng |
-| 401 | Thiếu/sai phiên |
-| 403 | Đúng danh tính nhưng thiếu capability hoặc AAL |
-| 404 | Không tồn tại hoặc ngoài phạm vi (không phân biệt, tránh dò) |
-| 409 | `RUN_BUSY`, `VERSION_CONFLICT`, `REQUEST_KEY_REUSED`, `PROPOSAL_NOT_PENDING` |
-| 410 | `PROPOSAL_EXPIRED` |
-| 422 | `INPUT_INVALID` (có `issues`) |
-| 429 | `RATE_LIMITED` (có `Retry-After`) |
-| 503 | `FEATURE_NOT_READY`, `AI_UNAVAILABLE`, cấu hình thiếu |
-
-## 2. Hội thoại agent
-
-`<base>` = `/api/v1/me/agent` (Talent) hoặc `/api/v1/admin/agent` (Manager M-17).
-
-| Method / path | Request | Response |
+| Phương thức | Đường | Mục |
 |---|---|---|
-| POST `<base>/conversations` | `{requestKey}` | 201 `{conversationId, version}`; retry cùng key → 200 cùng ID |
-| GET `<base>/conversations/{id}/messages?after=<seq>&limit=<1..100>` | — | 200 `{items: MessageView[], nextAfter, hasMore}` |
-| POST `<base>/conversations/{id}/messages` | `{requestKey, body}` (1–1.000 ký tự) | 202 `RunView`; 409 `RUN_BUSY` nếu đang có run; 429 khi vượt tần suất |
-| GET `<base>/conversations/{id}/runs` | — | 200 `{items: RunView[]}`: run active và tối đa 20 run kết thúc gần nhất |
-| GET `<base>/runs/{runId}` | — | 200 `RunView` |
-| GET `<base>/runs/{runId}/stream` | — | `text/event-stream` (§2.2) |
-| POST `<base>/runs/{runId}/cancel` | `{requestKey}` | 202 `RunView`; chỉ đặt yêu cầu hủy |
+| GET | `/api/v1/me/agent/messages` | §2.1 |
+| POST | `/api/v1/me/agent/messages` | §2.2 |
+| GET | `/api/v1/me/agent/runs/{runId}/stream` | §3 |
+| POST | `/api/v1/me/theme-suggestions/{id}/select` | §5 |
+| POST | `/api/v1/me/videos/{id}/use`, `/discard`, `/source` | §5 |
+| GET | `/api/v1/me/posts/{id}` | §5 |
+| POST | `/api/v1/me/posts/{id}/adopt`, `/text` | §5 |
+| POST | `/api/v1/me/proposals/{id}/confirm`, `/reject` | §5 |
+| GET, POST | `/api/v1/me/media` | §5 |
+| POST | `/api/v1/webhooks/fal` | §6 |
 
-### 2.1. DTO
+## 2. Tin nhắn
 
-```typescript
-type MessageView = {
-  id: string; sequence: string; role: 'user' | 'assistant'
-  text: string; createdAt: string; runId: string | null
-  source: 'sdk' | 'control_receipt' | 'pending'   // pending = input của run chưa xong (chưa có item session)
-}
-type RunView = {
-  id: string; conversationId: string; version: string
-  state: 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled'
-  completionKind: 'answer_only' | 'action_result' | null
-  finalText: string | null           // text model; với action_result UI hiển thị kèm template từ receipts/proposals
-  receipts: Receipt[]                // từ business_commands theo run_id
-  proposals: ProposalSummary[]       // từ business_proposals theo run_id
-  errorCode: string | null
-  retryAfterMs: number | null        // gợi ý chu kỳ poll
-}
-type Receipt = { commandId: string; commandType: string; targetLabel: string; changed: boolean; resultVersion: string | null; createdAt: string }
-type ProposalSummary = { id: string; commandType: string; targetLabel: string; state: ProposalState; expiresAt: string }
-type ProposalState = 'prepared' | 'consumed' | 'rejected' | 'expired' | 'conflicted'
-```
+### 2.1. `GET /api/v1/me/agent/messages`
 
-### 2.2. SSE
+Trả 60 tin mới nhất (cũ → mới) và trạng thái hiện tại. FE gọi lại sau mỗi run kết thúc và định kỳ 4 giây (để thấy tin hệ thống như "video xong"). Đọc mọi thẻ **song song, mỗi bản ghi một lần** (cùng `card:refId` dùng chung một lời hứa): đọc từng thẻ tuần tự tốn vài giây vì mỗi truy vấn tới Supabase ~40 ms.
 
-`GET <base>/runs/{runId}/stream` kiểm quyền như GET run, rồi đăng ký Redis `run:{runId}`.
-
-```
-event: delta     data: {"text":"…"}            // phần câu trả lời đang sinh
-event: state     data: <RunView>                // khi trạng thái đổi
-event: end       data: <RunView>                // trạng thái cuối; server đóng kết nối
-```
-
-Run đã kết thúc khi mở stream → gửi ngay `end`. Mất kết nối → client quay về poll `GET …/runs/{id}` (1 giây, lùi dần tới 5 giây). Text delta chỉ là bản xem trước; `end`/GET là nguồn.
-
-## 3. Đề xuất (Business Control Plane)
-
-Đề xuất do tool agent, MCP hoặc màn quản trị tạo; xác nhận ở đây. Chỉ Manager AAL2.
-
-| Method / path | Request | Response |
-|---|---|---|
-| GET `/api/v1/admin/proposals?state=prepared&limit=…` | — | 200 `{items: ProposalSummary[]}` |
-| GET `/api/v1/admin/proposals/{id}` | — | 200 `ProposalView` |
-| POST `/api/v1/admin/proposals/{id}/confirm` | `{requestKey, proposalHash}` | 200 `{proposal: ProposalView, receipt: Receipt}` |
-| POST `/api/v1/admin/proposals/{id}/reject` | `{requestKey, reason?}` (≤ 200 ký tự) | 200 `{proposal: ProposalView}` |
-
-```typescript
-type ProposalView = {
-  id: string; commandType: string; targetLabel: string
-  changes: Array<{ field: string; before: string | null; after: string | null }>
-  baseVersion: string; proposalHash: string; expiresAt: string
-  state: ProposalState; allowedActions: Array<'confirm' | 'reject'>
-  origin: { channel: 'manager_ui' | 'manager_mcp' | 'admin_ui'; runId: string | null }
+```json
+{
+  "items": [{
+    "id": "123", "sender": "talent|coach", "originKind": "chat|scheduled|reminder|review|system",
+    "body": "…", "createdAt": "…",
+    "elapsedMs": 7100, "tokens": {"input": 31000, "cached": 28500, "output": 180},
+    "uiBlocks": [
+      {"kind": "card", "card": "draft", "refId": "<postId>", "actions": ["open_draft"], "data": { … §4 … }},
+      {"kind": "action", "action": "choose_theme", "refId": "<themeId>"}
+    ],
+    "attachments": [{"id": "<mediaId>", "kind": "image|video", "source": "upload|ai_video", "url": "<link ký 1 giờ>"}]
+  }],
+  "flow": {"stage": "draft_ready", "allowedActions": ["open_draft", "revise_draft", "make_video_plan"]},
+  "activeRunId": "<runId chat đang chờ/chạy mới nhất, hoặc null>",
+  "pipeline": [{"kind": "daily_news|daily_themes|scheduled_message", "state": "…", "errorCode": null, "createdAt": "…", "finishedAt": "…"}],
+  "news": [{"title": "…", "summary": "…", "source_url": "https://…"}]
 }
 ```
 
-**Confirm** chạy trong một transaction: idempotency → khóa proposal → kiểm actor còn hoạt động, AAL2, `proposalHash` khớp, `state='prepared'`, chưa hết hạn (đồng hồ DB) → handler của `commandType` ghi với CAS `base_version` → `business_commands` + audit + outbox (ví dụ `talent_profile.export`) → `state='consumed'` → thêm item receipt (`source='control_receipt'`) vào conversation gốc nếu có. Version đã đổi → `state='conflicted'`, 409 `VERSION_CONFLICT`. Không có bước worker; không route `commit`.
+- `elapsedMs`, `tokens`: chỉ có ở tin coach do run ghi (`coach_messages.ai_run_id`); `elapsedMs` = `created_at` của tin − (`ai_runs.input.requestedAt` nếu có, không thì `ai_runs.created_at`); `tokens` = `ai_runs.context_manifest.tokens`.
+- `data` của thẻ: §4; `null` khi bản ghi không còn hoặc không phải của Talent.
+- `activeRunId` khác null → FE mở SSE của run đó (tiếp tục hiển thị sau khi tải lại trang).
+- `pipeline`: run nền hôm nay (JST) của Talent và `daily_news` chung, để FE hiện tiến độ buổi sáng.
+- `news`: tin hôm nay của các danh mục của Talent; không có thì của nhóm chung (`category_id IS NULL`).
 
-## 4. Thử chỉ thị (sandbox) — P4
+### 2.2. `POST /api/v1/me/agent/messages`
 
-| Method / path | Request | Response |
+Header `Idempotency-Key` bắt buộc (1–128 ký tự). Thân:
+
+```json
+{"body": "1–1000 ký tự", "action": {"type": "<nút>", "refId": "≤64 ký tự"}, "attachmentMediaAssetIds": ["<uuid>", "… tối đa 10"]}
+```
+
+Phải có `body` hoặc `action`. Thứ tự xử lý:
+
+1. Thiếu/quá dài `Idempotency-Key` → `422 INPUT_INVALID`.
+2. Redis `aic:idem:<talentId>:<key>` có → trả lại đúng kết quả cũ với `202` (không ghi gì).
+3. Kiểm thân (sai → 422).
+4. Giới hạn tần suất (BR-3-4-15): `INCR aic:msg-rate:<talentId>:<phút hiện tại>` (hạn 120 giây); quá 30 tin/phút → `429 RATE_LIMITED`, không ghi gì. Redis lỗi thì cho qua.
+5. `computeFlow`; giai đoạn `not_ready` (chưa `in_use` hoặc chưa có hồ sơ, [FLOW_AND_CARDS.md](FLOW_AND_CARDS.md) §1) → `409 TALENT_NOT_READY`, không ghi tin, không tạo run (FE hiện câu "đang chuẩn bị", `MSG.CHAT.PREPARING`).
+6. Có `action`: nút không nằm trong `allowedActions` → `409 ACTION_NOT_ALLOWED`. Ngoại lệ "màn hình → lời nói": `use_video`/`discard` có `refId` mà video đã ở `adopted`/`discarded` (vì REST §5 đã đổi trạng thái trước) thì cho qua.
+7. Mọi `attachmentMediaAssetIds` phải là `media_assets` của Talent (không trùng); thiếu → `404 NOT_FOUND`.
+8. Ghi `coach_messages` (`sender='talent'`, `origin_kind='chat'`, `body` = chữ, hoặc nhãn của nút khi không có chữ ([FLOW_AND_CARDS.md](FLOW_AND_CARDS.md) §3; demo dùng nhãn tiếng Việt, bản thật dùng tiếng Nhật), `ui_blocks=[{kind:'action', action, refId}]` khi có nút) và `coach_message_attachments` (vị trí từ 1).
+9. Run `chat` đang **chờ** của Talent có → `merged:true`; không có → tạo run và đẩy job (`INSERT … ON CONFLICT … DO NOTHING`, [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3).
+10. Lưu kết quả vào `aic:idem:…` 24 giờ; trả `202 {"messageId":"…","runId":"…","merged":false}`.
+
+## 3. SSE `GET /api/v1/me/agent/runs/{runId}/stream`
+
+- Run không tồn tại hoặc không của Talent → `404`.
+- Đăng ký kênh Redis `aic:run:<runId>` **trước**, rồi đọc danh sách `aic:run-events:<runId>` (mọi sự kiện đã phát của run, hạn 1 giờ) và gửi lại; sự kiện trực tiếp trùng với phần đã gửi lại thì bỏ. Nhờ vậy mở muộn hay mở lại vẫn đủ.
+- Đóng khi gửi `completed` hoặc `failed`, khi client ngắt, hoặc sau 300 giây.
+- Không có sự kiện trong 15 giây → gửi `ping` (`{}`).
+
+| `event` | `data` | Ý nghĩa |
 |---|---|---|
-| POST `/api/v1/admin/ai/instruction-tests` | `{requestKey, scope, situation, candidateText, sample: {talentId}}` | 200 `{output, promptVersion, usage}` |
+| `started` | `{}` | Worker bắt đầu lượt |
+| `delta` | `{"text":"…"}` | Chữ chạy (đã qua bộ lọc bí mật/từ cấm, [AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §10) |
+| `tool` | `{"name":"draft_create","phase":"start|end"}` | Đang gọi công cụ (FE hiện "đang soạn…") |
+| `card` | `{"kind":"card","card":"…","refId":"…","actions":[…]}` | `ui_show` vừa thành công (không có `data`; FE lấy ở §2.1 khi xong) |
+| `retract` | `{}` | Xóa chữ đã hiện (câu trả lời dính từ cấm, sẽ viết lại) |
+| `completed` | `{"messageId":"…"|null}` | Xong; `null` khi không ghi tin |
+| `failed` | `{"code":"AI_BUSY|AI_UNAVAILABLE|CONTENT_BLOCKED|QUOTA_EXHAUSTED|SECRET_IN_OUTPUT"}` | Lỗi; tin hệ thống giải thích đã được ghi |
 
-Chạy AI Task tương ứng tình huống với chỉ thị ứng viên, **đồng bộ** (timeout 30 giây), không ghi dữ liệu nghiệp vụ, chỉ ghi usage (`payer='adesso'`). Không tạo bài, lịch, video.
+Mỗi sự kiện được `RPUSH` vào `aic:run-events:<runId>` (đặt hạn 1 giờ) rồi `PUBLISH` lên `aic:run:<runId>`, dạng `{"type":"…","data":…}`. Sự kiện hội thoại (tin hệ thống) còn `PUBLISH` lên `aic:talent:<talentId>` `{"type":"message","messageId":"…"}`; hiện chưa đường nào nghe kênh này (FE hỏi lại định kỳ).
 
-## 5. Webhook và route nội bộ
+## 4. Dữ liệu thẻ (`data`)
 
-Webhook provider (Upload-Post, thanh toán, fal.ai) thuộc module tương ứng, theo mẫu: xác minh chữ ký → ghi inbox idempotent theo event ID provider → outbox → xử lý ở worker. AI Core không có webhook riêng.
+| Thẻ | `refId` | `data` |
+|---|---|---|
+| `theme_pick` | `batchId` | `{"themes":[{"id","position","title","reason","selected"}]}` (theo `position`) |
+| `upload`, `choices` | — | `{}` (chỉ có nút) |
+| `draft`, `schedule_info` | `postId` | Dữ liệu bài, dưới |
+| `kpi` | — | `{"day":"YYYY-MM-DD"|null,"yesterday":true,"views":0,"likes":0,"streak":0}` |
+| `proposal` | `proposalId` | `{"id","state","action":"adopt|cancel","expiresAt","postId","captionHead"}` (`captionHead` = 80 ký tự đầu caption; `pending` đã quá hạn trả `expired`) |
+| `video_plan`, `video_confirm`, `video_status`, `video_review` | `videoGenerationId` | Dữ liệu video, dưới |
 
-## 6. MCP
+**Bài** (cũng là kết quả của `GET /posts/{id}`):
 
-### 6.1. Transport và xác thực
+```json
+{"id","status","contentType":"photo|video","caption","hashtags":[],"shotGuide",
+ "scheduledAt":"…|null","media":[{"id","kind","source","url"}],
+ "times":[{"platform":"instagram","at":"…"}],"timesArePreview":true,"platforms":["instagram","tiktok"]}
+```
 
-- Endpoint `/mcp`, Streamable HTTP, MCP TypeScript SDK (`@modelcontextprotocol/sdk`, pin phiên bản sau POC).
-- OAuth 2.1 authorization code + PKCE; server là resource server, xác minh access token (issuer, audience = URL `/mcp`, hạn, chữ ký) qua adapter; trả 401 + `WWW-Authenticate` khi sai. Authorization server cụ thể chọn ở POC (VT-08); không giả định phiên Supabase của app là grant MCP.
-- Mỗi grant ánh xạ `mcp_grants` (Manager, client, capability, hạn, thu hồi). Mọi tool kiểm grant còn hiệu lực và Manager còn hoạt động ở thời điểm gọi.
+- `platforms`: ảnh → `instagram`, `tiktok`; video → thêm `youtube`.
+- `times`: giờ từng SNS = giờ hẹn (`scheduled_at`, chưa có thì 19:00 JST hôm nay, hoặc ngày mai nếu còn chưa tới 30 phút) + lệch cố định `instagram` 0, `tiktok` +30, `youtube` +60 phút; `timesArePreview` = chưa hẹn. (Giờ đăng do AI chọn theo số liệu chưa làm.)
 
-### 6.2. Tool MCP
+**Video:**
 
-Cùng schema zod với tool agent (registry chung), chỉ những tool có kênh `manager_mcp`:
+```json
+{"id","status","plan":{…},"unitPrice":0,"currency":"JPY",
+ "source":[{"id","kind","source","url"}],"month":{"count":0,"total":0},
+ "pool":[…tối đa 6 ảnh…],"result":{"id","kind","source","url"}|null,
+ "post":{"caption","hashtags"}|null}
+```
 
-| Tool | Input | Output | Ghi chú |
+- `month`: số lần tạo và tổng tiền tháng này (JST) = `video_generations` có `is_billable` và `status <> 'failed'`.
+- `pool` (chỉ `video_confirm` khi `planned`): ảnh nguồn đã chọn trước, rồi ảnh `ready` mới nhất chưa chọn, tối đa 6 (để Talent đổi ảnh nguồn).
+- `post` (chỉ `video_review` khi video gắn bài): chữ sẽ đăng cùng video.
+
+## 5. Lệnh từ màn hình
+
+Màn hình gọi REST để làm ngay (không chờ AI), rồi FE gửi nút tương ứng qua §2.2 để AI nói tiếp ("màn hình → lời nói").
+
+| Đường | Thân | Lệnh ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §3) | Lỗi riêng |
 |---|---|---|---|
-| `talent_search` | `{query, limit?}` | `{items:[{talentId, displayName, status}]}` | |
-| `context_read` | `{talentId, sections[]}` | `{sections, versions, missing}` | Ghi `manager_view_logs` (nhật ký xem) |
-| `instruction_history` | `{instructionId, limit?}` | `{items}` | |
-| `profile_prepare` | như tool agent | `{proposalId, changes, expiresAt, confirmUrl}` | `channel='manager_mcp'`, gắn `client_grant_id` |
-| `instruction_prepare` | như tool agent | như trên | |
-| `proposal_status` | `{proposalId}` | `{state, receipt?}` | Chỉ đề xuất do chính grant/Manager tạo |
+| `POST /theme-suggestions/{id}/select` | — | `chooseTheme` | `choose_theme` không được phép → `409 THEME_ALREADY_CHOSEN` |
+| `POST /videos/{id}/use` | — | `useVideo` | |
+| `POST /videos/{id}/discard` | — | `discardVideo` | |
+| `POST /videos/{id}/source` | `{"mediaAssetIds":[1–4 uuid]}` | `setVideoSource` | |
+| `GET /posts/{id}` | — | đọc (§4) | `404` |
+| `POST /posts/{id}/adopt` | `{"requestApproval":bool?}` (thân rỗng được) | `adoptPost` | |
+| `POST /posts/{id}/text` | `{"caption":"1–2200","hashtags":[≤30 × 1–100 ký tự]}` (cắt khoảng trắng) | `talentEditDraft` | |
+| `POST /proposals/{id}/confirm` | — | `decideProposal(true)` | |
+| `POST /proposals/{id}/reject` | — | `decideProposal(false)` | |
 
-Không có tool confirm/reject trong MCP. Không có tool đọc Supabase trong `/mcp` (ADR-18: chỉ trợ lý Manager nối thẳng Supabase MCP, ChatGPT chưa nối). `confirmUrl` mở trang PWA `/pwa/confirm/{proposalId}` (FE chưa có khu `/admin`) yêu cầu phiên Manager AAL2; trang gọi `POST /api/v1/admin/proposals/{id}/confirm`. Lỗi nghiệp vụ trả trong tool result với `isError: true` và `{code, message}`; lỗi token trả HTTP 401.
+**`GET /api/v1/me/media`** → `{"items":[{"id","kind","source","url","used"}]}`: ảnh/video `ready` của Talent (bỏ `document`), mới nhất trước, `used` = đã nằm trong `post_media`. Dùng cho bộ chọn ảnh "送ったもの" (đã gửi).
 
-### 6.3. Trình tự
+**Tải lên.** Bản thật: FE tải thẳng lên Storage (TUS cho video) theo luồng tải lên của BE, rồi có dòng `media_assets` `ready`; sau đó tạo run `media_analysis` cho ảnh/video đó. Code mẫu có đường tải qua API dùng tạm (`POST /api/v1/me/media`, multipart trường `file`; ảnh `jpeg/png/webp` ≤ 20 MB, video `mp4/quicktime/webm` ≤ 50 MB; sai → `422 VALIDATION_FAILED`; ghi Storage `talents/<talentId>/<id>`, `media_assets` `ready` với `file_name` ≤ 200 ký tự, tạo run `media_analysis`; trả `201 {"id","kind","url"}`).
 
-```mermaid
-sequenceDiagram
-  participant C as ChatGPT
-  participant M as /mcp
-  participant CP as Control Plane
-  participant P as PWA xác nhận
-  C->>M: tools/call instruction_prepare (Bearer token)
-  M->>CP: verify grant → prepare(actor, channel=manager_mcp)
-  CP-->>M: proposal + confirmUrl
-  M-->>C: kết quả tool
-  Note over C: Manager mở confirmUrl
-  P->>CP: POST /admin/proposals/{id}/confirm (phiên Manager AAL2)
-  CP-->>P: receipt
-  C->>M: tools/call proposal_status
-  M-->>C: {state: consumed, receipt}
-```
+## 6. Webhook fal.ai `POST /api/v1/webhooks/fal`
+
+Không đăng nhập, không kiểm `Origin`; kiểm bằng chữ ký Ed25519 trên **thân thô** ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §4).
+
+1. Không lấy được khóa JWKS của fal → `503 UNAVAILABLE` (fal gửi lại). Không bao giờ nhận khi chưa kiểm được.
+2. Chữ ký sai → `401 SIGNATURE_INVALID`.
+3. Thân không phải JSON, hoặc `request_id` trong thân khác header `x-fal-webhook-request-id` → `422 INPUT_INVALID`.
+4. Không có `video_generations.provider_job_ref` bằng giá trị đó → `404` (webhook tới trước khi kịp lưu id; fal gửi lại sau).
+5. `SET aic:fal-hook:<videoId> <kết quả> EX 86400 NX` (lần đầu thắng; lặp lại vẫn trả 200, không đổi gì), `ZADD aic:video-due <now> <talentId>:<videoId>` để worker xử lý ngay.
+6. `200 {"ok":true}`. Tải video, ghi DB, báo Talent đều do worker làm.
+
+## 7. Phụ lục: đường chỉ dành cho demo
+
+**Bản thật không dựng các đường này.** Code mẫu còn giới hạn mọi đường `/me/*` cho danh sách `DEMO_TALENT_IDS` (Talent khác → 403).
+
+| Đường | Việc |
+|---|---|
+| `POST /api/v1/me/demo/start` | Chạy buổi sáng ngay: có run nền đang chờ/chạy → `409 PIPELINE_RUNNING`; tạo run `media_analysis` cho ảnh chưa phân tích; hôm nay đã có tin tức → run `daily_themes`, không thì run `daily_news` (`input.forTalent`); cả hai mang `input.requestedAt`. Trả `202 {"started":"daily_news|daily_themes"}` |
+| `POST /api/v1/me/demo/reset` | Biến hôm nay thành hôm qua để thử lại buổi sáng: lùi một ngày mọi dòng hôm nay, bài đang chờ thành "đã đăng hôm qua" với số liệu giả, nháp dở thành "không đăng", đóng hội thoại, xóa tin tức hôm nay và khóa Redis của Talent |
+| `GET`, `PUT /api/v1/me/demo/ng-words` | Xem/thay cả danh sách từ cấm (`{"words":[≤500 × 1–100 ký tự]}`, bỏ trùng không phân biệt hoa thường). Bản thật: chỉ Manager sửa ở màn quản trị |

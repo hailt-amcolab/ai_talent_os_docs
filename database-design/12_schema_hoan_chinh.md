@@ -3,6 +3,8 @@
 > **Phiên bản 08/12/2026.** Gốc: DB thật ở repo `ai-talent-os-be` commit `6c84a27` (10 migration, 19 bảng; đã đối chiếu migration thứ 10 với `05_data_dictionary.md` ngày 08/12). Nghiệp vụ lấy từ `ai-talent-os-docs` (`requirements/model/` commit `ef44b53`, BA Spec US-01…US-14) và Q&A表 bản 08/12. Tài liệu này thay mọi bản đề xuất schema cũ.
 >
 > **Bổ sung 14/12/2026** (hội thoại có thẻ theo bản mẫu SP3, `agent_spec/ai-core-v2` V2-ADR-20; người dùng chốt): cột `coach_messages.ui_blocks` (§5.1); `theme_suggestions.deselected_at` để chọn lại chủ đề (§6.2); `video_generations` thêm trạng thái `planned`, `superseded` và cột `theme_suggestion_id`, `post_id`, `ai_run_id`, `consent_message_id` (§9.1); `auto_post_periods.state = 'draft'` cho chủ đề bàn trong hội thoại trước khi bắt đầu kỳ (§8.4); `business_proposals.command_type` thêm `office_post.create` (§5.4) và bảng mới `manager_ai_message_attachments` (§5.1d) cho bài của 事務所アカウント tạo qua M-17 ([v0.6] 15-6). `coach_messages` đã có trong repo BE (kiểm migration mới nhất `20261210020000_follower_goals_write`): `ui_blocks` là ALTER vào bảng chính, người dùng chốt 14/12/2026; `theme_suggestions`, `video_generations` chưa có trong DB thật. **Lưu ý:** repo BE nay có 32 model Prisma (không còn 19); các bảng tạo sau 08/12 như `coach_messages`, `coach_message_attachments`, `media_assets`, `posts`, `post_revisions`, `post_deliveries`, `post_metric_snapshots` vẫn mang nhãn ĐÍCH ở đây và **chưa được đối chiếu cột** (ví dụ `posts` thật chưa có `theme_suggestion_id`, `auto_post_period_id`; `post_revisions` thật chưa có `ai_run_id`). Theo §0, migration đã chạy thắng tài liệu này.
+>
+> **Bổ sung 16/12/2026** (bộ chạy AI là **AI Core v1**: OpenAI API bằng khóa API của khách; người dùng chốt 16/12/2026 sau khi khách gửi khóa ngày 15/12/2026; thiết kế ở `agent_spec/ai-core/`). Repo BE đã tạo 28 bảng còn lại theo tài liệu này trong migration `20261214000000_complete_db_schema` (PR #40417, kiểm trên `main` commit `e83b204`), runtime chỉ SELECT; migration đó chưa có các bổ sung 14/12 (`ui_blocks`, `deselected_at`, trạng thái `planned`/`superseded` và 4 cột mới của `video_generations`). Sửa theo AI Core v1: chỉ mục run chat chỉ tính `pending` (§5.2); thêm `ai_runs.input`, `ai_runs.guides` (§5.2), `theme_suggestions.suggested_on`, `reason` (§6.2), 4 cột `ai_*` của `media_assets` (§6.1); `video_generations.operation_id` cho phép NULL không kèm CHECK, `consent_message_id` UNIQUE (§9.1); ảnh gốc video giữ ở `video_generation_inputs`, không dùng cột mảng (§9.1). Migration sửa tương ứng: `agent_spec/ai-core/DATABASE_DESIGN.md` §3 (đã thử trên Postgres 17 tạm với toàn bộ migration của `main`). Nhãn **ĐÍCH** của các bảng đã tạo chưa đổi sang **CÓ** vì `05_data_dictionary.md` chưa sinh lại.
 
 ## 0. Cách dùng
 
@@ -41,7 +43,7 @@ Tài liệu này là thiết kế tổng thể. Không quy định Sprint: Dexxa
 |---|---|---|
 | Đã có (CÓ) | 19 bảng (§2) | F-1-4…F-1-7, F-7-3, F-9-1 |
 | Danh sách talent, カテゴリー, thông tin talent, mục tiêu | Sửa `talents`, `talent_manager_assignments`, `talent_applications`, `activity_logs` (§3); mới: `talent_code_counters`, `categories`, `talent_category_memberships`, `talent_profiles` (nội dung là file), `follower_goals` (§4) | F-7-1, F-7-8, F-2-3/CR19, F-2-4, F-7-5, F-7-6, F-1-6 |
-| AIコーチ, chỉ thị AI, MCP (dùng chung AI Core v1 và v2) | `coach_messages`, `coach_message_attachments`, `manager_ai_messages`, `ai_conversations`, `ai_runs`, `ai_usage_events`, `daily_news`, `ai_instructions` (nội dung là file), `mcp_grants`, `business_proposals`, `db_read_logs` (§5) | F-3-1, F-3-4, F-2-1, F-3-5, F-2-5, F-2-3, F-2-6 |
+| AIコーチ, chỉ thị AI, MCP (AI Core v1) | `coach_messages`, `coach_message_attachments`, `manager_ai_messages`, `ai_conversations`, `ai_runs`, `ai_usage_events`, `daily_news`, `ai_instructions` (nội dung là file), `mcp_grants`, `business_proposals`, `db_read_logs` (§5) | F-3-1, F-3-4, F-2-1, F-3-5, F-2-5, F-2-3, F-2-6 |
 | Tư liệu, bản nháp, từ cấm | `media_assets`, `theme_suggestions`, `posts`, `post_revisions`, `post_media`, `ng_words`, `post_ng_checks` (§6) | F-4-1, F-4-2, F-4-4, F-6-3, F-6-4, F-6-6 |
 | SNS, đăng bài, duyệt | `social_accounts`, `post_deliveries`, `post_reviews`, `provider_callbacks`; cột Upload-Post ở `talents` (§7) | F-8-2, F-8-3, F-7-7 |
 | Số liệu, đăng tự động | `follower_snapshots`, `post_metric_snapshots`, `goal_achievements`, `auto_post_periods`, `auto_post_period_media`; `talents.post_confirmation_mode` (§8) | F-8-5, F-8-7, F-4-5 |
@@ -215,16 +217,13 @@ Màn cần số liệu của bảng chưa làm (US-07 SCR-M06; US-10/US-11/US-12
 
 Cột của SCR-M06 và bảng thật tương ứng: kết nối SNS → `social_accounts`; follower, tăng 7 ngày → `follower_snapshots`; số bài tháng, ngày từ bài gần nhất, số ngày không đăng → `posts`; bài lỗi → `post_deliveries`; đang đăng tự động → `auto_post_periods`; đã đăng ký thanh toán → `billing_accounts`. Lưu ý: tạo sớm `posts` kéo theo các bảng nó tham chiếu (`post_revisions`, `theme_suggestions`, `ai_runs`, `media_assets`), nên chỉ tạo sớm phần thật sự cần cho màn. Số liệu chưa có thiết kế ổn định (mức dùng theo tháng, OI-229) để trống.
 
-## 5. AIコーチ, chỉ thị AI, MCP (dùng chung AI Core v1 và v2)
+## 5. AIコーチ, chỉ thị AI, MCP (AI Core v1)
 
-Bảng ở mục này **không phụ thuộc bộ chạy AI**: dùng được cho cả hai phương án đang cân nhắc (chưa chốt):
-
-- **v1**: AIコーチ gọi OpenAI API (Agents SDK, Responses API).
-- **v2**: AIコーチ chạy trên Codex app-server, đăng nhập bằng tài khoản ChatGPT.
+Bộ chạy AI là **AI Core v1** (chốt 16/12/2026): AIコーチ gọi OpenAI API (Agents SDK cho hội thoại, Responses API cho tác vụ một lần gọi), thiết kế ở `agent_spec/ai-core/`. Phương án **v2** (Codex app-server, tài khoản ChatGPT, `agent_spec/ai-core-v2/`) không dùng nữa; bảng thiết kế chung cho cả hai nên các cột riêng của v2 vẫn nằm trong DB thật (migration `20261214000000_complete_db_schema`) nhưng v1 không ghi.
 
 Quy ước:
 
-- Cột có nhãn **[v2]** chỉ bộ chạy Codex ghi; v1 để NULL hoặc giá trị mặc định.
+- Cột có nhãn **[v2]** v1 không dùng: để NULL hoặc giá trị mặc định. Không xóa cột (đã có trong DB thật; xóa là mức B, §11).
 - `engine_ref` giữ ID phía bộ chạy để đối chiếu: v2 là ID thread hoặc lượt do app-server trả; v1 là ID response của OpenAI.
 - Postgres là nguồn thật của hội thoại ở cả hai bản. v2 dùng file thread trên đĩa VPS làm bộ nhớ đệm. v1 không lưu nguyên item của SDK: lời gọi công cụ chỉ sống trong một lượt, lịch sử giữa các lượt dựng từ chữ trong `coach_messages`/`manager_ai_messages`.
 
@@ -240,7 +239,7 @@ Tin giữa talent và AIコーチ. Nguồn: v0.6 T-11 (hội thoại bằng ch�
 | `body` | text | Không | CHECK `char_length <= 10000`; tin của talent thêm CHECK `sender <> 'talent' OR char_length(body) <= 1000` (v0.6 T-11) | Nội dung (giữ nguyên xuống dòng, emoji) |
 | `ai_run_id` | uuid | Có | FK `ai_runs` | Lượt AI sinh ra tin (tin của coach) |
 | `conversation_id` | uuid | Có | FK `ai_conversations` | Hội thoại chứa tin (v1: hội thoại trong ngày; v2: thread Codex lúc có tin); dùng để dựng lịch sử và tóm tắt |
-| `ui_blocks` | jsonb | Có | CHECK `ui_blocks IS NULL OR jsonb_typeof(ui_blocks) = 'array'` | Bổ sung 14/12/2026 (bản mẫu SP3, người dùng chốt ghi vào bảng chính): thẻ và nút trong T-11. Phần tử `{ kind: 'card', card, refId, actions }` (thẻ AI cho hiện hoặc thẻ của sự kiện module; `card` ∈ `theme_pick`, `upload`, `draft`, `video_plan`, `video_status`, `video_review`, `schedule_info`, `proposal`, `choices`; tối đa 3 `actions`) hoặc `{ kind: 'action', action, refId }` (nút talent đã bấm, ví dụ `confirm_video`). Không lưu chữ hiển thị; FE vẽ thẻ từ bản ghi `refId`. Kiểm phần tử ở service (`agent_spec/ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §6) |
+| `ui_blocks` | jsonb | Có | CHECK `ui_blocks IS NULL OR jsonb_typeof(ui_blocks) = 'array'` | Bổ sung 14/12/2026 (bản mẫu SP3, người dùng chốt ghi vào bảng chính): thẻ và nút trong T-11. Phần tử `{ kind: 'card', card, refId, actions }` (thẻ AI cho hiện hoặc thẻ của sự kiện module; `card` ∈ `theme_pick`, `upload`, `draft`, `video_plan`, `video_status`, `video_review`, `schedule_info`, `proposal`, `choices`; tối đa 3 `actions`) hoặc `{ kind: 'action', action, refId }` (nút talent đã bấm, ví dụ `confirm_video`). Không lưu chữ hiển thị; FE vẽ thẻ từ bản ghi `refId`. Kiểm phần tử ở service (`agent_spec/ai-core/FLOW_AND_CARDS.md`) |
 
 Thêm UNIQUE (`id`, `talent_id`) để làm FK kép chủ. Không sửa, không xóa: runtime chỉ SELECT/INSERT. Phân trang ngược theo (`created_at`, `id`) (BR-US11-03).
 
@@ -297,7 +296,7 @@ Một dòng là một hội thoại với AI. v1: hội thoại trong ngày củ
 | `day` | date | Có | Có khi và chỉ khi `daily` | Ngày Nhật của hội thoại |
 | `engine_ref` | text | Có | Partial UNIQUE `WHERE engine_ref IS NOT NULL` | v2: ID thread do app-server trả (bắt buộc ở v2). v1: NULL |
 | `previous_conversation_id` | uuid | Có | FK `ai_conversations` | Hội thoại trước khi chuyển (v2: chuyển thread khi đầy; v1: tách hội thoại dài nếu cần) |
-| `state` | text | Không | CHECK `IN ('active','rolled','closed')` | `rolled`: đã chuyển sang dòng mới |
+| `state` | text | Không | CHECK `IN ('active','rolled','closed')`; DEFAULT `'active'` | `rolled`: đã chuyển sang dòng mới |
 | `context_manifest` | jsonb | Có | CHECK `jsonb_typeof = 'object'` | **[v2]** Phiên bản prompt, `version` hồ sơ và chỉ thị đã nạp lúc mở thread; không chứa nội dung. v1 ghi manifest theo từng lượt ở `ai_runs` |
 | `summary` | text | Có | | Tóm tắt phần hội thoại cũ, nạp vào hội thoại kế tiếp (v2: làm sẵn từ mức 70%; v1: dùng khi mở hội thoại ngày mới hoặc khi cắt lịch sử) |
 | `last_input_tokens`, `last_output_tokens` | integer | Có | CHECK ≥ 0 | Token của lượt cuối |
@@ -321,17 +320,19 @@ Một lượt chạy AI (v1: một lần `Runner` hoặc `runTask`; v2: một tu
 | `engine_ref` | text | Có | | ID phía bộ chạy: v2 là turn id của app-server; v1 là ID response cuối của OpenAI trong lượt |
 | `talent_id` | uuid | Có | FK `talents` | Talent được phục vụ |
 | `manager_id` | uuid | Có | FK `managers` | Manager của hội thoại M-17. CHECK: có đúng một trong `talent_id`/`manager_id`, trừ `kind = 'daily_news'` thì cả hai NULL |
+| `input` | jsonb | Không | DEFAULT `'{}'`; CHECK `jsonb_typeof = 'object'` | Bổ sung 16/12/2026 (AI Core v1): đầu vào của lượt (id tin cần trả lời, tham số tác vụ); không chứa bí mật |
+| `guides` | text[] | Không | DEFAULT `'{}'` | Bổ sung 16/12/2026: tên các hướng dẫn prompt đã nạp ở lượt (`theme`, `draft`…), để tra lại |
 | `kind` | text | Không | CHECK danh sách: `chat`, `manager_chat`, `scheduled_message`, `daily_news`, `daily_themes`, `post_draft`, `ng_check`, `ng_rewrite`, `post_time`, `review`, `video_script`, `instruction_test`, `media_analysis`, `conversation_summary` | `daily_news`: tìm tin tức trong ngày cho một カテゴリー (§5.2c); `ng_check`: kiểm từ cấm theo ngữ cảnh; `post_time`: AI chọn giờ đăng (Q&A表 No.56); `instruction_test`:「試してみる」ở M-16 (không gửi cho talent; chủ là manager: `manager_id` có, `talent_id` NULL, talent mẫu nằm trong `input`); `media_analysis`: xem ảnh/video; `conversation_summary`: tóm tắt hội thoại cũ (v2: khi chuyển thread; v1: khi mở hội thoại ngày mới). Không có tác vụ phát hiện chuyện sức khỏe/muốn nghỉ để báo manager: khách bỏ thông báo này (Q&A表 No.93). Thêm tác vụ mới = thêm giá trị (mức A, §11) |
 | `operation_id` | uuid | Có | FK `domain_operations` | Lệnh sinh ra lượt chạy (idempotency) |
-| `state` | text | Không | CHECK `IN ('pending','running','succeeded','failed','unknown')` | |
-| `lease_token`, `lease_until` | uuid, timestamptz | Có | CHECK cùng có khi `running` | Worker giữ lượt |
+| `state` | text | Không | CHECK `IN ('pending','running','succeeded','failed','unknown')`; DEFAULT `'pending'` | v1 không dùng `unknown` |
+| `lease_token`, `lease_until` | uuid, timestamptz | Có | CHECK `(state = 'running') = (cả hai có)` | Worker giữ lượt; kết thúc hoặc trả lượt về thì xóa |
 | `prompt_version` | text | Không | | Phiên bản prompt trong code |
 | `model` | text | Có | | |
 | `context_manifest` | jsonb | Có | CHECK `jsonb_typeof = 'object'` | ID + version của dữ liệu đã đưa vào lượt này (v1: cả gói ngữ cảnh dựng ở lượt; v2: phần vừa đổi gửi thêm), không chứa nội dung |
 | `error_code` | text | Có | | |
 | `cancel_requested_at` | timestamptz | Có | | Talent/manager bấm dừng; heartbeat của worker thấy thì dừng lượt (v1: AbortSignal của `Runner`; v2: `turn/interrupt`) |
 | `finished_at` | timestamptz | Có | | |
-| +chuẩn | | | Partial UNIQUE (`talent_id`) `WHERE state IN ('pending','running') AND kind = 'chat'`; partial UNIQUE (`manager_id`) `WHERE state IN ('pending','running') AND kind = 'manager_chat'` | Mỗi người chỉ một lượt chat đang chạy; tin gửi thêm gộp vào lượt kế tiếp |
+| +chuẩn | | | Partial UNIQUE (`talent_id`) `WHERE state = 'pending' AND kind = 'chat'`; partial UNIQUE (`manager_id`) `WHERE state = 'pending' AND kind = 'manager_chat'`; index (`talent_id`, `created_at`) | Mỗi người chỉ một lượt chat **đang chờ**; tin gửi thêm gộp vào lượt đó (`INSERT … ON CONFLICT DO NOTHING`). Sửa 16/12/2026: bản cũ tính cả `running` nên tin gửi trong lúc AI đang trả lời không tạo được lượt (lỗi 500 ở code mẫu). Chỉ một lượt chạy mỗi người là việc của khóa Redis theo talent (`agent_spec/ai-core/AI_RUNTIME_DESIGN.md` §4) |
 
 ### 5.2b. `public.ai_usage_events` — ĐÍCH · +log
 
@@ -464,7 +465,7 @@ Xác nhận chạy trong một giao dịch, dùng `domain_operations` làm biên
 | Cột | Kiểu | Null | Ràng buộc | Ý nghĩa |
 |---|---|---|---|---|
 | `actor_kind`, `actor_id` | text, uuid | Không | CHECK `actor_kind IN ('talent','manager')` | Ai đang dùng AI |
-| `channel` | text | Không | CHECK `IN ('talent_chat','manager_chat','manager_mcp')` | `talent_chat` chỉ có ở v2 (v1: talent không dùng `sql_read`) |
+| `channel` | text | Không | CHECK `IN ('talent_chat','manager_chat','manager_mcp')` | AI Core v1 hiện chỉ ghi `talent_chat` (AIコーチ của talent dùng `sql_read`) |
 | `talent_id` | uuid | Có | FK `talents` | Talent của hội thoại (kênh talent) |
 | `conversation_id` | uuid | Có | FK `ai_conversations` | NULL với `manager_mcp` |
 | `ai_run_id` | uuid | Có | FK `ai_runs` | |
@@ -474,21 +475,18 @@ Xác nhận chạy trong một giao dịch, dùng `domain_operations` làm biên
 | `is_blocked` | boolean | Không | | Bộ lọc của cổng đã chặn |
 | `row_count` | integer | Có | | NULL khi bị chặn |
 
-Giữ **7 ngày** rồi xóa bằng job (quyết định 13/12/2026). Job chạy bằng kết nối runtime: migration cấp `GRANT DELETE ON app_private.db_read_logs TO talent_runtime`, chỉ bảng này (D-5 của `agent_spec/ai-core-v2/DU_LIEU.md` §1.4, mức B, §11; ngoại lệ của quy tắc +log). ChatGPT của manager đọc SQL (cờ `MCP_SQL_READ_ENABLED`): người dùng chốt bật ngày 13/12/2026.
+Giữ **7 ngày** rồi xóa bằng job (quyết định 13/12/2026). Job chạy bằng kết nối runtime: migration cấp `GRANT DELETE ON app_private.db_read_logs TO talent_runtime` (ngoại lệ còn lại duy nhất: `video_generation_inputs`, §9.1) (D-5 của `agent_spec/ai-core-v2/DU_LIEU.md` §1.4, mức B, §11; ngoại lệ của quy tắc +log). ChatGPT của manager đọc SQL (cờ `MCP_SQL_READ_ENABLED`): người dùng chốt bật ngày 13/12/2026.
 
 ### 5.5. AI đọc dữ liệu thế nào
 
-Hai bản đọc khác nhau; bảng và file thì giống nhau.
+| Nguồn | AI Core v1 |
+|---|---|
+| Gói ngữ cảnh | Dựng mỗi lượt từ Postgres và file trên Storage; phần tĩnh đặt đầu để trúng prompt caching; ghi `ai_runs.context_manifest` |
+| Bảng nghiệp vụ, phía talent | Công cụ `sql_read` của worker: lọc câu SQL (chỉ `SELECT`, chỉ bảng trong danh sách, bắt buộc điều kiện `talent_id` của talent đang trò chuyện), rồi gửi Supabase MCP chế độ chỉ đọc; token chỉ ở worker (`agent_spec/ai-core/TOOLS_AND_COMMANDS.md` §5) |
+| Bảng nghiệp vụ, phía manager | Chưa làm (M-17, ChatGPT qua `/mcp`: `agent_spec/chatgpt-mcp-spec/`) |
+| File trên Storage (thông tin talent §4.4, chỉ thị §5.3, ghi nhớ §10) | SQL không đọc được nội dung; nạp vào gói ngữ cảnh |
 
-| Nguồn | AI Core v1 | AI Core v2 |
-|---|---|---|
-| Gói ngữ cảnh | Dựng lại mỗi lượt từ Postgres và file trên Storage; phần tĩnh đặt đầu để trúng prompt caching; ghi `ai_runs.context_manifest` | Nạp lúc mở thread; trong ngày, `version` đổi thì gửi bản mới vào lượt kế tiếp |
-| Bảng nghiệp vụ, phía talent | Công cụ hẹp (`context_read`, `media_read`, `post_delivery_read`, `metrics_read`) chỉ trả dữ liệu của talent trong `RunContext` | `sql_read` qua cổng MCP của worker → Supabase MCP chỉ đọc. Việc chỉ hỏi dữ liệu của chính talent dựa vào prompt và bộ lọc của cổng; DB không chặn được |
-| Bảng nghiệp vụ, phía manager | Công cụ nghiệp vụ; `sql_read` qua cùng cổng SQL nếu bật | Như v1 |
-| File trên Storage (thông tin talent §4.4, chỉ thị §5.3, ghi nhớ §10) | SQL không đọc được nội dung; nạp vào gói ngữ cảnh | Như v1; thêm công cụ đọc file chỉ cho phép `talents/<talent_id của mã phiên>/…` và `instructions/…` |
-
-- Cổng SQL: mọi AI agent đọc được DB (quyết định 13/12/2026). Kênh Talent chỉ đọc dữ liệu của chính Talent (chế độ `strict`); kênh Manager và ChatGPT đọc mọi thông tin. Mọi kênh chặn bảng xác thực và bảng bí mật: schema `auth`, `vault`; `app_private.auth_*`, `password_reset_requests`, `password_lock_state`, `mcp_grants`; `public.push_subscriptions` (chi tiết: `agent_spec/ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §5.3). Mỗi câu ghi `db_read_logs`. DB không có view hay role riêng cho AI.
-- ChatGPT của manager qua `/mcp` giống nhau ở cả hai bản (`chatgpt-mcp-spec` bản 1.4).
+- Cổng SQL: mọi AI agent đọc được DB (quyết định 13/12/2026). Kênh Talent chỉ đọc dữ liệu của chính Talent; kênh Manager và ChatGPT (khi làm) đọc mọi thông tin. Mọi kênh chặn bảng xác thực và bảng bí mật: schema `auth`, `vault`; `app_private.*`; `public.push_subscriptions`. Mỗi câu ghi `db_read_logs`. DB không có view hay role riêng cho AI.
 - Phần "tin tức trong ngày" của gói ngữ cảnh đọc `daily_news` của các カテゴリー talent thuộc về (hoặc dòng chung).
 - Nạp hồ sơ một talent vào ngữ cảnh của manager là "xem": ghi `manager_view_logs`.
 
@@ -509,6 +507,10 @@ Hai bản đọc khác nhau; bảng và file thì giống nhau.
 | `size_bytes` | bigint | Không | CHECK > 0 | |
 | `width`, `height`, `duration_ms` | integer | Có | CHECK > 0 | |
 | `state` | text | Không | CHECK `IN ('uploading','ready','failed')` | Tải lên dạng TUS cho video |
+| `ai_summary` | text | Có | CHECK ≤ 300 ký tự | Bổ sung 16/12/2026 (AI Core v1): AI tả ảnh/video sau khi tải lên, để viết bài không phải xem lại |
+| `ai_tags` | text[] | Có | CHECK tối đa 10 phần tử | Thẻ nội dung |
+| `ai_issues` | text[] | Có | CHECK ⊆ `blurry`, `dark`, `face_hidden`, `text_heavy`, `other` | Lỗi chụp AI thấy |
+| `ai_analyzed_at` | timestamptz | Có | | Lúc phân tích xong |
 | +chuẩn | | | | |
 
 Dung lượng tối đa mỗi file: v0.6 容量制限 để "詳細設計で検討" (bàn ở thiết kế chi tiết); đặt trong cấu hình bucket, không phải CHECK.
@@ -522,14 +524,16 @@ Mỗi lần đề xuất có 3 chủ đề. Nguồn: v0.6 T-09 (今日のテー�
 | `id` | uuid | Không | PK; UNIQUE (`id`, `talent_id`) | |
 | `talent_id` | uuid | Không | FK `talents` | |
 | `batch_id` | uuid | Không | UNIQUE (`batch_id`, `position`) | Một lần đề xuất |
+| `suggested_on` | date | Không | index (`talent_id`, `suggested_on`) | Bổ sung 16/12/2026 (AI Core v1): ngày Nhật của lô; code chỉ cho chọn chủ đề của lô hôm nay |
 | `position` | smallint | Không | CHECK 1–3 | |
 | `title` | text | Không | | Chủ đề |
+| `reason` | text | Có | | Bổ sung 16/12/2026: lý do AI gợi ý (hiện trên thẻ chọn chủ đề) |
 | `ai_run_id` | uuid | Không | FK `ai_runs` | |
 | `selected_at` | timestamptz | Có | | Lúc talent chọn (lần gần nhất) |
 | `deselected_at` | timestamptz | Có | CHECK `deselected_at IS NULL OR selected_at IS NOT NULL`; partial UNIQUE (`batch_id`) `WHERE selected_at IS NOT NULL AND deselected_at IS NULL` | Bổ sung 14/12/2026: talent chọn lại chủ đề khác trong đợt (「テーマから選び直す」, bản mẫu SP3, người dùng chốt). Mỗi đợt tối đa **một chủ đề đang chọn**. Chọn lại chủ đề đã bỏ: `selected_at = now()`, `deselected_at = NULL` |
 | +chuẩn | | | | Bảng có cập nhật (`selected_at`, `deselected_at`) nên cần `updated_at`, `version` (QUY_TAC §3, §4) |
 
-Chọn lại chỉ được khi chủ đề đang chọn chưa có bài `scheduled`/`awaiting_approval`/`published` và không có video `generating`/`awaiting_review` (kiểm ở service, `agent_spec/ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §6.3). Bỏ chọn và chọn mới trong một giao dịch; ghi `activity_logs` (`theme.rechoose`). Bản nháp của chủ đề cũ giữ nguyên.
+Chọn lại chỉ được khi chủ đề đang chọn chưa có bài `scheduled`/`awaiting_approval`/`published` và không có video `generating`/`awaiting_review` (kiểm ở service, `agent_spec/ai-core/TOOLS_AND_COMMANDS.md` §3.1). Bỏ chọn và chọn mới trong một giao dịch; ghi `activity_logs` (`theme.rechoose`). Bản nháp của chủ đề cũ giữ nguyên.
 
 ### 6.3. `public.posts` — ĐÍCH
 
@@ -701,7 +705,7 @@ Liên quan: `posts.auto_post_period_id`, giá trị `auto_period` của `posts.o
 
 ### 9.1. `public.video_generations` và `public.video_generation_inputs` — ĐÍCH
 
-Nguồn: báo giá (video qua fal.ai, tính phí mỗi lần); v0.3 T-14, T-15; Q&A表 No.62; Figma SCR-T14 `53:350`, SCR-T15 `53:402` (「この動画で投稿案を作る」「作り直す」「使わない」). Bổ sung 14/12/2026: ý tưởng video được lưu trước khi tạo (`planned`) để hiện trong hội thoại kèm giá; talent bấm 「この内容で動画を作る」 thì AIコーチ gọi công cụ tạo ngay (bản mẫu SP3, người dùng chốt; `agent_spec/ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §3.1).
+Nguồn: báo giá (video qua fal.ai, tính phí mỗi lần); v0.3 T-14, T-15; Q&A表 No.62; Figma SCR-T14 `53:350`, SCR-T15 `53:402` (「この動画で投稿案を作る」「作り直す」「使わない」). Bổ sung 14/12/2026: ý tưởng video được lưu trước khi tạo (`planned`) để hiện trong hội thoại kèm giá; talent bấm 「この内容で動画を作る」 thì AIコーチ gọi công cụ tạo ngay (bản mẫu SP3, người dùng chốt; AI Core v1: `agent_spec/ai-core/TOOLS_AND_COMMANDS.md` §3.3–§3.4).
 
 | Cột | Kiểu | Null | Ràng buộc | Ý nghĩa |
 |---|---|---|---|---|
@@ -712,18 +716,18 @@ Nguồn: báo giá (video qua fal.ai, tính phí mỗi lần); v0.3 T-14, T-15; 
 | `theme_suggestion_id` | uuid | Có | FK kép chủ → `theme_suggestions` | Chủ đề của video (để biết video thuộc việc đăng nào trong ngày) |
 | `post_id` | uuid | Có | FK kép chủ → `posts` | Bài làm ra ý tưởng (nếu có) |
 | `ai_run_id` | uuid | Có | FK `ai_runs` | Lượt AI viết ý tưởng |
-| `consent_message_id` | bigint | Có | FK kép chủ (`consent_message_id`, `talent_id`) → `coach_messages`; CHECK `consent_message_id IS NULL OR status NOT IN ('planned','superseded')` | Tin có nút 「この内容で動画を作る」/「作り直す」 mà talent bấm (`ui_blocks` §5.1); tạo từ màn T-14 thì NULL |
+| `consent_message_id` | bigint | Có | UNIQUE; FK kép chủ (`consent_message_id`, `talent_id`) → `coach_messages`; CHECK `consent_message_id IS NULL OR status NOT IN ('planned','superseded')` | Tin có nút 「この内容で動画を作る」/「作り直す」 mà talent bấm (`ui_blocks` §5.1); tạo từ màn T-14 thì NULL. UNIQUE: một lần bấm tạo tối đa một video (AI Core v1 chống tạo trùng bằng cột này) |
 | `unit_price` | bigint | Không | CHECK ≥ 0 | `planned`: giá 目安 (ước tính) hiện trên thẻ; từ `generating`: giá lúc 依頼, không tính lại. Giá 目安 đặt ở v0.6 M-18 ❺ (BR-BILL-15, Q&A表 No.62) |
 | `currency` | char(3) | Không | CHECK `currency = 'JPY'` | Yên Nhật, số mũ 0 |
 | `is_billable` | boolean | Không | DEFAULT false | Đặt lúc `generating`. Lỗi thì không tính (Q&A表 No.62); tài khoản văn phòng không thu qua app |
-| `remade_from_id` | uuid | Có | FK kép chủ (`remade_from_id`, `talent_id`) → `video_generations` | 作り直す |
-| `operation_id` | uuid | Có | FK `domain_operations`; UNIQUE; CHECK có khi `status NOT IN ('planned','superseded')` | Idempotency với fal.ai; một lần bấm một video |
-| `provider_job_ref`, `failure_code` | text | Có | | |
+| `remade_from_id` | uuid | Có | FK kép chủ (`remade_from_id`, `talent_id`) → `video_generations` | 作り直す. AI Core v1 không ghi: làm lại = phương án mới, video cũ `discarded` |
+| `operation_id` | uuid | Có | FK `domain_operations`; UNIQUE | AI Core v1 để NULL: chống trùng bằng `consent_message_id` và khóa Redis của job fal. Sửa 16/12/2026: bỏ CHECK "có khi không `planned`/`superseded`" |
+| `provider_job_ref`, `failure_code` | text | Có | | ID job của fal.ai (webhook tìm video theo cột này); mã hoặc lý do lỗi ngắn (≤ 300 ký tự, code cắt) |
 | `result_media_asset_id` | uuid | Có | FK kép chủ → `media_assets`; UNIQUE | |
 | `completed_at` | timestamptz | Có | | |
 | +chuẩn | | | | |
 
-`video_generation_inputs`: `video_generation_id`, `talent_id`, `media_asset_id` (FK kép chủ), `position`; PK (`video_generation_id`, `media_asset_id`).
+`video_generation_inputs`: `video_generation_id`, `talent_id`, `media_asset_id` (FK kép chủ), `position`; PK (`video_generation_id`, `media_asset_id`), UNIQUE (`video_generation_id`, `position`). Ảnh gốc của video (1–4 ảnh, kiểm ở service; số ảnh tối đa còn chờ khách: 確認62). Chốt 16/12/2026 giữ bảng này, không dùng cột mảng `source_media_asset_ids` của code mẫu: mảng không có khóa ngoại (QUY_TAC §3). Đổi ảnh khi video còn `planned`: xóa hết dòng rồi thêm lại trong một giao dịch có khóa dòng video; runtime được cấp thêm DELETE trên riêng bảng này.
 
 ### 9.2. Thanh toán — ĐÍCH
 

@@ -1,71 +1,98 @@
-# AI Core — bộ tài liệu
+# AI Core v1 — bộ tài liệu dựng lại
 
-> **AI Core v2 (03/12/2026):** kiến trúc đích là Codex app-server (gói ChatGPT dùng chung, không API key), ở [../ai-core-v2/](../ai-core-v2/README.md), chưa có code. Từ nay thiết kế mới và tính năng AI mới theo v2. Bộ này chỉ còn mô tả code v1 đang chạy trong `apps/api`, dùng khi sửa code đó hoặc khi chuyển sang v2. Bộ v2 (bản 1.0, 13/12/2026) đứng một mình, không còn bảng đối chiếu v1 → v2: [ai-core-v2/README.md](../ai-core-v2/README.md).
+**Bản 2.0 · 16/12/2026.** AI Core là phần AI của AI育成OS (hệ thống nuôi dưỡng tài năng bằng AI): AIコーチ (huấn luyện viên AI, tên hiển thị "Momo") trò chuyện với từng Talent trong ứng dụng PWA (ứng dụng web cài lên màn hình chính), giúp chọn chủ đề, viết bài đăng SNS, làm video bằng AI và đặt lịch đăng. Bản v1 chạy trên **OpenAI API** (Agents SDK cho hội thoại, Responses API cho tác vụ một lần gọi), nằm trong repo BE (Hono + TypeScript, Prisma, Postgres của Supabase, Redis + BullMQ, Supabase Storage).
 
-**Bản 1.2 · 01/12/2026.** AI Core là phần AI của AI育成OS (hệ điều hành đào tạo tài năng bằng AI) trong `apps/api`: agent hội thoại (Agents SDK), tác vụ AI một lần gọi (Responses API), Business Control Plane (mọi lệnh ghi nghiệp vụ) và MCP cho Manager. Bộ tài liệu mô tả **hệ thống đang chạy**; khi tài liệu và code/SQL khác nhau, code đúng và tài liệu phải sửa. Trạng thái chỉ ghi ở mục [Trạng thái](#trạng-thái) dưới đây; các file khác trỏ về đây.
+Bộ tài liệu này **tự đủ**: một agent chỉ cần đọc bộ này và repo BE là dựng lại được toàn bộ AI Core phía Talent. Mọi hành vi ghi ở đây đã chạy thật trên code mẫu (16/12/2026, 5 Talent thử, xem [TEST_RUNBOOK.md](TEST_RUNBOOK.md) §4), trừ vài chỗ tài liệu cố ý sửa lỗi của code mẫu (mục "Chỗ khác code mẫu" bên dưới). Khi code và tài liệu khác nhau, sửa cho khớp rồi mới làm tiếp; không tự đoán.
 
 ## Đọc theo thứ tự
 
-| # | Tài liệu | Đọc khi |
+| # | Tài liệu | Nội dung |
 |---|---|---|
-| 0 | [KIEN_TRUC_AI_CORE.html](KIEN_TRUC_AI_CORE.html) | Trình bày cho người ngoài nhóm: sơ đồ, bốn luồng, công cụ theo tính năng, mức ghi (bản tóm tắt dẫn xuất từ các file dưới) |
-| 1 | [AI_CORE_ARCHITECTURE.md](AI_CORE_ARCHITECTURE.md) | Lần đầu: ba chế độ thực thi, sơ đồ, ranh giới module, luồng chính, job nền, quan sát, triển khai |
-| 2 | [HUONG_DAN_MO_RONG.md](HUONG_DAN_MO_RONG.md) | **Làm tính năng mới:** thêm tool, AI task, lệnh nghiệp vụ; file phải chạm, test phải có |
-| 3 | [AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) | Agent Mode, AI Task Mode, context và memory, prompt registry, phục hồi, chi phí, eval |
-| 4 | [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Bảng, ERD, quyền DB, retention, quy tắc đổi schema |
-| 5 | [API_DESIGN.md](API_DESIGN.md) | REST, SSE, đề xuất/xác nhận, MCP |
-| 6 | [SECURITY_DESIGN.md](SECURITY_DESIGN.md) | Xác thực, phân quyền, cô lập Talent, MCP, prompt injection, dữ liệu nhạy cảm, câu hỏi cho khách |
-| 7 | [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) | Muốn biết vì sao: ADR-01…18 (ADR: bản ghi quyết định kiến trúc) |
-| 8 | [BUSINESS_MODULES.md](BUSINESS_MODULES.md) | Ranh giới các module nghiệp vụ, luồng đăng bài, ca kiểm toàn hệ thống, ma trận bao phủ yêu cầu |
-| 9 | [TEST_RUNBOOK.md](TEST_RUNBOOK.md) | Chạy kiểm thử (`npm run test:local`), việc kiểm chờ đầu vào |
-| 10 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Cấu trúc mã, việc còn lại, ánh xạ ca kiểm |
-| 11 | [TECHNICAL_RISK_REGISTER.md](TECHNICAL_RISK_REGISTER.md) | Rủi ro R-01…18, việc kiểm chứng VT-01…10 |
-| 12 | [LICH_SU_TRIEN_KHAI.md](LICH_SU_TRIEN_KHAI.md) | Chỉ khi cần lịch sử: code demo cũ, P0–P4, điểm lệch so với thiết kế ban đầu, migration đã gộp/bỏ |
+| 1 | [AI_CORE_ARCHITECTURE.md](AI_CORE_ARCHITECTURE.md) | Thành phần, bố cục mã, các luồng chính, khóa Redis, cấu hình, triển khai |
+| 2 | [AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) | Vòng đời một lượt chạy, gói ngữ cảnh, bản ghi hội thoại trong ngày, tác vụ nền, lỗi, từ cấm, lọc bí mật, đo lường |
+| 3 | [FLOW_AND_CARDS.md](FLOW_AND_CARDS.md) | Giai đoạn trong ngày, nút được phép, thẻ, thẻ do code tự thêm, hướng dẫn theo giai đoạn |
+| 4 | [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) | 10 công cụ của AI, `sql_read`, lệnh nghiệp vụ, video qua fal.ai, trí nhớ dài hạn |
+| 5 | [PROMPTS.md](PROMPTS.md) | Toàn văn prompt, hướng dẫn, đề bài tác vụ, khuôn JSON, văn bản cố định |
+| 6 | [DATABASE_DESIGN.md](DATABASE_DESIGN.md) | Bảng dùng lại của BE, migration AI Core (SQL đầy đủ), Storage, thời hạn lưu |
+| 7 | [API_DESIGN.md](API_DESIGN.md) | REST, SSE, dữ liệu thẻ, webhook fal.ai |
+| 8 | [SECURITY_DESIGN.md](SECURITY_DESIGN.md) | Cô lập Talent, tiền, bí mật, prompt injection (chèn lệnh qua dữ liệu), câu hỏi cho khách |
+| 9 | [TEST_RUNBOOK.md](TEST_RUNBOOK.md) | Kiểm tự động phải có, kịch bản kiểm thật, số đo chuẩn |
+| 10 | [HUONG_DAN_MO_RONG.md](HUONG_DAN_MO_RONG.md) | Thêm công cụ, nút, thẻ, tác vụ, bảng đọc được; đổi prompt |
 
-## Năm quyết định chính
+## Phạm vi
 
-1. **Agents SDK cho vòng lặp agent** (ADR-02); không tự viết runner, ledger, resume.
-2. **Xác nhận là lệnh đồng bộ của Control Plane** (ADR-04); run agent kết thúc khi đã tạo đề xuất, không chờ, không đánh thức lại.
-3. **Phục hồi ở mức run** (ADR-07); lệnh nghiệp vụ mới cần chính xác tuyệt đối, và nó được bảo vệ bằng idempotency + CAS.
-4. **Business Control Plane dùng chung** cho REST, MCP, agent, scheduler (ADR-11), kèm idempotency HTTP chung.
-5. **Tác vụ có biên rõ gọi Responses API một lần** (ADR-03); prompt quản lý trong repo (ADR-08).
+**Có trong bộ này (đã có code mẫu):**
 
-## Trạng thái
+- Hội thoại Talent ↔ AIコーチ theo từng lượt, trả lời dạng dòng chữ chạy (SSE), kèm thẻ và nút do code kiểm.
+- Buổi sáng: tin tức trong ngày (tìm web) → 3 chủ đề gợi ý + tin nhắn buổi sáng.
+- Bản nháp bài đăng (caption, hashtag, gợi ý chụp, kịch bản), Talent tự sửa chữ, AI sửa theo yêu cầu.
+- Video bằng AI: phương án → báo giá → Talent bấm nút có giá → fal.ai tạo → dùng / làm lại / bỏ.
+- Đặt lịch và huỷ lịch qua thẻ xác nhận (Talent bấm "có" mới chạy).
+- AI xem ảnh và video Talent gửi (video cắt thành khung hình), ghi tóm tắt nội dung.
+- Đọc dữ liệu của chính Talent bằng SQL chỉ đọc (`sql_read`) qua Supabase MCP (giao thức cho AI gọi công cụ) chính thức.
+- Trí nhớ dài hạn (mỗi Talent một file ghi chú), từ cấm, lọc bí mật, xử lý lỗi bằng tin nhắn cố định.
 
-Cập nhật 01/12/2026. Lịch sử từng giai đoạn: [LICH_SU_TRIEN_KHAI.md](LICH_SU_TRIEN_KHAI.md).
+**Chưa có code, ngoài bộ này:** phía Manager (trợ lý chat, ChatGPT qua `/mcp`, duyệt bài), bộ hẹn giờ thật (code mẫu dùng nút Start), giờ đăng do AI chọn (code mẫu cố định 19:00), đăng thật qua Upload-Post, tự động đăng (自動投稿), đăng ngay, thử thách (チャレンジ). Bảng và cột đã chừa chỗ ở những nơi cần (xem [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3).
 
-| Phần | Trạng thái | Ghi chú |
+## Quyết định chính
+
+| # | Quyết định | Lý do |
 |---|---|---|
-| Business Control Plane (`control/`) | **Chạy** | Đề xuất/xác nhận, lệnh, idempotency HTTP, giới hạn tần suất |
-| Agent Mode: `talent_coach`, `manager_assistant` | **Chạy** | 5 tool; prompt `agent.talent@1`, `agent.manager@3` |
-| AI Task Mode: `daily_topics` | **Chạy** | Một khung buổi sáng (06:00–08:00 JST); từ 27/11 (`task.daily_topics@2`) có thứ trong tuần và tin tức trong ngày, mỗi chủ đề có `sourceUrl` (chỉ giữ link có trong tin); khung sáng/trưa/tối theo chỉ thị là việc sau |
-| Trợ lý Manager kết nối thẳng Supabase MCP (chính thức, `read_only`) | **Code demo** (30/11, ADR-18), chưa chạy với Supabase MCP thật | Theo yêu cầu khách truyền đạt qua team 30/11, chưa ghi trong Q&A表; `src/ai/mcp/supabase.ts`, prompt `agent.manager@3`; migration `20261130000000_db_read_logs` (P-27) đã kiểm trên DB tạm, **chưa áp Supabase dev**; bật bằng `SUPABASE_MCP_TOKEN` + `SUPABASE_PROJECT_REF`; giới hạn của Supabase MCP và câu hỏi Q-AI-04…07 ở Bảo mật; kiến trúc và hướng dẫn setup: [KIEN_TRUC_AI_CORE.html](KIEN_TRUC_AI_CORE.html); việc T8.1–T8.4 |
-| AI Task Mode: `daily_trends` | **Chạy** (27/11, `task.daily_trends@2`) | Web search một lần/ngày JST từ 05:00, dùng chung mọi Talent, chỉ giữ tin có URL được trích dẫn; kết quả trong `ai_task_runs.output`. Chạy thật 27/11 với `gpt-6-luna`: `web_search` + khuôn JSON strict dùng được cùng nhau; ~10 giây, ~12.800 token vào / ~900 ra, 7 tin đều có URL được trích dẫn; chủ đề @2 dùng tin đúng link. Bản @1 hỏng vì model suy luận dùng hết 1.500 token đầu ra cho suy luận → thêm `reasoning.effort:low`, 4.000 token, tối đa 2 lần tìm |
-| Coach Configuration (profile, chỉ thị) | **Chạy** | Postgres là nơi lưu duy nhất, không xuất OneDrive (bỏ 30/11). Category bị chặn (`FEATURE_NOT_READY`) tới khi có bảng category |
-| MCP cho Manager | **Chạy với token dev** | OAuth thật với ChatGPT chờ VT-08 |
-| SSE | **Chạy** BE + FE `/pwa/coach` | FE đọc stream bằng `fetch`, lỗi/đóng sớm thì quay về polling |
-| Sandbox thử chỉ thị | **Chạy** | |
-| DB | **Áp Supabase dev 15/17** | 15 migration đã áp 27/11 (`db:diff` lúc đó "No difference detected"). **Chưa áp:** `20261130000000_db_read_logs` (P-27, Supabase MCP) và `20261130000100_drop_onedrive` (xóa bảng, cột OneDrive); đã viết, cần `npm run db:migrate` lên Supabase dev |
-| Kiểm tự động | **Đạt** (27/11, sau khi thêm tin tức) | `test:local`: tích hợp 41/41, owner 47/0 lỗi, unit 26 (có kiểm hướng import AIC-T38), typecheck; smoke đạt lần chạy 26/11. Bộ eval AI đã bỏ 30/11 |
-| CI | **Đã có** `.github/workflows/ci.yml` | API: `test:local`; web: lint, test, build. Không gọi model thật. Chưa chạy trên GitHub |
-| Limiter hàng đợi | **Có, mặc định tắt** | `AGENT_JOBS_PER_MINUTE`, `AI_TASK_JOBS_PER_MINUTE` (số job/phút); giới hạn chi tiêu đặt ở trang OpenAI |
-| Cờ bật | `ENABLE_AGENT_CORE`, `ENABLE_AGENT_WRITES`, `ENABLE_MANAGER_MCP` (mặc định tắt); chỉ mount cùng Auth demo | Auth production theo `supabase-db-auth-spec` |
+| D1 | Mỗi lượt hội thoại là **một run của Agents SDK** chạy trong worker, công cụ chạy cùng tiến trình | Không tự viết vòng lặp công cụ; SDK lo gọi lại model sau mỗi công cụ |
+| D2 | **Không lưu gì ở OpenAI** (`store:false`), trace chỉ có khung, không có nội dung (`traceIncludeSensitiveData:false`) | Dữ liệu Talent (có người dưới 18 tuổi) không nằm lại ở nhà cung cấp |
+| D3 | **Postgres là nguồn sự thật**; bản ghi hội thoại trong ngày (transcript) chỉ là bộ nhớ đệm ở Redis để trúng cache prompt; mất thì dựng lại từ Postgres | Prefix (phần đầu) đầu vào không đổi trong ngày → 90–93% token đầu vào là token cache |
+| D4 | **Code tính giai đoạn và nút được phép** (`computeFlow`); AI chỉ chọn trong danh sách; cổng công cụ và REST kiểm lại | AI không thể bấm hộ, không thể bày nút sai |
+| D5 | **Thẻ do FE vẽ từ bản ghi DB**; AI chỉ đưa tên thẻ, id bản ghi, tên nút | AI không viết chữ trên thẻ; số tiền, giờ, ảnh luôn đúng DB |
+| D6 | **Việc tốn tiền chỉ chạy khi Talent bấm nút có giá trong lượt đang trả lời** (kiểm lại ở công cụ); đặt/huỷ lịch qua thẻ xác nhận | AI đọc nhầm chữ "ok" không làm mất tiền |
+| D7 | `talentId` lấy từ run, **không phải tham số công cụ** | AI không thể đọc/ghi dữ liệu Talent khác dù bị lừa |
+| D8 | `sql_read` qua **bộ lọc SQL bằng parser của Postgres** + Supabase MCP chỉ đọc; token chỉ ở worker | Đọc linh hoạt mà không mở đường đọc dữ liệu người khác |
+| D9 | Một Talent chỉ chạy **một lượt tại một thời điểm** (khóa Redis); tin gửi trong lúc chờ gộp vào lượt đang chờ | Không có hai câu trả lời chồng nhau, không ghi đè trạng thái |
+| D10 | Hồ sơ, chỉ thị AI, từ cấm và mục tiêu **có hiệu lực ngay ở lượt kế tiếp** | BR-AI-17, BR-US15-02, OI-272 (chốt ở OI-311, 16/12/2026); phần đổi được gửi lại, trượt cache một phần |
+| D11 | Tác vụ có biên rõ (tin tức, phân tích ảnh) gọi **Responses API một lần** với khuôn JSON strict | Rẻ, dễ kiểm, không cần vòng lặp agent |
+| D12 | Prompt quản lý **trong code**, có số phiên bản; đổi prompt hay model thì transcript mở lại | Không dùng prompt lưu ở OpenAI (đang khai tử) |
+| D13 | Không dùng vector hay RAG (tìm theo nghĩa) | Dữ liệu mỗi Talent nhỏ, gói ngữ cảnh + `sql_read` là đủ |
 
-**Chưa làm (lõi):** OAuth MCP (VT-08); đo tải buổi sáng thật (VT-09, cũng là lúc chọn giá trị limiter); job dọn `idempotency_requests` (chờ CR08); review bảo mật, backup/restore. Chi tiết: [Kế hoạch §3](IMPLEMENTATION_PLAN.md#3-việc-còn-lại).
+## Thuật ngữ
 
-**Tối ưu token và cache (đề xuất 16/12/2026, chưa sửa mã):** 8 chỗ nên sửa (cắt lịch sử theo khối, thứ tự input `daily_topics`, `prompt_cache_key`, bỏ lượt model thừa sau tool ghi, bỏ `context_read` ở kênh Talent, tính giá token cached, `verbosity`/`reasoning.effort`, tóm tắt schema cho Manager) ở [Runtime §8.5](AI_RUNTIME_DESIGN.md#85-những-chỗ-nên-sửa-để-tối-ưu-token-và-cache-rà-16122026).
+| Từ | Nghĩa |
+|---|---|
+| Lượt (turn), run | Một lần AI trả lời. Mỗi run là một dòng `app_private.ai_runs`, một job BullMQ (`jobId = runId`) |
+| Gói ngữ cảnh (context pack) | Dữ liệu gửi cho model mỗi lượt: tin tức, chỉ thị, hồ sơ, mục tiêu, kết quả 7 ngày, từ cấm, trí nhớ, tin gần đây, việc đang dở, ảnh/video, giai đoạn, hướng dẫn |
+| Transcript | Toàn bộ đầu vào và đầu ra của các lượt chat trong ngày, chỉ dài thêm, lưu ở Redis |
+| Giai đoạn (`stage`) | Bước của bài đăng hôm nay (chưa chọn chủ đề, đã chọn, có bản nháp, đang báo giá video…), do code tính |
+| Nút (`action`) | Việc Talent bấm trên thẻ, ví dụ `choose_theme`, `confirm_video`. Có danh sách cố định |
+| Thẻ (`card`) | Khối giao diện dưới tin nhắn (danh sách chủ đề, bản nháp, báo giá video…). FE vẽ từ bản ghi |
+| Hướng dẫn (`guide`) | Đoạn prompt cho việc hiện tại (`theme`, `draft`, `video`, `schedule`), code chọn theo giai đoạn |
+| Chỉ thị AI (AI への指示) | Văn bản Manager viết cho AI, ba phạm vi: toàn bộ, theo danh mục, theo Talent; chia mục `## テーマ`, `## 下書き`, `## 動画`, `## 投稿時間`, `## 毎日の声かけ`, `## その他` (chủ đề, bản nháp, video, giờ đăng, lời nhắn mỗi ngày, khác) |
+| Đề xuất (proposal) | Thẻ xác nhận cho việc khó quay lại (đặt lịch, huỷ lịch); chỉ chạy khi Talent bấm "có" |
+| Sự kiện hội thoại | Tin nhắn hệ thống do code viết (video xong, đặt lịch xong, lỗi), không tốn lượt AI |
 
-**Chờ đặc tả module (P5):** caption, kiểm từ cấm, giờ đăng, phân tích media, tự đăng bài, thử thách, kịch bản video, metrics ([Kế hoạch §3.2](IMPLEMENTATION_PLAN.md#32-theo-module-nghiệp-vụ-p5-24-ngày-mỗi-module)).
+## Code mẫu
 
-## Việc cần người quyết
+Code mẫu nằm ở repo BE, nhánh `demo-v1`, thư mục `src/ai-codex/` (tên cũ). Bộ tài liệu gọi thư mục là `src/ai-core/` và cờ bật là `ENABLE_AI_CORE`; code mẫu dùng `ENABLE_CODEX_CORE`. Phần chỉ dành cho demo (nút Start/Reset, sửa từ cấm từ phía Talent, chỉ phục vụ danh sách Talent thử, trả lời tiếng Việt) ghi riêng ở [API_DESIGN.md](API_DESIGN.md) §7 và [PROMPTS.md](PROMPTS.md) §8; bản thật không dựng các phần đó.
 
-- **Khách (quản trị dữ liệu):** Q-AI-01…03 ở [Bảo mật §9](SECURITY_DESIGN.md#9-dữ-liệu-ở-nhà-cung-cấp-và-câu-hỏi-cho-khách).
-- **Nghiệp vụ ảnh hưởng AI Core** (giữ nguyên số QA/確認 (mục cần xác nhận); không tự đặt luật; theo [hồ sơ cập nhật 26/11](../../docs/requirement-review/corrections-2026-11-19/QA_KS_UPDATE_2026-11-26.md), chưa tự duyệt G7/G8 hoặc thương mại):
-  - *Đã chốt:* agent đọc/ghi DB, DB là nguồn (QA101); Manager một loại quyền (QA88); không tự đăng lại bài lỗi (YK3 đoạn 387); Talent không xem dữ liệu người khác; chưa có profile thì không đề xuất bài; hai chế độ đăng 自動投稿/要確認 (tự động đăng / xác nhận từng bài) (KS); AI sửa từ cấm không cần Talent xác nhận lại (KS `20261122!G4`); không dùng vector/embedding (quyết định nội bộ 26/11/2026).
-  - *Đã cập nhật theo trả lời 26/11:* hoàn tất hồ sơ bằng 登録完了 (đăng ký xong), không trường M-08 bắt buộc (QA54/92); đổi chủ đề kỳ qua hội thoại, đổi xác nhận không đổi lịch đã có (QA70/83); daily/auto dùng cùng lúc, xác nhận là trục riêng, auto không Manager duyệt (QA71/84); Challenge có tiêu chí số và chuỗi ngày (QA72); giờ mặc định 8/12/20 và nhắc ảnh trước 2 giờ (QA73); chặn đổi/ngắt SNS còn lịch cho tới khi Talent huỷ (QA95); NG list mới không quét lại lịch cũ (QA96).
-  - *Còn mở:* nhiều category và thứ tự ưu tiên (QA99, Adesso 27/11); fallback Manager/đích tin ngoài duyệt (QA87/88); giữ lịch sử tài chính trong OS và thời hạn (QA98); xác nhận prompt Nonaka (QA72); số tiền video/ngày thu/khả năng Square (QA2/4/49). Các nhánh lỗi AI/provider vẫn cần thiết kế, không lấy Close làm bảo đảm.
-- **Tech Lead:** ADR-14 (MCP) còn chờ POC OAuth (VT-08); các ADR khác đã chấp nhận.
+## Chỗ khác code mẫu
 
-## Căn cứ
+Tài liệu sửa các lỗi tìm thấy khi đối chiếu; những chỗ này **chưa chạy thật**, kiểm kỹ khi dựng:
 
-Tài liệu chính thức đọc ngày 26/11/2026: [OpenAI Agents SDK JS](https://openai.github.io/openai-agents-js/) và [OpenAI API docs](https://developers.openai.com/api/docs/). Điểm chưa xác minh ghi là VT-xx; không thiết kế dựa trên hành vi SDK chưa được tài liệu hóa.
+| Chỗ | Code mẫu | Tài liệu |
+|---|---|---|
+| Chỉ mục run chat | Duy nhất trên `pending` **và** `running` → tin gửi lúc AI đang trả lời lỗi 500 | Chỉ `pending`, tạo run bằng `ON CONFLICT DO NOTHING` ([DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3) |
+| Khóa Talent | Giành run rồi mới lấy khóa; bận thì trả run về `pending` | Lấy khóa trước, run giữ `pending` ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §4) |
+| Xác nhận đề xuất | Đổi trạng thái không điều kiện, tách khỏi việc đặt lịch | `WHERE state='pending'`, cùng giao dịch ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §3.5) |
+| Migration | 8 file SQL tay tạo bảng riêng, quyền `DELETE` cho nút Reset | Bảng đã có ở repo BE (`20261214000000_complete_db_schema`, theo `database-design/12`); thêm một migration sửa. Tên vài cột khác code mẫu: ảnh gốc video ở bảng `video_generation_inputs`, `provider_job_ref`, `failure_code`; thẻ xác nhận và bản nháp AI phải ghi `ai_run_id` ([DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3.3) |
+| Câu an toàn khi dính từ cấm | Chỉ có tiếng Việt | Đề xuất tiếng Nhật, chờ duyệt ([PROMPTS.md](PROMPTS.md) §6) |
+
+Giới hạn còn lại (chưa có bộ quét run/video treo…): [SECURITY_DESIGN.md](SECURITY_DESIGN.md) §8. Dòng prompt cũ đã biết: [PROMPTS.md](PROMPTS.md) §7.
+
+## Việc còn mở
+
+| Việc | Ai quyết | Mặc định cho tới khi có trả lời |
+|---|---|---|
+| Lưu nội dung hội thoại ở log giám sát lạm dụng của OpenAI tới 30 ngày, hay đăng ký ZDR (không lưu dữ liệu) | Khách | `store:false`, chưa đăng ký ZDR |
+| Gửi trace kỹ thuật (không có nội dung) về OpenAI | Khách | Bật, không có nội dung |
+| Model video: ảnh ngang phải ra video dọc; model đang dùng không có tham số tỉ lệ | Khách | `minimax/h3-max/image-to-video`, video theo tỉ lệ ảnh gốc |
+| Số ảnh tối đa làm một video (確認62, mục cần xác nhận số 62) và nhiều ảnh thì một video dùng thế nào | Khách | Lưu 1–4 ảnh, chỉ gửi ảnh đầu cho fal.ai |
+| Ảnh không hợp chủ đề: yêu cầu 4-4 bản 24/11 nói "làm lại theo chủ đề hợp ảnh"; code mẫu giữ chủ đề, mời gửi ảnh khác, Talent vẫn dùng thì viết theo ảnh | Khách | Theo code mẫu |
+| Văn bản cố định (lỗi, sự kiện, nhãn nút) bằng tiếng Nhật | Khách/BA | Code mẫu đang dùng tiếng Việt cho demo |
+| Bộ hẹn giờ thật (05:00 tin tức, khung sáng/trưa/tối) | Đội BE | Nút Start của demo |

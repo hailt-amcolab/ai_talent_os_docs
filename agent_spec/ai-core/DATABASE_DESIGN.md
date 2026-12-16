@@ -1,256 +1,203 @@
-# AI Talent OS — Thiết kế cơ sở dữ liệu AI Core
+# AI Core v1 — Cơ sở dữ liệu
 
-> **AI Core v2 (03/12/2026):** kiến trúc đích đã chuyển sang Codex app-server, xem [ai-core-v2](../ai-core-v2/README.md). File này mô tả code v1 còn chạy trong `apps/api` tới khi chuyển xong. Thay đổi dữ liệu của v2 (bảng `agent_threads`, cột mới, khóa Redis, `db_read_logs` cho cả talent): [DU_LIEU.md](../ai-core-v2/DU_LIEU.md).
-
-**Bản 1.1 · 26/11/2026.** Thuộc bộ [AI Core](README.md). Mô tả phần dữ liệu **đang có** của AI Core và Business Control Plane, khớp migration [`20261126000200_ai_core`](../../apps/api/prisma/migrations/20261126000200_ai_core/migration.sql) (đã áp Supabase dev). Khi tài liệu và SQL khác nhau, **SQL đúng**; sửa tài liệu. Bảng nghiệp vụ của các module khác (posts, media, billing…) giữ theo [database-design](../../database-design/). Quy trình migration theo [PRISMA.md](../../apps/api/PRISMA.md) và [07](../../database-design/07_implementation_scope_and_rules.md). Bảng cũ đã bỏ và lý do: [Lịch sử §4–§5](LICH_SU_TRIEN_KHAI.md#4-điểm-lệch-so-với-thiết-kế-ban-đầu).
+Postgres (Supabase) là nguồn sự thật duy nhất. Redis chỉ giữ thứ mất được (transcript trong ngày, trạng thái run, khóa, idempotency; [AI_CORE_ARCHITECTURE.md](AI_CORE_ARCHITECTURE.md) §7). Storage giữ ảnh, video, file trí nhớ, hồ sơ và chỉ thị.
 
 ## 1. Nguyên tắc
 
-- Postgres là nguồn của hội thoại, session agent, run, task, profile, chỉ thị, đề xuất, lệnh, receipt, usage (QA101).
-- Bảng AI Core và Control Plane đặt trong `app_private`, bật RLS (policy `backend_runtime` cho `talent_runtime`), thu hồi mọi quyền của `PUBLIC`/`anon`/`authenticated`. API/worker dùng LOGIN `talent_api` (thành viên `talent_runtime`).
-- ID là UUID (`gen_random_uuid()`), thời gian `timestamptz`, version `bigint` (trigger `require_next_version` buộc tăng đúng 1 mỗi UPDATE), tiền `numeric`.
-- FK `ON DELETE RESTRICT`; không cascade. Role runtime **không có DELETE** trên bảng nào của AI Core.
-- Bảng lệnh và lịch sử version **chỉ thêm**.
-- Ràng buộc trạng thái nằm trong CHECK của DB, không chỉ trong code (ví dụ: `running` ⇔ có lease; terminal ⇔ có `finished_at`).
+- **Schema đích của cả hệ thống** là `database-design/12_schema_hoan_chinh.md` (repo tài liệu TalentOS, §5–§9 là phần AI). Repo BE đã tạo mọi bảng của AI Core theo tài liệu đó trong migration `20261214000000_complete_db_schema` (PR #40417; kiểm trên `main` commit `e83b204`, 15/12/2026), nhưng runtime chỉ được `SELECT` và trigger `*_reject_deferred_write` chặn mọi lệnh ghi. AI Core **không tạo lại bảng**: chỉ thêm một migration sửa (§3). Code mẫu chạy trên DB dev dựng bằng file SQL tay, nên tên vài cột khác (§3.3).
+- Hai login: owner (`DIRECT_URL`) chỉ để chạy migration và sinh mô tả bảng; runtime (`DATABASE_URL`, thành viên của role `talent_runtime`) cho API và worker. Runtime chỉ có đúng quyền liệt kê ở §3.
+- Các bảng đã bật RLS, có policy `backend_runtime … TO talent_runtime USING (true) WITH CHECK (true)`. Cô lập Talent nằm ở code (mọi truy vấn có `talent_id`), không ở RLS ([SECURITY_DESIGN.md](SECURITY_DESIGN.md) §1).
+- **Không cấp `DELETE`** cho runtime, trừ `db_read_logs` (dọn theo hạn, §6) và `video_generation_inputs` (đổi ảnh gốc khi video còn `planned`, §3.1).
+- Mọi SQL viết tay bằng `$queryRaw`/`$executeRaw` có tham số; không ghép chuỗi.
+- Bảng có `version` đều có trigger `set_updated_at`/`bump_version`: `version` luôn thành giá trị cũ + 1 dù code gửi gì, nên code không cần tự tăng (code mẫu tự tăng, vô hại).
+- Sau mỗi migration đụng tới bảng `sql_read` đọc được: `npm run ai:sql-schema` (§7).
 
-## 2. Danh mục bảng
+## 2. Bảng nghiệp vụ AI Core dùng
 
-| Nhóm | Bảng | Vai trò |
+| Bảng | Cột AI Core dùng | AI Core làm gì |
 |---|---|---|
-| Agent Mode | `agent_conversations`, `agent_session_items`, `agent_runs` | Hội thoại, item SDK, một lượt chạy agent |
-| AI Task Mode | `ai_task_runs` | Một lần gọi Responses API có biên rõ |
-| Control Plane | `business_proposals`, `business_commands`, `idempotency_requests` | Đề xuất, lệnh đã ghi, chống gửi trùng HTTP |
-| MCP | `mcp_grants` | Quyền một client OAuth được làm cho một Manager |
-| Coach Configuration | `talent_profiles`, `talent_profile_versions`, `ai_instructions`, `ai_instruction_versions` | Profile cho AI, chỉ thị Manager (nguồn duy nhất; không xuất OneDrive) |
-| Dùng chung (có từ trước) | `domain_operations`, `outbox_events` | Giao việc nền (operation + event) |
-| Dùng chung (có từ trước) | `public.ai_usage_events` (mở rộng), `public.theme_suggestions`, `public.manager_view_logs`, `public.activity_logs`, `app_private.auth_rate_buckets` | Usage, chủ đề buổi sáng, nhật ký xem, audit, giới hạn tần suất |
-| Không dùng nữa | `public.coach_messages` | Giữ dữ liệu cũ, không ghi mới |
+| `public.talents` | `id`, `status` (`before_use, in_use, paused, payment_waiting, ended`), `birth_date`, `display_name` | Đọc. `isMinor` = `birth_date > hôm nay JST − 18 năm`. Chỉ phục vụ Talent `in_use` |
+| `public.talent_profiles` | `talent_id`, `storage_path`, `version` | Đọc; nội dung là file JSON ở Storage (§5) |
+| `public.follower_goals` | `talent_id`, `platform`, `target_count`, `deadline_on` | Đọc (gói `goals`) |
+| `public.categories`, `public.talent_category_memberships` | `id`, `name`, `sort_order`; `talent_id`, `category_id` | Đọc (tin tức theo danh mục, thứ tự chỉ thị) |
+| `public.coach_messages` | `id` (bigint), `talent_id`, `sender` (`talent, coach`), `origin_kind` (`chat, scheduled, reminder, review, system`), `body` (Talent ≤ 1.000, coach ≤ 10.000), `ai_run_id`, `conversation_id`, `created_at` + `ui_blocks` (§3) | Ghi tin Talent và coach |
+| `public.coach_message_attachments` | `message_id`, `talent_id`, `media_asset_id`, `position` (từ 1) | Ghi ảnh đính kèm tin |
+| `public.media_assets` | `id`, `talent_id`, `kind` (`image, video, document`), `source` (`upload, ai_video`), `storage_path` (phải bắt đầu `talents/<talent_id>/`), `mime_type`, `size_bytes`, `state` (`uploading, ready, failed`), `file_name` + 4 cột `ai_*` (§3) | Ghi video AI, ghi kết quả phân tích |
+| `public.posts` | `id`, `talent_id`, `origin` (`daily`), `content_type` (`photo, video`), `status` (`draft, awaiting_approval, returned, expired, scheduled, on_hold, published, failed, not_posted`), `current_revision_id`, `is_approval_requested`, `scheduled_at`, `adopted_at` | Tạo bài nháp, hẹn giờ, hủy hẹn giờ |
+| `public.post_revisions` | `post_id`, `talent_id`, `revision_no`, `author` (`ai, talent, ai_ng_rewrite`), `caption`, `hashtags`, `shot_guide`, `video_script`, `ai_run_id` (bắt buộc khi `author <> 'talent'`) | Mỗi lần sửa thêm một dòng; `posts.current_revision_id` trỏ bản mới nhất (khóa ngoại hoãn tới cuối giao dịch) |
+| `public.post_deliveries`, `public.post_metric_snapshots` | `post_id`, `platform`, `state`, `published_at`, `scheduled_at`, `failure_code`; `post_delivery_id`, `captured_on`, `views`, `likes`, `comments`, `saves`, `shares` | Đọc (gói `results_7d`, thẻ `kpi`). Module đăng bài ghi |
 
-## 3. Bảng
+## 3. Migration AI Core
 
-Cột `version`, `created_at`, `updated_at` có ở hầu hết bảng và không nhắc lại trong từng bảng.
+Một migration Prisma (ví dụ `prisma/migrations/<timestamp>_ai_core_writes/migration.sql`), chạy bằng login owner, sau `20261214000000_complete_db_schema`.
 
-### 3.1. Agent Mode
+```sql
+SET LOCAL lock_timeout = '5s';
 
-**`agent_conversations`** — một hội thoại của một người.
+-- A. Mở ghi cho runtime ở các bảng AI Core ghi
+DROP TRIGGER trg_coach_messages_reject_deferred_write ON public.coach_messages;
+DROP TRIGGER trg_coach_message_attachments_reject_deferred_write ON public.coach_message_attachments;
+DROP TRIGGER trg_media_assets_reject_deferred_write ON public.media_assets;
+DROP TRIGGER trg_posts_reject_deferred_write ON public.posts;
+DROP TRIGGER trg_post_revisions_reject_deferred_write ON public.post_revisions;
+DROP TRIGGER trg_post_media_reject_deferred_write ON public.post_media;
+DROP TRIGGER trg_ai_conversations_reject_deferred_write ON app_private.ai_conversations;
+DROP TRIGGER trg_ai_runs_reject_deferred_write ON app_private.ai_runs;
+DROP TRIGGER trg_daily_news_reject_deferred_write ON public.daily_news;
+DROP TRIGGER trg_theme_suggestions_reject_deferred_write ON public.theme_suggestions;
+DROP TRIGGER trg_video_generations_reject_deferred_write ON public.video_generations;
+DROP TRIGGER trg_video_generation_inputs_reject_deferred_write ON public.video_generation_inputs;
+DROP TRIGGER trg_business_proposals_reject_deferred_write ON app_private.business_proposals;
+DROP TRIGGER trg_db_read_logs_reject_deferred_write ON app_private.db_read_logs;
 
-| Cột | Kiểu | Ràng buộc |
-|---|---|---|
-| `id` | uuid | PK; UNIQUE(`id`, `actor_user_id`) để FK kép từ `agent_runs` |
-| `actor_user_id` | uuid | FK `auth_principals` |
-| `channel` | text | `talent` / `manager_ui` |
-| `talent_id` | uuid NULL | FK `talents`; có giá trị ⇔ `channel='talent'` |
-| `request_key` | uuid | UNIQUE(`actor_user_id`, `request_key`) |
-| `next_sequence` | bigint | Số thứ tự item tiếp theo |
+GRANT INSERT ON public.coach_messages, public.coach_message_attachments, public.post_revisions,
+  public.post_media, public.daily_news TO talent_runtime;
+GRANT INSERT, UPDATE ON public.media_assets, public.posts, app_private.ai_conversations, app_private.ai_runs,
+  public.theme_suggestions, public.video_generations, app_private.business_proposals TO talent_runtime;
+GRANT INSERT, DELETE ON public.video_generation_inputs, app_private.db_read_logs TO talent_runtime;
 
-**`agent_runs`** — một lượt agent trả lời một tin nhắn.
+-- B. Hội thoại trong ngày và run
+ALTER TABLE app_private.ai_conversations ALTER COLUMN state SET DEFAULT 'active';
 
-| Cột | Kiểu | Ràng buộc |
-|---|---|---|
-| `id` | uuid | PK |
-| `operation_id` | uuid | FK `domain_operations`, UNIQUE (một operation = một run) |
-| `event_id` | uuid NULL | FK `outbox_events`, UNIQUE |
-| `conversation_id`, `actor_user_id` | uuid | FK kép tới `agent_conversations(id, actor_user_id)`: hội thoại thuộc đúng người |
-| `channel`, `talent_id` | | Như hội thoại |
-| `request_key` | uuid | UNIQUE(`conversation_id`, `actor_user_id`, `request_key`) |
-| `input_hash` | text | sha256 hex của tin nhắn; trùng key khác hash → `REQUEST_KEY_REUSED` |
-| `input_text` | text | 1–1.000 ký tự |
-| `state` | text | `pending` / `running` / `succeeded` / `failed` / `cancelled` |
-| `error_code` | text NULL | Dạng `UPPER_SNAKE`; bắt buộc khi `failed`/`cancelled` |
-| `final_text` | text NULL | ≤ 8.000; bắt buộc khi `succeeded` |
-| `completion_kind` | text NULL | `answer_only` / `action_result`; bắt buộc khi `succeeded` |
-| `prompt_version`, `model` | text NULL | `key@N`, tên model |
-| `context_manifest` | jsonb NULL | Version profile/chỉ thị/prompt đã dùng ([Runtime §4.2](AI_RUNTIME_DESIGN.md#42-lắp-context)) |
-| `trace_id` | text NULL | ID trace của SDK |
-| `lease_token`, `lease_until`, `heartbeat_at` | | Có lease ⇔ `running` |
-| `model_started_at` | timestamptz NULL | Đã gọi model thì không trả về `pending` |
-| `cancel_requested_at` | timestamptz NULL | Người dùng bấm hủy |
-| `claims` | int | Số lần worker nhận run |
-| `finished_at` | timestamptz NULL | Có ⇔ trạng thái kết thúc |
+ALTER TABLE app_private.ai_runs
+  ALTER COLUMN state SET DEFAULT 'pending',
+  ADD COLUMN input jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(input) = 'object'),
+  ADD COLUMN guides text[] NOT NULL DEFAULT '{}';
+-- Chỉ mục cũ tính cả 'running': tin gửi trong lúc AI đang trả lời không tạo được run (lỗi 500).
+-- Mỗi người chỉ một run chat đang CHỜ; tin mới gộp vào đó.
+DROP INDEX app_private.ai_runs_talent_chat_active_key;
+DROP INDEX app_private.ai_runs_manager_chat_active_key;
+CREATE UNIQUE INDEX ai_runs_talent_chat_pending_key ON app_private.ai_runs (talent_id)
+  WHERE kind = 'chat' AND state = 'pending';
+CREATE UNIQUE INDEX ai_runs_manager_chat_pending_key ON app_private.ai_runs (manager_id)
+  WHERE kind = 'manager_chat' AND state = 'pending';
+CREATE INDEX ai_runs_talent_id_created_at_idx ON app_private.ai_runs (talent_id, created_at);
 
-Chỉ mục: `uq_agent_runs_active (conversation_id) WHERE state IN ('pending','running')` (một run đang chạy mỗi hội thoại → `RUN_BUSY`); `(lease_until) WHERE state='running'` cho reconciler; `(conversation_id, created_at DESC)`.
+ALTER TABLE public.coach_messages
+  ADD COLUMN ui_blocks jsonb CHECK (ui_blocks IS NULL OR jsonb_typeof(ui_blocks) = 'array');
 
-**`agent_session_items`** — item của Agents SDK, nguyên dạng.
+-- C. Chủ đề (bảng đang trống vì runtime chưa ghi được, nên thêm cột NOT NULL được)
+ALTER TABLE public.theme_suggestions
+  ADD COLUMN suggested_on date NOT NULL,
+  ADD COLUMN reason text,
+  ADD COLUMN deselected_at timestamptz CHECK (deselected_at IS NULL OR selected_at IS NOT NULL);
+DROP INDEX public.theme_suggestions_batch_selected_key;
+CREATE UNIQUE INDEX theme_suggestions_batch_selected_key ON public.theme_suggestions (batch_id)
+  WHERE selected_at IS NOT NULL AND deselected_at IS NULL;
+CREATE INDEX theme_suggestions_talent_id_suggested_on_idx ON public.theme_suggestions (talent_id, suggested_on);
 
-| Cột | Kiểu | Ràng buộc |
-|---|---|---|
-| `id` | uuid | PK |
-| `conversation_id` | uuid | FK `agent_conversations` |
-| `sequence` | bigint | UNIQUE(`conversation_id`, `sequence`) |
-| `run_id` | uuid NULL | FK `agent_runs`; NULL với receipt do Control Plane thêm |
-| `kind` | text | `message` / `function_call` / `function_call_result` / `reasoning` / `other` |
-| `role` | text NULL | `user` / `assistant` / `system`; có ⇔ `kind='message'` |
-| `item` | jsonb | Item SDK nguyên dạng |
-| `display_text` | text NULL | Văn bản cho UI |
-| `source` | text | `sdk` / `control_receipt` |
-| `discarded_at` | timestamptz NULL | Đánh dấu bỏ (`popItem`), không xóa cứng |
+-- D. Kết quả phân tích ảnh/video
+ALTER TABLE public.media_assets
+  ADD COLUMN ai_summary text CHECK (ai_summary IS NULL OR char_length(ai_summary) <= 300),
+  ADD COLUMN ai_tags text[] CHECK (ai_tags IS NULL OR cardinality(ai_tags) <= 10),
+  ADD COLUMN ai_issues text[] CHECK (ai_issues IS NULL OR ai_issues <@ ARRAY['blurry','dark','face_hidden','text_heavy','other']),
+  ADD COLUMN ai_analyzed_at timestamptz;
 
-Chỉ mục: `(conversation_id, sequence) WHERE discarded_at IS NULL`.
+-- E. Video AI: phương án trước khi tạo, nút đồng ý có giá
+ALTER TABLE public.video_generations
+  DROP CONSTRAINT video_generations_status_check,
+  ADD CONSTRAINT video_generations_status_check
+    CHECK (status IN ('planned','superseded','generating','awaiting_review','adopted','discarded','failed')),
+  ALTER COLUMN currency SET DEFAULT 'JPY',
+  ALTER COLUMN is_billable SET DEFAULT false,
+  ALTER COLUMN operation_id DROP NOT NULL,
+  ADD COLUMN theme_suggestion_id uuid,
+  ADD COLUMN post_id uuid,
+  ADD COLUMN ai_run_id uuid REFERENCES app_private.ai_runs (id) ON DELETE RESTRICT,
+  ADD COLUMN consent_message_id bigint UNIQUE,
+  ADD FOREIGN KEY (theme_suggestion_id, talent_id) REFERENCES public.theme_suggestions (id, talent_id) ON DELETE RESTRICT,
+  ADD FOREIGN KEY (post_id, talent_id) REFERENCES public.posts (id, talent_id) ON DELETE RESTRICT,
+  ADD FOREIGN KEY (consent_message_id, talent_id) REFERENCES public.coach_messages (id, talent_id) ON DELETE RESTRICT,
+  -- Có tiền chỉ khi có tin bấm nút đồng ý, và phương án đã rời trạng thái nháp.
+  ADD CHECK (consent_message_id IS NULL OR status NOT IN ('planned','superseded'));
+CREATE INDEX video_generations_talent_id_created_at_idx ON public.video_generations (talent_id, created_at);
 
-### 3.2. AI Task Mode
-
-**`ai_task_runs`** — một tác vụ AI, idempotent theo operation.
-
-| Cột | Kiểu | Ràng buộc |
-|---|---|---|
-| `id` | uuid | PK |
-| `operation_id` | uuid | FK `domain_operations`, UNIQUE; `operation_key` của operation là khóa nghiệp vụ (ví dụ `ai.task:daily_topics:<talentId>:<ngày>`) |
-| `event_id` | uuid | FK `outbox_events`, UNIQUE |
-| `task_key` | text | CHECK theo danh sách task (hiện chỉ `task.daily_topics`). Bảng dùng chung cho mọi task: service của mỗi task chỉ lease/chạy/reconcile dòng có `task_key` của mình |
-| `talent_id` | uuid NULL | FK `talents`; NULL với task không gắn Talent |
-| `input` | jsonb | Tham số đã cố định lúc lên lịch (ví dụ `{date}`) |
-| `output` | jsonb NULL | Kết quả đã kiểm schema; bắt buộc khi `succeeded` |
-| `prompt_version`, `model` | text NULL | |
-| `state` | text | `pending` / `running` / `succeeded` / `failed` |
-| `error_code` | text NULL | Bắt buộc khi `failed` |
-| `lease_token`, `lease_until` | | Có ⇔ `running` |
-| `attempts` | int | Số lần chạy (tối đa do service quyết, hiện 3) |
-| `finished_at` | timestamptz NULL | Có ⇔ `succeeded`/`failed` |
-
-Chỉ mục: `(lease_until) WHERE state='running'`. Kết quả nghiệp vụ (ví dụ `theme_suggestions`) do **service của module** ghi, cùng transaction kết thúc task.
-
-### 3.3. Usage: `public.ai_usage_events`
-
-Bảng có từ migration init, được mở rộng. Một dòng mỗi request model.
-
-| Cột thêm/đổi | Ý nghĩa |
-|---|---|
-| `talent_id` cho phép NULL | Run Manager/global không gắn Talent; CHECK: NULL thì `payer='adesso'` |
-| `cost_amount`, `cost_currency` cho phép NULL | Chưa có giá thì NULL, không ghi 0; CHECK đi theo cặp |
-| `run_id` FK `agent_runs` | Request của Agent Mode |
-| `task_run_id` FK `ai_task_runs` | Request của AI Task Mode |
-| `request_ref` | ID response của OpenAI |
-| `cached_input_tokens`, `reasoning_tokens` | int ≥ 0, mặc định 0 |
-| `payer` | `talent` / `office` / `adesso` (QA101: token agent do Adesso chịu) |
-| `price_revision`, `task_key` | Giá đã dùng; khóa tác vụ để báo cáo (`agent.talent`, `task.daily_topics`, `task.instruction_sandbox`…) |
-
-### 3.4. Business Control Plane
-
-**`business_proposals`** — đề xuất bất biến, chờ một người quyết.
-
-| Cột | Kiểu | Ràng buộc |
-|---|---|---|
-| `id` | uuid | PK |
-| `command_type` | text | CHECK theo danh sách lệnh (hiện `talent_profile.update`, `ai_instruction.write`) |
-| `actor_user_id` | uuid | Người tạo đề xuất |
-| `channel` | text | `manager_ui` / `manager_mcp` / `admin_ui` |
-| `client_grant_id` | uuid NULL | FK `mcp_grants`; có ⇔ `channel='manager_mcp'` |
-| `run_id` | uuid NULL | FK `agent_runs` |
-| `idempotency_key` | text | sha256 hex, UNIQUE |
-| `target_kind`, `target_id`, `target_label` | | `talent` / `global` / `category`; `target_id` NULL ⇔ `global` |
-| `before`, `patch` | jsonb | Bất biến sau khi tạo |
-| `payload_hash` | text | sha256 của nội dung chuẩn hóa |
-| `base_version` | bigint | Version tài nguyên lúc đề xuất (0 = tạo mới) |
-| `expires_at` | timestamptz | |
-| `state` | text | `prepared` / `consumed` / `rejected` / `expired` / `conflicted` |
-| `decided_by`, `decided_at` | | `decided_at` NULL ⇔ `prepared`; `consumed`/`rejected` cần `decided_by`; `expired` không có `decided_by` |
-
-Không có trạng thái `confirmed` trung gian: xác nhận và ghi nằm trong một transaction, đi thẳng `prepared → consumed` (hoặc `conflicted` khi CAS thua). Chỉ mục: `(actor_user_id, state, expires_at)`, `(expires_at) WHERE state='prepared'`, `(run_id)`.
-
-**`business_commands`** — lệnh đã ghi, chỉ thêm.
-
-| Cột | Kiểu | Ràng buộc |
-|---|---|---|
-| `id` | uuid | PK |
-| `command_type` | text | Như proposals |
-| `actor_kind`, `actor_user_id` | | `talent` / `manager` / `system`; `actor_user_id` NULL ⇔ `system` |
-| `channel` | text | `talent` / `manager_ui` / `manager_mcp` / `admin_ui` / `system` |
-| `run_id` | uuid NULL | FK `agent_runs` |
-| `proposal_id` | uuid NULL | FK, UNIQUE (một đề xuất thành tối đa một lệnh) |
-| `operation_id` | uuid NULL | FK `domain_operations` khi lệnh sinh effect (outbox) |
-| `idempotency_key` | text | UNIQUE |
-| `target_kind`, `target_id`, `target_label`, `payload_hash` | | |
-| `result_version` | bigint NULL | Version tài nguyên sau khi ghi |
-| `changed` | boolean | |
-| `receipt` | jsonb | Receipt trả cho UI/tool |
-
-**`idempotency_requests`** — chung cho mọi POST có `requestKey`. PK (`actor_user_id`, `route_key`, `request_key`); `payload_hash`; `response_status` + `response_body` (cùng NULL hoặc cùng có); `expires_at` mặc định 7 ngày. Ghi trong cùng transaction với thao tác nó bảo vệ: thao tác lỗi thì dòng cũng rollback.
-
-### 3.5. MCP: `mcp_grants`
-
-`id`, `manager_user_id` FK `auth_principals`, `client_id`, `capabilities text[]` (CHECK ⊂ `context.read`, `talent.search`, `instruction.history`, `talent_profile.prepare`, `ai_instruction.prepare`; không có quyền xác nhận), `issued_at`, `expires_at`, `revoked_at`. Một grant đang hiệu lực mỗi (Manager, client). Token không lưu ở đây. Mỗi lời gọi MCP đọc lại grant, nên thu hồi có hiệu lực ngay.
-
-### 3.6. Coach Configuration
-
-| Bảng | Cột chính | Ràng buộc |
-|---|---|---|
-| `talent_profiles` | `talent_id` PK, `profile jsonb`, `version`, `updated_by` | `profile` là object chỉ gồm các khóa `profile`, `direction`, `hobbiesSkills`, `futureGoal`, `tone` |
-| `talent_profile_versions` | PK(`talent_id`, `version`), `profile`, `actor_user_id` | Chỉ thêm |
-| `ai_instructions` | `scope_kind` (`global`/`talent`/`category`), `scope_id`, `talent_id`, `situation` (8 giá trị), `text` (1–1.000), `enabled`, `version` | Unique: `(situation) WHERE global`; `(scope_kind, scope_id, situation)` còn lại. `category` bị chặn bằng CHECK `chk_ai_instructions_category_not_ready` cho tới khi có bảng category canonical |
-| `ai_instruction_versions` | PK(`instruction_id`, `version`), `text`, `enabled`, `actor_user_id` | Chỉ thêm; khôi phục tạo version mới |
-
-8 giá trị `situation`: `daily_greeting`, `theme_suggestions`, `post_writing`, `post_results`, `challenge_suggestions`, `media_reminder`, `posting_window_frequency`, `conversation_limits`.
-
-### 3.7. Giá trị CHECK dùng chung
-
-| Bảng.cột | Giá trị của AI Core |
-|---|---|
-| `domain_operations.kind` | `agent.run`, `control.command`, `ai.task` (còn `coach.respond`, `coach.daily_themes` cho dòng cũ) |
-| `outbox_events.event_type` | `agent.run.requested`, `ai.task.requested`, `talent_profile.export` (còn `coach.respond`, `coach.daily_themes` cho dòng cũ) |
-
-Thêm loại việc mới = mở rộng CHECK này bằng migration (xem [Hướng dẫn mở rộng](HUONG_DAN_MO_RONG.md)).
-
-## 4. ERD
-
-```mermaid
-erDiagram
-  auth_principals ||--o{ agent_conversations : "sở hữu"
-  talents ||--o{ agent_conversations : "kênh talent"
-  agent_conversations ||--o{ agent_runs : "lượt"
-  agent_conversations ||--o{ agent_session_items : "có"
-  agent_runs ||--o{ agent_session_items : "tạo"
-  domain_operations ||--o| agent_runs : "1-1"
-  domain_operations ||--o| ai_task_runs : "1-1"
-  domain_operations ||--o{ outbox_events : "giao việc"
-  agent_runs ||--o{ ai_usage_events : "usage"
-  ai_task_runs ||--o{ ai_usage_events : "usage"
-  agent_runs ||--o{ business_proposals : "đề xuất từ run"
-  agent_runs ||--o{ business_commands : "lệnh từ run"
-  business_proposals ||--o| business_commands : "xác nhận thành"
-  mcp_grants ||--o{ business_proposals : "kênh MCP"
-  business_commands }o--o| domain_operations : "effect"
-  talents ||--o| talent_profiles : "profile AI"
-  talent_profiles ||--o{ talent_profile_versions : "lịch sử"
-  ai_instructions ||--o{ ai_instruction_versions : "lịch sử"
-  talents ||--o{ ai_instructions : "scope talent"
+-- F. Thẻ xác nhận, nhật ký sql_read
+CREATE INDEX business_proposals_actor_target_pending_idx ON app_private.business_proposals (actor_id, target_id)
+  WHERE state = 'pending';
+CREATE INDEX db_read_logs_created_at_idx ON app_private.db_read_logs (created_at);
 ```
 
-## 5. Quyền DB của role `talent_runtime`
+`video_generations.operation_id` để `NULL` trong AI Core v1: chống tạo trùng bằng `consent_message_id` (UNIQUE, một lần bấm một video) và khóa Redis `aic:fal:<videoId>`, không qua `domain_operations`.
 
-| Bảng | SELECT | INSERT | UPDATE | DELETE |
-|---|---|---|---|---|
-| `agent_conversations`, `agent_runs`, `ai_task_runs` | ✓ | ✓ | ✓ | — |
-| `agent_session_items` | ✓ | ✓ | chỉ `discarded_at` | — |
-| `business_proposals` | ✓ | ✓ | chỉ `state`, `decided_by`, `decided_at`, `version`, `updated_at` | — |
-| `business_commands` | ✓ | ✓ | — | — |
-| `idempotency_requests` | ✓ | ✓ | chỉ `response_status`, `response_body` | — |
-| `talent_profiles`, `ai_instructions`, `talent_profile_exports` | ✓ | ✓ | ✓ (qua handler lệnh) | — |
-| `talent_profile_versions`, `ai_instruction_versions` | ✓ | ✓ | — | — |
-| `mcp_grants` | ✓ | ✓ | chỉ `revoked_at` | — |
-| `public.ai_usage_events`, `public.theme_suggestions`, `public.manager_view_logs` | ✓ | ✓ | — | — |
+**Tạo run chat an toàn khi hai tin tới cùng lúc:**
 
-Test tích hợp chạy bằng login runtime nên quyền thiếu hay thừa đều lộ ra ([Runbook §2](TEST_RUNBOOK.md#2-kiểm-tự-động-chạy-được-ngay)). Xóa theo retention chạy bằng job có role riêng (đích, chờ CR08).
+```sql
+INSERT INTO app_private.ai_runs (kind, talent_id, prompt_version, input)
+VALUES ('chat', $1, $2, $3)
+ON CONFLICT (talent_id) WHERE kind = 'chat' AND state = 'pending' DO NOTHING
+RETURNING id;
+-- không có dòng trả về → SELECT id … WHERE talent_id=$1 AND kind='chat' AND state='pending' → merged = true
+```
 
-## 5a. Kết nối Supabase MCP và `db_read_logs` (đề xuất 30/11, ADR-18, chưa có migration)
+### 3.1. Cột AI Core dùng ở các bảng AI
 
-Trợ lý Manager kết nối thẳng MCP chính thức của Supabase ở chế độ `read_only`. Đề xuất tương ứng trong `database-design/04` là **P-27**.
+| Bảng | Cột AI Core ghi/đọc | Ràng buộc cần nhớ |
+|---|---|---|
+| `app_private.ai_conversations` | `id`, `kind` (`daily`), `talent_id`, `day`, `state`, `context_manifest`, `last_input_tokens`, `last_output_tokens`, `closed_at` | `(state <> 'active') = (closed_at IS NOT NULL)`; một hội thoại `active` mỗi Talent mỗi ngày. Cột `engine_ref`, `summary`, `fill_ratio`, `rollover_pending`, `previous_conversation_id` không dùng |
+| `app_private.ai_runs` | `id`, `conversation_id`, `talent_id`, `kind` (`chat, scheduled_message, daily_news, daily_themes, media_analysis`), `input`, `state` (`pending, running, succeeded, failed`), `lease_token`, `lease_until`, `prompt_version`, `model`, `context_manifest`, `guides`, `engine_ref` (id response cuối), `error_code`, `finished_at` | `(state = 'running') = (có lease)`: kết thúc hay trả về phải xóa `lease_*`. `daily_news` không có `talent_id`. `manager_id`, `operation_id`, `cancel_requested_at` không dùng |
+| `public.theme_suggestions` | `id`, `talent_id`, `batch_id`, `suggested_on`, `position` (1–3), `title`, `reason`, `selected_at`, `deselected_at`, `ai_run_id` (bắt buộc) | Một chủ đề đang chọn mỗi lô |
+| `public.daily_news` | `day`, `category_id` (NULL = chung), `items`, `ai_run_id` | UNIQUE (`day`, `category_id`) |
+| `public.post_media` | `post_id`, `talent_id`, `media_asset_id`, `position` | PK (`post_id`, `media_asset_id`): một media không lặp trong bài |
+| `public.video_generations` | `id`, `talent_id`, `plan`, `status`, `theme_suggestion_id`, `post_id`, `ai_run_id`, `consent_message_id`, `unit_price`, `currency`, `is_billable`, `provider_job_ref` (id job fal), `failure_code` (mã hoặc lý do ngắn, ≤ 300 ký tự, code cắt), `result_media_asset_id`, `completed_at` | `remade_from_id` không dùng (làm lại = phương án mới) |
+| `public.video_generation_inputs` | `video_generation_id`, `talent_id`, `media_asset_id`, `position` (1–4) | Ảnh gốc của video, thứ tự theo `position`. Đổi ảnh: trong một giao dịch khóa dòng video (`FOR UPDATE`, phải `planned`), xóa hết rồi thêm lại |
+| `app_private.business_proposals` | `id`, `actor_kind` (`talent`), `actor_id`, `channel` (`talent_chat`), `ai_run_id`, `command_type` (`post.schedule_change`), `target_type` (`post`), `target_id`, `base_version` (`posts.version`), `patch`, `payload_hash`, `state`, `decided_by_kind`, `decided_by_id`, `decided_at`, `expires_at` | `ai_run_id`, `payload_hash` (sha256 hex của `patch` dạng JSON), `expires_at` bắt buộc; ba cột `decided_*` cùng có hoặc cùng trống |
+| `app_private.db_read_logs` | `actor_kind` (`talent`), `actor_id`, `channel` (`talent_chat`), `talent_id`, `conversation_id`, `ai_run_id`, `tool`, `sql_text`, `is_blocked`, `row_count` | `id` là bigint tự tăng |
 
-- **Không có role mới:** Supabase chạy `execute_sql` bằng user Postgres chỉ đọc của chính Supabase; mình không cấp/thu quyền cho user đó được, nên **không chặn được bảng/cột ở tầng DB**. RLS có áp cho user này hay không: chưa rõ, phải thử trên project dev.
-- **Bảng `app_private.db_read_logs`** (migration `20261130000000_db_read_logs`, chưa áp Supabase dev; chỉ thêm, guardrail ở worker ghi qua `talent_runtime` **trước khi** gửi lời gọi sang Supabase): `id uuid PK`, `manager_id uuid FK managers`, `run_id uuid NULL`, `tool` (`list_tables` | `execute_sql`), `sql_text text NULL` (≤ 4.000), `blocked bool`, `created_at`. `talent_runtime`: `SELECT, INSERT`. Chưa ghi số dòng/thời gian chạy (guardrail chạy trước lời gọi; thêm guardrail đầu ra khi cần). Thời hạn lưu theo Q-AI-06.
-- **Hệ quả cho bảng hiện có:** mọi bảng trong project (kể cả `auth.users`, `app_private.*`) về nguyên tắc đọc được qua `execute_sql`; guardrail ở worker chặn theo chữ các schema/bảng bí mật. Dữ liệu bí mật không nên nằm ở dạng rõ trong DB.
-- **Dự phòng:** nếu khách không chấp nhận giới hạn trên (Q-AI-05), chuyển sang MCP server tự dựng với role `agent_reader` chỉ đọc (phương án khác (1) của ADR-18).
+### 3.2. Danh sách quyền runtime sau migration
 
-## 6. Retention
+`SELECT` ở mọi bảng trên (đã có); `INSERT` ở `coach_messages`, `coach_message_attachments`, `post_revisions`, `post_media`, `daily_news`; `INSERT, UPDATE` ở `media_assets`, `posts`, `ai_conversations`, `ai_runs`, `theme_suggestions`, `video_generations`, `business_proposals`; `INSERT, DELETE` ở `video_generation_inputs`, `db_read_logs`. Khi thêm Manager hay MCP: chỉ thêm quyền, không cần đổi bảng.
 
-- Item session, run, task, usage, proposal, command của một Talent thuộc **manifest xóa** của workflow chấm dứt: xóa sau 6 tháng, không khôi phục (KS 確認55/56). Usage cần cho đối soát hóa đơn: ẩn danh hóa thay vì xóa nếu chính sách tài chính yêu cầu (chờ CR08).
-- Hội thoại Manager (M-17): thời hạn lưu chưa có trong nguồn → chờ CR07/CR08, mặc định giữ.
-- `idempotency_requests`: xóa sau `expires_at` (job chưa làm).
+### 3.3. Chỗ code mẫu phải đổi theo schema này
 
-## 7. Quy tắc khi đổi schema AI Core
+Code mẫu chạy trên DB dev dựng bằng file SQL tay (`tools/sql/demo-ai-core-v2*.sql`), khác bảng thật ở các điểm sau. **Chưa chạy thật**, kiểm khi dựng:
 
-1. Viết migration mới; **không sửa migration đã áp** (mọi migration trong repo hiện đã áp Supabase dev).
-2. Đổi hoặc bỏ bảng/cột đang có dữ liệu: expand (thêm mới, code dùng cái mới) rồi contract (migration riêng bỏ cái cũ), có đếm dữ liệu trước khi bỏ.
-3. Bảng mới trong `app_private`: bật RLS, `REVOKE ALL … FROM PUBLIC,anon,authenticated`, policy `backend_runtime`, GRANT tối thiểu theo §5, trigger `require_next_version` + `set_updated_at` nếu có cột `version`.
-4. Đồng bộ `schema.prisma` (back-relation của FK kép để dạng mảng, theo PRISMA.md), rồi `npm run test:local`: replay toàn bộ migration trên DB tạm và kiểm `schema.prisma` khớp DB.
-5. Áp lên Supabase bằng `npm run db:migrate` (login owner); kiểm `db:status` và `db:diff` ([Runbook §3.2](TEST_RUNBOOK.md#32-áp-migration-lên-supabase)). Không dùng `prisma migrate dev`, `db push`, `migrate reset`.
-6. Không đụng `coach_messages`; không mở trigger chặn ghi của bảng nghiệp vụ (`posts`, `post_deliveries`…) trong migration của AI Core.
+| Chỗ | Code mẫu | Bản thật |
+|---|---|---|
+| Ảnh gốc của video | Cột mảng `video_generations.source_media_asset_ids` | Bảng `video_generation_inputs` (`position` 1…n); đọc bằng `array_agg(media_asset_id ORDER BY position)`; `setVideoSource` xóa rồi thêm lại trong giao dịch có khóa dòng video |
+| Id job fal | `provider_request_id` | `provider_job_ref` (webhook tìm video theo cột này) |
+| Lý do lỗi video | `failure_reason` | `failure_code`, cùng nội dung (mã hoặc lý do ngắn ≤ 300 ký tự) |
+| Bản nháp do AI viết | `post_revisions` không ghi `ai_run_id` | Ghi `ai_run_id` = run hiện tại (CHECK bắt buộc khi `author <> 'talent'`) |
+| Tạo thẻ xác nhận | Không ghi `ai_run_id`, `payload_hash` | Ghi `ai_run_id` = run hiện tại, `payload_hash`, nên ghi `base_version` = `posts.version` |
+| Quyết định thẻ | Chỉ đặt `decided_at` | Đặt cả `decided_by_kind = 'talent'`, `decided_by_id = talentId`, `decided_at` (CHECK cùng có) |
+| Chỉ mục run chat | `ai_runs_one_chat … WHERE state IN ('pending','running')` | `ai_runs_talent_chat_pending_key` chỉ trên `pending` (§3) |
+| Quyền | `DELETE` ở nhiều bảng cho nút Reset | Như §3.2 |
+
+## 4. Bảng của module khác (AI Core chỉ đọc)
+
+Đã có trong repo BE (migration `20261214000000_complete_db_schema`, chi tiết cột ở `database-design/12` §5.3, §6.6, §7.1, §8.1). Runtime chỉ `SELECT`; module quản trị và đăng bài ghi.
+
+| Bảng | Cột AI Core đọc | Dùng làm gì |
+|---|---|---|
+| `public.ng_words` | `word` | Một danh sách toàn hệ thống; so khớp sau khi chuẩn hóa ([SECURITY_DESIGN.md](SECURITY_DESIGN.md)) |
+| `public.ai_instructions` | `scope` (`global, category, talent`), `category_id`, `talent_id`, `storage_path`, `is_enabled`, `version` | Chỉ lấy `is_enabled = true`; nội dung là file ở Storage (§5) |
+| `public.social_accounts` | `id`, `talent_id`, `platform`, `status` | SNS đã nối (gói ngữ cảnh) |
+| `public.follower_snapshots` | `social_account_id`, `talent_id`, `captured_on`, `follower_count` | Số follower theo ngày (gói `goals`, thẻ `kpi`) |
+
+## 5. Storage
+
+Một bucket riêng tư `talent-media`. Runtime đọc/ghi bằng service key của BE (chỉ ở server); người dùng chỉ nhận link ký ngắn hạn.
+
+| Đường dẫn | Nội dung | Ai ghi |
+|---|---|---|
+| `talents/<talentId>/<mediaId>` | Ảnh/video Talent tải lên và video AI (`media_assets.storage_path`) | FE/API khi tải lên; worker khi nhận video fal.ai |
+| `talents/<talentId>/memories.md` | Trí nhớ dài hạn: mỗi dòng `- [YYYY-MM-DD] [<loại>] <ghi chú> (source: message:<id>) 「AI の推測」`, chỉ thêm cuối ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §3.8) | Công cụ `memory_note` |
+| `talents/<talentId>/profile/v<N>-<uuid>.json` | Hồ sơ Talent: `{schema_version:1, profile, direction, hobbies_skills, future_goals, tone}` (`talent_profiles.storage_path`) | Màn quản trị (module hồ sơ) |
+| `ai_instructions.storage_path`, ví dụ `talents/<talentId>/instructions/v<N>.md` | Chỉ thị Markdown, chia mục `## テーマ` `## 下書き` `## 動画` `## 投稿時間` `## 毎日の声かけ` `## その他`; đổi nội dung = file mới + tăng `version` | Màn quản trị (module chỉ thị) |
+
+Link ký: hạn 1 giờ, tạo ngay khi cần (dữ liệu thẻ, danh sách ảnh, ảnh gửi model, ảnh gửi fal.ai). Không ghi link ký vào log hay DB.
+
+## 6. Thời hạn lưu và dọn dẹp
+
+| Dữ liệu | Thời hạn | Cách dọn |
+|---|---|---|
+| `app_private.db_read_logs` | 7 ngày (`DB_READ_LOG_RETENTION_DAYS`) | Worker mỗi giờ: `DELETE … WHERE id IN (SELECT id … WHERE created_at < now() - make_interval(days => $1) LIMIT 5000)`, lặp tới khi xóa < 5.000 dòng |
+| Redis `aic:tx:*` | 36 giờ | TTL |
+| Redis `aic:idem:*`, `aic:event:*` | 24 giờ, 7 ngày | TTL |
+| Bảng còn lại | Theo vòng đời Talent (xóa sau 6 tháng 退会, rút lui) | Module tài khoản, chưa làm |
+
+## 7. Sau khi đổi schema
+
+1. Áp migration bằng login owner.
+2. `npm run ai:sql-schema` → sinh lại `sql-schema.generated.ts` (danh sách bảng/cột trong prompt, [PROMPTS.md](PROMPTS.md) §1.3). Commit file sinh ra. Prompt đổi nên transcript trong ngày tự mở lại.
+3. Bảng mới mà `sql_read` cần đọc: thêm vào danh sách bảng đọc được ([HUONG_DAN_MO_RONG.md](HUONG_DAN_MO_RONG.md) §6) rồi làm lại bước 2.

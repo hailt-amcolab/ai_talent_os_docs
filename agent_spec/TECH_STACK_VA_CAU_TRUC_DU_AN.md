@@ -1,6 +1,6 @@
 # Tech stack và cấu trúc dự án
 
-Tài liệu này mô tả codebase: công nghệ, cấu trúc, mẫu thiết kế, quy ước và cách triển khai. Dự án có **hai repo riêng**: `ai-talent-os-be` (BE, triển khai lên VPS) và `ai-talent-os-fe` (FE, triển khai lên Vercel); mọi đường dẫn mã trong tài liệu tính từ gốc repo tương ứng. Phiên bản thư viện lấy theo lockfile của từng repo. Tính năng nghiệp vụ làm theo `SCD/`; đặc tả từng dịch vụ ở các bộ khác trong `agent_spec/`. Phần AI theo kiến trúc **AI Core v2** ([ai-core-v2/](ai-core-v2/README.md), bản 1.1 ngày 14/12/2026): Codex app-server trong container trên VPS, đăng nhập bằng một tài khoản ChatGPT dùng chung, không có OpenAI API key.
+Tài liệu này mô tả codebase: công nghệ, cấu trúc, mẫu thiết kế, quy ước và cách triển khai. Dự án có **hai repo riêng**: `ai-talent-os-be` (BE, triển khai lên VPS) và `ai-talent-os-fe` (FE, triển khai lên Vercel); mọi đường dẫn mã trong tài liệu tính từ gốc repo tương ứng. Phiên bản thư viện lấy theo lockfile của từng repo. Tính năng nghiệp vụ làm theo `SCD/`; đặc tả từng dịch vụ ở các bộ khác trong `agent_spec/`. Phần AI theo **AI Core v1** ([ai-core/](ai-core/README.md), bản 2.0 ngày 16/12/2026): worker gọi **OpenAI API** bằng khóa API của khách (Agents SDK cho hội thoại, Responses API cho tác vụ một lần gọi). Người dùng chốt ngày 16/12/2026, sau khi khách gửi OpenAI API key ngày 15/12/2026. AI Core v2 (Codex app-server + gói ChatGPT, [ai-core-v2/](ai-core-v2/README.md)) **không dùng nữa**, chỉ giữ để tham khảo. Code mẫu: repo BE nhánh `demo-v1` (`src/ai-codex/`), repo FE nhánh `demo`.
 
 ## 1. Kiến trúc tổng thể
 
@@ -12,16 +12,11 @@ flowchart LR
   subgraph S["VPS"]
     P["nginx<br/>reverse proxy HTTPS"]
     A["api<br/>Hono, PM2 cluster (compose)"]
-    K["worker<br/>dist/worker.js (compose)"]
-    R[("redis<br/>BullMQ")]
-    CX["Container Codex (compose)<br/>bridge.mjs + app-server, mạng codex-net"]
-    EG["proxy ra ngoài<br/>chỉ tới OpenAI"]
+    K["worker<br/>dist/worker.js (compose)<br/>AI Core: Agents SDK"]
+    R[("redis<br/>BullMQ, transcript, SSE")]
     P --> A
     A <--> R
     K <--> R
-    K -- "TCP 4500 qua cầu nối" --> CX
-    CX -- "cổng MCP của worker<br/>(ghi + sql_read)" --> K
-    CX --> EG
   end
   B["Trình duyệt / PWA<br/>của Talent, Manager"] -- "Tải trang, JS, sw.js" --> W
   B -- "HTTPS, JSON, SSE<br/>Authorization: Bearer" --> P
@@ -31,7 +26,7 @@ flowchart LR
   K --> DB
   A --> ST[("Supabase Storage<br/>ảnh, video")]
   K --> ST
-  EG --> OA["OpenAI<br/>(gói ChatGPT, qua Codex)"]
+  K --> OA["OpenAI API<br/>(khóa API của khách)"]
   K --> SM["Supabase MCP<br/>chỉ đọc"]
   K --> X["Dịch vụ ngoài<br/>Upload-Post, fal.ai,<br/>SMTP của khách, Web Push"]
   A --> X
@@ -45,7 +40,7 @@ flowchart LR
 - **FE chỉ có giao diện.** Không có route API, server action, middleware hay rewrite `/api`. Không đặt khóa bí mật hay logic nghiệp vụ trên Vercel.
 - **BE là nơi duy nhất** đọc/ghi dữ liệu ứng dụng, cấp quyền nghiệp vụ, giữ khóa bí mật, nhận webhook và mở `/mcp`. FE chỉ gọi Supabase Auth để giữ/làm mới phiên; đăng nhập mật khẩu đi qua BE.
 - **Supabase:** Postgres (dữ liệu nghiệp vụ), Auth, Storage (ảnh, video, bucket private, bản gốc lâu dài). Hồ sơ, chỉ thị AI, kiến thức, mục tiêu, số liệu chỉ nằm trong Postgres; hệ thống không dùng OneDrive (khách chốt 02/12/2026).
-- **Một VPS** chạy `nginx` cài trên máy, còn lại **hết trong Docker Compose** của repo BE (V2-ADR-18, 14/12/2026): `migrate`, `api` (PM2 cluster), `worker`, `redis`, proxy ra ngoài `codex-egress` và các container Codex sống lâu dài (`codex-talent-<n>`, `codex-manager-<n>`, `codex-task-<n>`, `codex-news`) trong mạng `internal` `codex-net`. Worker nói với Codex qua cầu nối TCP `bridge.mjs` trong mỗi container; không container nào mount `docker.sock`, không có PM2 hay user hệ thống riêng cho worker trên máy ([ai-core-v2/VAN_HANH.md](ai-core-v2/VAN_HANH.md)). VPS chỉ giữ dữ liệu Redis (hàng đợi); hỏng VPS thì dựng lại được, reconciler của worker đọc lại trạng thái từ Postgres.
+- **Một VPS** chạy `nginx` cài trên máy, còn lại **hết trong Docker Compose** của repo BE: `migrate`, `api` (PM2 cluster), `worker`, `redis`. Worker gọi thẳng OpenAI API, Supabase MCP (chỉ đọc, cho `sql_read`) và fal.ai; không có container AI riêng. VPS chỉ giữ dữ liệu Redis (hàng đợi, transcript trong ngày); hỏng VPS thì dựng lại được, Postgres là nguồn sự thật.
 
 ## 2. Tech stack
 
@@ -95,13 +90,16 @@ flowchart LR
 | web-push | 3.6.7 | Gửi Web Push bằng VAPID |
 | PM2 | 7.1.2 | Quản lý tiến trình: cluster cho API, tự khởi động lại, chờ request xong mới tắt |
 | dotenv | 18.0.10 | Chỉ cho Prisma CLI đọc `.env` (`prisma.config.ts`) |
-| BullMQ + ioredis; Redis | 6.7.8 + 5.11.1; image `redis:7.4-alpine` | Hàng đợi `agent-interactive`, `ai-tasks` và lịch chạy của worker |
-| Codex CLI (`codex app-server`) | ghim phiên bản, chốt sau POC | Bộ máy AI duy nhất (AI Core v2): chat của Talent và Manager, tác vụ nền, tìm xu hướng. Chạy trong container của compose; worker nói JSON-RPC qua TCP tới cầu nối `bridge.mjs`, cầu nối nối với stdin/stdout của `codex app-server` (`src/ai-codex/`, `deploy/codex/`), bật bằng cờ `ENABLE_CODEX_CORE`. Không dùng `@openai/agents` hay `openai`, không có OpenAI API key |
-| Docker Engine + Compose (trên VPS) | bản ổn định | Chạy mọi service của BE, kể cả container Codex và proxy ra ngoài; mạng `codex-net` khai `internal: true` trong compose |
-| `@modelcontextprotocol/sdk` | 1.32.2 | Máy chủ MCP cho ChatGPT của Manager tại `/mcp` (`src/mcp/`, có thêm `sql_read`); cổng MCP của worker cho Codex (`src/ai-codex/mcp-gateway/`: công cụ ghi + `sql_read`); kết nối Supabase MCP chỉ đọc từ worker (`mcp-gateway/sql-read.ts`) |
+| BullMQ + ioredis; Redis | 6.7.8 + 5.11.1; image `redis:7.4-alpine` | Hàng đợi `agent-interactive`, `ai-tasks` và lịch chạy của worker; transcript trong ngày, sự kiện SSE của AI Core |
+| `@openai/agents` | 0.22.0 | AI Core v1 (`src/ai-core/`, cờ `ENABLE_AI_CORE`): mỗi lượt hội thoại là một run của Agents SDK trong worker, công cụ chạy cùng tiến trình. Luôn qua `new Runner({ traceIncludeSensitiveData: false })`, `store: false` ([ai-core/AI_RUNTIME_DESIGN.md](ai-core/AI_RUNTIME_DESIGN.md)) |
+| `openai` | 7.64.0 | Responses API cho tác vụ một lần gọi (tin tức có `web_search`, phân tích ảnh) với khuôn JSON strict |
+| `libpg-query` | 18.3.0 | Parser của Postgres cho bộ lọc SQL của `sql_read` |
+| ffmpeg (`ffmpeg`, `ffprobe`) | gói của image worker | Cắt khung hình video để AI xem |
+| Docker Engine + Compose (trên VPS) | bản ổn định | Chạy mọi service của BE |
+| `@modelcontextprotocol/sdk` | 1.32.2 | Client tới Supabase MCP chỉ đọc cho `sql_read` của AI Core (token chỉ ở worker); sau này máy chủ MCP cho ChatGPT của Manager tại `/mcp` (`src/mcp/`, [chatgpt-mcp-spec/](chatgpt-mcp-spec/README.md)) |
 | `@supabase/supabase-js` | 2.119.0 | Kiểm JWT (`getClaims()`), tra user và phiên; Supabase Storage (signed URL cho ảnh, video) |
 | Upload-Post | gọi bằng `fetch` | Đăng bài SNS, số liệu |
-| `@fal-ai/client` | 1.11.0 | Client chính thức của fal.ai để tạo video AI (Kling): gửi job vào hàng đợi của fal (`fal.queue.submit`), nhận kết quả qua webhook hoặc hỏi trạng thái; chỉ gọi từ worker, khóa `FAL_KEY` chỉ ở BE |
+| fal.ai (gọi bằng `fetch`) | — | Tạo video AI: gửi job vào hàng đợi của fal, nhận kết quả qua webhook có chữ ký Ed25519 hoặc hỏi trạng thái; chỉ gọi từ worker, khóa `FAL_KEY` chỉ ở BE. Code mẫu không dùng `@fal-ai/client` ([ai-core/TOOLS_AND_COMMANDS.md](ai-core/TOOLS_AND_COMMANDS.md) §4) |
 | Nodemailer | 10.6.2 | Gửi mọi thư (kết quả đơn, mật khẩu tạm, đặt lại mật khẩu, thông báo cho Manager) qua SMTP của nhà cung cấp khách đã có; chỉ gọi từ worker hoặc BE. Supabase Auth không gửi thư nào |
 
 ### 2.3. Hạ tầng và vận hành
@@ -109,11 +107,10 @@ flowchart LR
 | Thành phần | Vai trò |
 |---|---|
 | Vercel | Chứa FE (repo `ai-talent-os-fe`), build và phục vụ PWA qua HTTPS. Cấu hình ở mục 7.2 |
-| VPS Xserver | Chứa BE: `nginx` cài trên máy; mọi thứ khác trong Docker Compose: `migrate` (chạy một lần trước `api`), `api` (PM2), `worker`, `redis`, `codex-egress`, các container Codex |
+| VPS Xserver | Chứa BE: `nginx` cài trên máy; mọi thứ khác trong Docker Compose: `migrate` (chạy một lần trước `api`), `api` (PM2), `worker`, `redis` |
 | nginx | Reverse proxy HTTPS trước `api`; chứng chỉ cho tên miền BE. Webhook, Web Push và `/mcp` đều cần HTTPS |
-| Docker Compose (`docker-compose.yml` ở gốc repo BE) | `migrate`, `api`, `worker`, `redis` (có mật khẩu, AOF), `codex-egress`, `codex-*`; hai mạng `backend` và `codex-net` ([ai-core-v2/VAN_HANH.md §5](ai-core-v2/VAN_HANH.md#5-compose)); `db` PostgreSQL 17 local là tùy chọn (profile `local-db`) |
-| Image Codex (`talentos/codex:<phiên bản>`), image proxy ra ngoài (Squid) | Node + Codex CLI ghim phiên bản + `bridge.mjs`; proxy chỉ cho tên miền OpenAI. Thiết kế ở [ai-core-v2/VAN_HANH.md §1–§2](ai-core-v2/VAN_HANH.md#1-image-codex) |
-| Image `node:22.20-alpine` | Build nhiều tầng, chạy bằng user `node`, có healthcheck |
+| Docker Compose (`docker-compose.yml` ở gốc repo BE) | `migrate`, `api`, `worker`, `redis` (có mật khẩu, AOF), mạng `backend`; `db` PostgreSQL 17 local là tùy chọn (profile `local-db`) |
+| Image `node:22.20-alpine` | Build nhiều tầng, chạy bằng user `node`, có healthcheck; image của worker cài thêm `ffmpeg` |
 | Supabase (Postgres, Auth, Storage) | Dữ liệu nghiệp vụ, đăng nhập, ảnh và video |
 
 ## 3. Cấu trúc thư mục
@@ -136,20 +133,8 @@ ai-talent-os-be/
 │  │  ├─ app.ts                     Dựng app Hono: middleware, CORS, gắn module, dạng lỗi, OpenAPI
 │  │  └─ auth.ts                    Guard xác thực, requireOrigin, IP client
 │  ├─ control/                      Lớp kiểm soát nghiệp vụ: actor, phân quyền, lệnh ghi, đề xuất, idempotency, rate limit, transaction
-│  ├─ ai/                           Phần dùng chung của AI (không phụ thuộc bộ máy)
-│  │  ├─ prompts/                   Prompt có phiên bản (agent.talent@N, agent.manager@N, task.*@N)
-│  │  ├─ tools/                     Danh mục công cụ Manager (gọi qua control/)
-│  │  └─ context/                   Dựng gói ngữ cảnh 8 phần từ Postgres
-│  ├─ ai-codex/                     AI Core v2: bộ chạy Codex (cây đầy đủ ở ai-core-v2/RUNTIME_CODEX.md §9)
-│  │  ├─ engine/                    CodexEngine; app-server.ts (TCP tới cầu nối, chỗ duy nhất biết tên lệnh); fake.ts
-│  │  ├─ process-pool.ts            Kết nối tới các container Codex, giám sát, bảng thread nóng
-│  │  ├─ threads.ts, thread-lock.ts Mở, chuyển, dựng lại thread; đo mức đầy; mỗi thread một lượt
-│  │  ├─ session-code.ts            Mã phiên trong Redis
-│  │  ├─ run-turn.ts, run-task.ts   Một lượt chat; một tác vụ nền
-│  │  ├─ quota.ts                   Hạn mức tuần của gói ChatGPT
-│  │  ├─ secret-filter.ts           Quét bí mật trong câu trả lời
-│  │  └─ mcp-gateway/               Cổng MCP cho Codex: talent.ts, manager.ts, sql-read.ts
-│  ├─ mcp/                          Máy chủ MCP cho ChatGPT của Manager tại /mcp
+│  ├─ ai-core/                      AI Core v1: hội thoại AI coach, tác vụ buổi sáng, công cụ, video, sql_read (bảng file ở ai-core/AI_CORE_ARCHITECTURE.md §2)
+│  ├─ mcp/                          Máy chủ MCP cho ChatGPT của Manager tại /mcp (chưa làm; chatgpt-mcp-spec/)
 │  ├─ modules/                      Một thư mục cho mỗi tính năng (EP01–EP10)
 │  │  ├─ <tính năng>/
 │  │  │  ├─ schemas.ts              Schema zod của đầu vào/đầu ra
@@ -191,10 +176,9 @@ ai-talent-os-be/
 ├─ tools/                           Script vận hành và kiểm thử (export-openapi, prisma-safe…)
 ├─ certs/                           CA công khai của Supabase
 ├─ ecosystem.config.cjs             Cấu hình PM2 cho api
-├─ deploy/codex/                    Dockerfile của image Codex, bridge.mjs, squid.conf
 ├─ tools/deploy.sh                  Triển khai lên VPS qua SSH (`npm run deploy`)
 ├─ Dockerfile                       Tầng migration và tầng runtime (api, worker)
-├─ docker-compose.yml               migrate, api, worker, redis, codex-egress, codex-* (+ db local tùy chọn)
+├─ docker-compose.yml               migrate, api, worker, redis (+ db local tùy chọn)
 ├─ prisma.config.ts
 ├─ tsconfig.json
 ├─ package.json
@@ -309,8 +293,8 @@ Quy tắc phụ thuộc:
 
 ### 4.5. Worker
 
-- `src/worker.ts` (dispatcher, BullMQ `agent-interactive` + `ai-tasks`, lịch, reconciler, bộ chạy Codex) dùng chung `container.ts` với API. Chạy là service `worker` của compose (`node dist/worker.js`, một tiến trình, user `node`), nối hai mạng `backend` (`172.31.0.10`) và `codex-net` (`172.30.0.10`). Không có quyền Docker. Thiết kế runtime ở [AI Core v2](ai-core-v2/RUNTIME_CODEX.md).
-- Worker không mở cổng HTTP ra Internet. Chỉ mở cổng MCP cho Codex trên `172.30.0.10` (mạng `codex-net`) và cổng nội bộ cho `sql_read` của `/mcp` trên `172.31.0.10` (mạng `backend`, chỉ `api` gọi). Một luật nft chặn container Codex gọi vào máy chủ ([ai-core-v2/VAN_HANH.md §3](ai-core-v2/VAN_HANH.md#3-mạng-và-tường-lửa)). Worker ra Internet tới Upload-Post, fal.ai, Supabase (kể cả Supabase MCP); OpenAI do Codex gọi qua proxy. Webhook luôn vào `api` qua nginx.
+- Worker (dispatcher, lịch, reconciler; khi `ENABLE_AI_CORE=true` thêm hai consumer BullMQ `agent-interactive` + `ai-tasks` của AI Core, gắn ở `src/worker-process.ts`) dùng chung `container.ts` với API. Chạy là service `worker` của compose (`node dist/worker.js`, một tiến trình, user `node`), trong mạng `backend`. Không có quyền Docker. Thiết kế AI ở [ai-core/AI_RUNTIME_DESIGN.md](ai-core/AI_RUNTIME_DESIGN.md).
+- Worker không mở cổng nào. Worker ra Internet tới OpenAI API, Supabase (kể cả Supabase MCP chỉ đọc), Upload-Post, fal.ai. Webhook (kể cả của fal.ai) luôn vào `api` qua nginx.
 - Redis chỉ trong mạng `backend` của compose, có mật khẩu; cổng `127.0.0.1:6379` của máy chủ chỉ để dev, có thể bỏ trên server.
 - Retry lỗi kỹ thuật phải chống trùng; retry job không được biến thành tự đăng lại bài lỗi.
 
@@ -410,7 +394,7 @@ Biến cần cho tính năng auth (đăng nhập, đăng ký, TOTP, đặt lại
 | `RECAPTCHA_SECRET_KEY` | **Có** | Khóa bí mật reCAPTCHA v3, kiểm ở BE khi nộp đơn |
 | `RECAPTCHA_MIN_SCORE` | Không (0.5) | Điểm tối thiểu để nhận đơn |
 | `REDIS_URL` | **Có** | Redis của compose: `redis://:${REDIS_PASSWORD}@redis:6379` trong compose, `redis://127.0.0.1:6379` khi dev chạy `npm run dev`; worker gửi thư kết quả đơn và mật khẩu tạm qua hàng đợi |
-| `ENABLE_CODEX_CORE`, `CODEX_*`, `TALENT_MCP_PORT`, `MANAGER_MCP_PORT`, `WORKER_INTERNAL_*`, `SESSION_CODE_LENGTH`… | Khi bật AI | Biến của AI Core v2, danh sách và ý nghĩa ở [ai-core-v2/RUNTIME_CODEX.md §9.1](ai-core-v2/RUNTIME_CODEX.md#91-biến-môi-trường). Không có `OPENAI_API_KEY`. Secret tách ba file ([ai-core-v2/VAN_HANH.md §10](ai-core-v2/VAN_HANH.md#10-giờ-secret-sao-lưu)): `.env` (api + worker), `.env.worker` (chỉ worker: `SUPABASE_MCP_TOKEN`, `SUPABASE_PROJECT_REF`, `CODEX_BRIDGE_TOKEN`, `CODEX_LOCAL_MCP_TOKEN`), `.env.codex` (chỉ container Codex: hai token nội bộ). `SUPABASE_MCP_TOKEN` là PAT của một tài khoản Supabase riêng cho máy chủ |
+| `ENABLE_AI_CORE`, `OPENAI_API_KEY`, `AI_COACH_MODEL`, `AI_TASK_MODEL`, `SUPABASE_MCP_TOKEN`, `SUPABASE_PROJECT_REF`, `FAL_KEY`, `FAL_*`, `SQL_READ_*`, `VIDEO_UNIT_PRICE`… | Khi bật AI | Biến của AI Core v1, danh sách, mặc định và ý nghĩa ở [ai-core/AI_CORE_ARCHITECTURE.md §6](ai-core/AI_CORE_ARCHITECTURE.md#6-cấu-hình). Secret chỉ worker dùng (`OPENAI_API_KEY`, `SUPABASE_MCP_TOKEN`, `FAL_KEY`) để ở `.env.worker`, không đưa cho `api`. `SUPABASE_MCP_TOKEN` là PAT của một tài khoản Supabase riêng cho máy chủ |
 
 Supabase Auth **không** gửi thư: không cấu hình SMTP hay template trong Supabase Dashboard. Link đặt lại mật khẩu do BE tạo bằng `auth.admin.generateLink` rồi gửi qua SMTP của BE (chi tiết ở `supabase-db-auth-spec/`).
 
@@ -422,7 +406,7 @@ Không bao giờ đặt khóa bí mật trong biến `NEXT_PUBLIC_*` hoặc tron
 
 | Cách | Lệnh |
 |---|---|
-| BE | Trong repo BE: `docker compose up -d redis` (thêm `--profile local-db up -d db` nếu dùng Postgres local), rồi `npm run dev` (http://localhost:8080) và `npm run worker`. Phần AI kiểm bằng app-server giả, không cần Codex thật; Codex thật chỉ chạy trên server thử (ai-core-v2/KE_HOACH_POC_VA_TRIEN_KHAI.md) |
+| BE | Trong repo BE: `docker compose up -d redis` (thêm `--profile local-db up -d db` nếu dùng Postgres local), rồi `npm run dev` (http://localhost:8080) và `npm run worker`. Phần AI: kiểm tự động không cần model; kiểm thật cần `OPENAI_API_KEY` ([ai-core/TEST_RUNBOOK.md](ai-core/TEST_RUNBOOK.md)) |
 | FE | Trong repo FE: `npm run dev:https` (https://localhost:3000), `NEXT_PUBLIC_API_URL=http://localhost:8080` |
 | Thử trên điện thoại | Đường hầm HTTPS (ngrok, cloudflared) tới FE và BE; thêm URL FE vào `CORS_ORIGINS` của BE |
 
@@ -443,7 +427,7 @@ Vercel áp header từ `next.config.ts` (CSP, header bảo mật, `sw.js` không
 
 | Bước | Lệnh / việc |
 |---|---|
-| Chuẩn bị | Docker + Compose và nginx cài trên máy VPS; thư mục `/var/lib/talentos/codex/{talent,manager,task,news}` (UID 1000, `0700`); `.env` theo mục 6.2 (có `APP_ENV=production`), `.env.worker`, `.env.codex`; một luật nft cho cầu nối `br-codexnet`; đăng nhập Codex bằng mã thiết bị ([ai-core-v2/VAN_HANH.md §3–§4, §8](ai-core-v2/VAN_HANH.md#8-triển-khai)) |
+| Chuẩn bị | Docker + Compose và nginx cài trên máy VPS; `.env` theo mục 6.2 (có `APP_ENV=production`), `.env.worker` (secret chỉ worker dùng). Lần đầu bật AI: theo [ai-core/AI_CORE_ARCHITECTURE.md §9](ai-core/AI_CORE_ARCHITECTURE.md#9-triển-khai) |
 | Chạy | Từ máy lập trình: `npm run deploy` (`tools/deploy.sh`: gửi mã qua SSH, `docker compose up -d --build --wait`, giữ bản trước ở `.old`). `db` chỉ khi dùng Postgres local |
 | nginx | Cài trên máy VPS (không chạy trong compose), làm reverse proxy HTTPS trước `127.0.0.1:8080`; chứng chỉ Let's Encrypt lấy và tự gia hạn bằng certbot. Cấu hình bên dưới |
 | Migration | Service `migrate` của compose chạy tự động trước `api`; xem trạng thái: `docker compose run --rm migrate npm run db:status` |
@@ -455,13 +439,13 @@ Cấu hình nginx bắt buộc:
 - Đường dẫn `…/runs/{id}/stream` (SSE): `proxy_buffering off`, `proxy_read_timeout` đủ dài, nếu không chữ trả lời bị dồn hoặc kết nối bị ngắt.
 - `client_max_body_size` khớp với giới hạn thân request của BE.
 
-Triển khai BE: `npm run deploy`. Sau mỗi lần triển khai có phần AI: kiểm mạng (`npm run codex:netcheck`, không có cổng nào ở `0.0.0.0`).
+Triển khai BE: `npm run deploy`. Đổi schema DB thì chạy lại `npm run ai:sql-schema` trước khi triển khai worker.
 
 ## 8. Kiểm thử
 
 | App | Lệnh | Phạm vi |
 |---|---|---|
-| BE | `npm test` (`node --test 'src/**/*.test.ts'`), `npm run typecheck`; tất cả kiểm thử tự động trên Postgres tạm: `npm run test:local` | App, CORS, OpenAPI, biến môi trường, DB, push; Control Plane, runtime agent, morning task, MCP (tích hợp); chiều import (`architecture.test.ts`) |
+| BE | `npm test` (`node --test 'src/**/*.test.ts'`), `npm run typecheck`; tất cả kiểm thử tự động trên Postgres tạm: `npm run test:local` | App, CORS, OpenAPI, biến môi trường, DB, push; AI Core: `node --test src/ai-core/*.test.ts` (không gọi model; ca bắt buộc ở [ai-core/TEST_RUNBOOK.md §2](ai-core/TEST_RUNBOOK.md)); chiều import (`architecture.test.ts`) |
 | FE | `npm test` (`vitest run`), `npm run lint`, `npm run build` | Logic trong `lib/` (nhận biết máy và trình duyệt, lớp gọi BE, định dạng); component có trạng thái hoặc tương tác |
 | Máy thật | Ca máy thật trong `pwa-platform-spec/CA_KIEM_THU_VI.md` | Cài, push, cập nhật, mất mạng trên iPhone và Android |
 
