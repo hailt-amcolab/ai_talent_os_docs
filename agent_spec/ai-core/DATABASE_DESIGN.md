@@ -49,12 +49,14 @@ DROP TRIGGER trg_video_generations_reject_deferred_write ON public.video_generat
 DROP TRIGGER trg_video_generation_inputs_reject_deferred_write ON public.video_generation_inputs;
 DROP TRIGGER trg_business_proposals_reject_deferred_write ON app_private.business_proposals;
 DROP TRIGGER trg_db_read_logs_reject_deferred_write ON app_private.db_read_logs;
+DROP TRIGGER trg_notifications_reject_deferred_write ON public.notifications;
 
 GRANT INSERT ON public.coach_messages, public.coach_message_attachments, public.post_revisions,
   public.post_media, public.daily_news TO talent_runtime;
 GRANT INSERT, UPDATE ON public.media_assets, public.posts, app_private.ai_conversations, app_private.ai_runs,
   public.theme_suggestions, public.video_generations, app_private.business_proposals TO talent_runtime;
 GRANT INSERT, DELETE ON public.video_generation_inputs, app_private.db_read_logs TO talent_runtime;
+GRANT INSERT, UPDATE (read_at) ON public.notifications TO talent_runtime;
 
 -- B. Hội thoại trong ngày và run
 ALTER TABLE app_private.ai_conversations ALTER COLUMN state SET DEFAULT 'active';
@@ -84,7 +86,9 @@ ALTER TABLE public.theme_suggestions
 DROP INDEX public.theme_suggestions_batch_selected_key;
 CREATE UNIQUE INDEX theme_suggestions_batch_selected_key ON public.theme_suggestions (batch_id)
   WHERE selected_at IS NOT NULL AND deselected_at IS NULL;
-CREATE INDEX theme_suggestions_talent_id_suggested_on_idx ON public.theme_suggestions (talent_id, suggested_on);
+-- Một lô mỗi Talent mỗi ngày: batch chạy lại không tạo lô thứ hai (ghi bằng ON CONFLICT DO NOTHING).
+CREATE UNIQUE INDEX theme_suggestions_talent_day_position_key
+  ON public.theme_suggestions (talent_id, suggested_on, position);
 
 -- D. Kết quả phân tích ảnh/video
 ALTER TABLE public.media_assets
@@ -116,6 +120,12 @@ CREATE INDEX video_generations_talent_id_created_at_idx ON public.video_generati
 CREATE INDEX business_proposals_actor_target_pending_idx ON app_private.business_proposals (actor_id, target_id)
   WHERE state = 'pending';
 CREATE INDEX db_read_logs_created_at_idx ON app_private.db_read_logs (created_at);
+
+-- G. Nơi đăng theo bài (BR-4-2-08, OI-306); bài có sẵn nhận cả ba. Bỏ trùng ở code.
+ALTER TABLE public.posts
+  ADD COLUMN destinations text[] NOT NULL DEFAULT '{instagram,tiktok,youtube}'
+    CHECK (cardinality(destinations) BETWEEN 1 AND 3
+      AND destinations <@ ARRAY['instagram','tiktok','youtube']::text[]);
 ```
 
 `video_generations.operation_id` để `NULL` trong AI Core v1: chống tạo trùng bằng `consent_message_id` (UNIQUE, một lần bấm một video) và khóa Redis `aic:fal:<videoId>`, không qua `domain_operations`.
@@ -136,17 +146,17 @@ RETURNING id;
 |---|---|---|
 | `app_private.ai_conversations` | `id`, `kind` (`daily`), `talent_id`, `day`, `state`, `context_manifest`, `last_input_tokens`, `last_output_tokens`, `closed_at` | `(state <> 'active') = (closed_at IS NOT NULL)`; một hội thoại `active` mỗi Talent mỗi ngày. Cột `engine_ref`, `summary`, `fill_ratio`, `rollover_pending`, `previous_conversation_id` không dùng |
 | `app_private.ai_runs` | `id`, `conversation_id`, `talent_id`, `kind` (`chat, scheduled_message, daily_news, daily_themes, media_analysis`), `input`, `state` (`pending, running, succeeded, failed`), `lease_token`, `lease_until`, `prompt_version`, `model`, `context_manifest`, `guides`, `engine_ref` (id response cuối), `error_code`, `finished_at` | `(state = 'running') = (có lease)`: kết thúc hay trả về phải xóa `lease_*`. `daily_news` không có `talent_id`. `manager_id`, `operation_id`, `cancel_requested_at` không dùng |
-| `public.theme_suggestions` | `id`, `talent_id`, `batch_id`, `suggested_on`, `position` (1–3), `title`, `reason`, `selected_at`, `deselected_at`, `ai_run_id` (bắt buộc) | Một chủ đề đang chọn mỗi lô |
+| `public.theme_suggestions` | `id`, `talent_id`, `batch_id`, `suggested_on`, `position` (1–3), `title`, `reason`, `selected_at`, `deselected_at`, `ai_run_id` (bắt buộc) | Một chủ đề đang chọn mỗi lô; một lô mỗi Talent mỗi ngày (UNIQUE `talent_id, suggested_on, position`) |
 | `public.daily_news` | `day`, `category_id` (NULL = chung), `items`, `ai_run_id` | UNIQUE (`day`, `category_id`) |
 | `public.post_media` | `post_id`, `talent_id`, `media_asset_id`, `position` | PK (`post_id`, `media_asset_id`): một media không lặp trong bài |
 | `public.video_generations` | `id`, `talent_id`, `plan`, `status`, `theme_suggestion_id`, `post_id`, `ai_run_id`, `consent_message_id`, `unit_price`, `currency`, `is_billable`, `provider_job_ref` (id job fal), `failure_code` (mã hoặc lý do ngắn, ≤ 300 ký tự, code cắt), `result_media_asset_id`, `completed_at` | `remade_from_id` không dùng (làm lại = phương án mới) |
-| `public.video_generation_inputs` | `video_generation_id`, `talent_id`, `media_asset_id`, `position` (1–4) | Ảnh gốc của video, thứ tự theo `position`. Đổi ảnh: trong một giao dịch khóa dòng video (`FOR UPDATE`, phải `planned`), xóa hết rồi thêm lại |
+| `public.video_generation_inputs` | `video_generation_id`, `talent_id`, `media_asset_id`, `position` (1…số ảnh tối đa của model video) | Ảnh gốc của video, thứ tự theo `position`. Đổi ảnh: trong một giao dịch khóa dòng video (`FOR UPDATE`, phải `planned`), xóa hết rồi thêm lại |
 | `app_private.business_proposals` | `id`, `actor_kind` (`talent`), `actor_id`, `channel` (`talent_chat`), `ai_run_id`, `command_type` (`post.schedule_change`), `target_type` (`post`), `target_id`, `base_version` (`posts.version`), `patch`, `payload_hash`, `state`, `decided_by_kind`, `decided_by_id`, `decided_at`, `expires_at` | `ai_run_id`, `payload_hash` (sha256 hex của `patch` dạng JSON), `expires_at` bắt buộc; ba cột `decided_*` cùng có hoặc cùng trống |
 | `app_private.db_read_logs` | `actor_kind` (`talent`), `actor_id`, `channel` (`talent_chat`), `talent_id`, `conversation_id`, `ai_run_id`, `tool`, `sql_text`, `is_blocked`, `row_count` | `id` là bigint tự tăng |
 
 ### 3.2. Danh sách quyền runtime sau migration
 
-`SELECT` ở mọi bảng trên (đã có); `INSERT` ở `coach_messages`, `coach_message_attachments`, `post_revisions`, `post_media`, `daily_news`; `INSERT, UPDATE` ở `media_assets`, `posts`, `ai_conversations`, `ai_runs`, `theme_suggestions`, `video_generations`, `business_proposals`; `INSERT, DELETE` ở `video_generation_inputs`, `db_read_logs`. Khi thêm Manager hay MCP: chỉ thêm quyền, không cần đổi bảng.
+`SELECT` ở mọi bảng trên (đã có); `INSERT` ở `coach_messages`, `coach_message_attachments`, `post_revisions`, `post_media`, `daily_news`; `INSERT, UPDATE` ở `media_assets`, `posts`, `ai_conversations`, `ai_runs`, `theme_suggestions`, `video_generations`, `business_proposals`; `INSERT, DELETE` ở `video_generation_inputs`, `db_read_logs`; `INSERT, UPDATE (read_at)` ở `notifications`. Khi thêm Manager hay MCP: chỉ thêm quyền, không cần đổi bảng.
 
 ### 3.3. Chỗ code mẫu phải đổi theo schema này
 
@@ -173,6 +183,7 @@ Code mẫu chạy trên DB dev dựng bằng file SQL tay (`tools/sql/demo-ai-co
 | `public.ai_instructions` | `scope` (`global, category, talent`), `category_id`, `talent_id`, `storage_path`, `is_enabled`, `version` | Chỉ lấy `is_enabled = true`; nội dung là file ở Storage (§5) |
 | `public.social_accounts` | `id`, `talent_id`, `platform`, `status` | SNS đã nối (gói ngữ cảnh) |
 | `public.follower_snapshots` | `social_account_id`, `talent_id`, `captured_on`, `follower_count` | Số follower theo ngày (gói `goals`, thẻ `kpi`) |
+| `public.system_settings` | `video_price_estimate`, `currency` | Giá một lần tạo video (JPY, Manager đặt ở M-18), chép vào `video_generations.unit_price` lúc lưu phương án |
 
 ## 5. Storage
 
@@ -194,7 +205,7 @@ Link ký: hạn 1 giờ, tạo ngay khi cần (dữ liệu thẻ, danh sách ả
 | `app_private.db_read_logs` | 7 ngày (`DB_READ_LOG_RETENTION_DAYS`) | Worker mỗi giờ: `DELETE … WHERE id IN (SELECT id … WHERE created_at < now() - make_interval(days => $1) LIMIT 5000)`, lặp tới khi xóa < 5.000 dòng |
 | Redis `aic:tx:*` | 36 giờ | TTL |
 | Redis `aic:idem:*`, `aic:event:*` | 24 giờ, 7 ngày | TTL |
-| Bảng còn lại | Theo vòng đời Talent (xóa sau 6 tháng 退会, rút lui) | Module tài khoản, chưa làm |
+| Bảng còn lại và mọi file dưới `talents/<talentId>/` ở Storage (ảnh, video, hồ sơ, chỉ thị, `memories.md`) | Theo vòng đời Talent (xóa sau 6 tháng 退会, rút lui) | Module tài khoản, chưa làm; Storage xóa theo tiền tố thư mục (AC-3-1-28) |
 
 ## 7. Sau khi đổi schema
 

@@ -93,7 +93,7 @@ sequenceDiagram
 - `daily_news` chạy một lần mỗi ngày cho mọi danh mục có Talent đang dùng + nhóm chung (一般, chung). Nếu hôm nay đã có tin thì bỏ qua và chạy thẳng `daily_themes`.
 - `daily_themes` gộp hai việc trong một lần gọi: chủ đề và tin nhắn giới thiệu chủ đề. Không có run `scheduled_message` theo sau.
 - `scheduled_message` (khung trưa/tối, tham số `band`) đã có trong runner và bộ áp kết quả; chưa có bộ hẹn giờ gọi.
-- Bộ hẹn giờ thật chưa có: cần chạy `daily_news` lúc 05:00 JST và `daily_themes` cho từng Talent `in_use` có hồ sơ. Code mẫu chạy chuỗi này khi Talent bấm Start.
+- Bộ hẹn giờ thật chưa có: cần chạy `daily_news` lúc 05:00 JST và `daily_themes` cho từng Talent `in_use` có hồ sơ, bắt đầu từ 07:30 JST (§8). Code mẫu chạy chuỗi này khi Talent bấm Start.
 
 ## 5. Luồng ảnh và video
 
@@ -123,9 +123,11 @@ Biến môi trường (đọc thẳng `process.env`, không qua schema env chung
 | Biến | Mặc định | Dùng ở | Ý nghĩa |
 |---|---|---|---|
 | `ENABLE_AI_CORE` | tắt | api, worker | `true` mới gắn route và consumer |
+| `ENABLE_POST_SCHEDULE` | tắt | api, worker | `true` mới cho đặt/huỷ lịch; Sprint 3 tắt ([FLOW_AND_CARDS.md](FLOW_AND_CARDS.md) §2) |
 | `OPENAI_API_KEY` | — | worker | Bắt buộc |
 | `AI_COACH_MODEL` | — | worker | Model hội thoại, bắt buộc (đã chạy với `gpt-6-luna`) |
 | `AI_TASK_MODEL` | = `AI_COACH_MODEL` | worker | Model cho tin tức và phân tích ảnh |
+| `AI_TASK_CONCURRENCY` | 6 | worker | Số job song song của hàng `ai-tasks` (§8) |
 | `AGENT_MODEL_MAX_STEPS` | 8 | worker | Số lần gọi model tối đa trong một run (gồm vòng công cụ) |
 | `AGENT_COMPUTE_TIMEOUT_MS` | 30000 | worker | Hạn một lượt chat (BR-3-4-14, OI-311); quá hạn → run `failed`, phản hồi muộn bị bỏ |
 | `TASK_COMPUTE_TIMEOUT_MS` | 180000 | worker | Hạn tác vụ; tin tức được gấp đôi |
@@ -137,14 +139,14 @@ Biến môi trường (đọc thẳng `process.env`, không qua schema env chung
 | `SQL_READ_MAX_ROWS` | 100 | worker | |
 | `SQL_READ_MAX_BYTES` | 16384 | worker | Cắt dòng cho tới khi JSON kết quả nhỏ hơn |
 | `DB_READ_LOG_RETENTION_DAYS` | 7 | worker | |
-| `VIDEO_UNIT_PRICE` | 500 | cả hai | Giá một lần tạo video (JPY); Manager đặt, hiện là giá tạm |
 | `FAL_KEY` | rỗng | worker | Rỗng = video giả |
-| `FAL_VIDEO_MODEL` | `minimax/h3-max/image-to-video` | worker | |
+| `FAL_VIDEO_MODEL` | `fal-ai/kling-video/o3/pro/reference-to-video` | worker | Rẻ nhất trong 3 model khách duyệt (16/12/2026); số ảnh tối đa theo model (`falMaxImages`) |
+| `FAL_VIDEO_AUDIO` | bật | worker | `0` = video không tiếng (Kling O3; có tiếng giá cao hơn) |
 | `FAL_WEBHOOK_BASE_URL` | rỗng | worker | Gốc HTTPS công khai của API; rỗng = chỉ kiểm định kỳ |
 | `FAL_JOB_TIMEOUT_SECONDS` | 600 | worker | Quá hạn thì video `failed` (10 phút, BR-5-2-01, OI-311) |
 | `FAKE_VIDEO_SECONDS` | 12 | worker | Chế độ giả |
 
-Hằng số trong code: hạn bấm nút có giá 600 giây; chat 4 job song song, tác vụ 2; khóa Talent 120 giây; hợp đồng run 60 giây, nhịp tim 5 giây.
+Hằng số trong code: chat tối đa 30 tin/phút mỗi Talent; giá video đọc từ `system_settings.video_price_estimate`; hạn bấm nút có giá 600 giây; chat 4 job song song, tác vụ 2; khóa Talent 120 giây; hợp đồng run 60 giây, nhịp tim 5 giây.
 
 Worker khởi động sẽ từ chối (ghi log, không gắn AI Core) nếu thiếu `OPENAI_API_KEY` hoặc `AI_COACH_MODEL`. Thiếu token MCP chỉ cảnh báo.
 
@@ -168,13 +170,14 @@ Worker khởi động sẽ từ chối (ghi log, không gắn AI Core) nếu thi
 | `aic:fal:<videoId>` | job fal `{requestId, statusUrl, responseUrl, submittedAt}` | 2 ngày | commands |
 | `aic:fal-hook:<videoId>` | kết quả webhook | 1 ngày, `NX` | api ghi; worker đọc trước khi hỏi fal |
 
-Redis mất dữ liệu thì: transcript mở lại từ Postgres (một lần trượt cache); run đang chờ mất job thì phải đẩy lại (chưa có bộ quét); video đang tạo mất lịch kiểm (chưa có bộ quét lại từ `video_generations.status='generating'`).
+Redis mất dữ liệu thì: transcript mở lại từ Postgres (một lần trượt cache); run đang chờ mất job thì bộ quét đẩy lại ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §4); video đang tạo mất lịch kiểm (chưa có bộ quét lại từ `video_generations.status='generating'`).
 
 ## 8. Đồng thời
 
-- Hàng `agent-interactive` (chat) chạy 4 job song song; hàng `ai-tasks` chạy 2, độ ưu tiên `daily_news`/`daily_themes`/`scheduled_message` = 2, còn lại (`media_analysis`) = 3 (số nhỏ chạy trước).
+- Hàng `agent-interactive` (chat) chạy 4 job song song; hàng `ai-tasks` chạy `AI_TASK_CONCURRENCY` (mặc định 6; code mẫu 2), độ ưu tiên `daily_news`/`daily_themes`/`scheduled_message` = 2, còn lại (`media_analysis`) = 3 (số nhỏ chạy trước).
 - Mỗi Talent một khóa, lấy **trước** khi giành run: job gặp khóa đang giữ thì để run `pending` nguyên, dời job 1 giây (`moveToDelayed`, không tính là lần thử) và ném `DelayedError` ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §4).
 - Chỉ một run `chat` **đang chờ** cho mỗi Talent (chỉ mục duy nhất một phần). Tin gửi khi run đang chạy tạo run chờ mới; run đó đợi khóa rồi trả lời mọi tin chưa trả lời.
+- **Đỉnh buổi sáng:** mỗi Talent một run `daily_themes` 10–25 giây. Với 6 job song song: 100 Talent ≈ 3–7 phút, 300 Talent ≈ 9–21 phút (2 job: 300 Talent tới 1 giờ). Vì vậy bộ hẹn giờ tạo run `daily_themes` từ **07:30 JST**, sắp theo khung giờ gửi của Talent (sáng trước); tin chỉ ghi khi run xong, nên Talent thấy tin trước hoặc quanh 08:00. Token: 6 run song song × ~31.000 token, mỗi run vài lượt gọi, còn xa hạn 2 triệu token/phút; tăng tiếp khi số Talent lớn hơn, đo lại p95 thời gian xong lô (mục tiêu: lô xong trước 08:00).
 - Giới hạn OpenAI của dự án khách (đo 16/12/2026): 5.000 request/phút, 2 triệu token/phút. Một lượt chat ≈ 31.000 token vào (92% cache). Muốn chạy nhiều Talent cùng lúc hơn thì tăng concurrency và đo lại.
 
 ## 9. Triển khai
@@ -183,3 +186,51 @@ Redis mất dữ liệu thì: transcript mở lại từ Postgres (một lần t
 - Bí mật của worker để ở file env riêng của worker (`.env.worker`), không đưa cho `api`.
 - Thứ tự lần đầu: áp migration ([DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3) bằng login owner → `npm run ai:sql-schema` (sinh lại mô tả bảng nếu schema khác) → bật `ENABLE_AI_CORE=true` ở cả hai → khởi động lại.
 - Webhook fal.ai cần đường HTTPS công khai tới `api` (`/api/v1/webhooks/fal`); không có thì để trống `FAL_WEBHOOK_BASE_URL`, worker tự hỏi fal mỗi 10 giây.
+
+## 10. Phía Manager
+
+Việc Manager được làm qua AI: [README.md](README.md) mục "Phía Manager".
+
+### 10.1. Dùng lại gì của AIコーチ, khác gì
+
+| Phần | Dùng lại | Khác ở phía Manager |
+|---|---|---|
+| Gọi model | `llm.ts` `runTurn`, `runTask`; `store:false`; không gửi nội dung lên trace ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md)) | Prompt riêng `MANAGER_PROMPT` ([PROMPTS.md](PROMPTS.md) §9), không dùng `PROMPTS.md` |
+| Hàng đợi, khóa, SSE | `agent-interactive`, nhịp tim run, kênh sự kiện | Khóa và transcript theo `managerId`, không theo `talentId` |
+| `sql_read` | `sql-read.ts` chế độ `open`, `supabase-mcp.ts`, `db_read_logs` ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §5) | Bỏ luật 6–7 (một talent), giữ luật 8 (cột ẩn) ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.2) |
+| Lệnh ghi | Command handler dùng chung với màn hình M-08, M-15/M-16 và module Bài đăng | Không tự viết đường ghi riêng cho AI |
+| Đề xuất | `business_proposals` (`channel='manager_chat'`) | Không hết hạn, xác nhận khi đối tượng đã đổi thì hỏi lại (`database-design/12` §5.4) |
+| Giai đoạn, nút | Không có | Không có `flow.ts`, `allowedActions`, `<guide>`; chỉ có thẻ đề xuất ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.1) |
+| Từ cấm | `ng-words.ts` | Câu trả lời cho Manager không lọc; chỉ kiểm nội dung sẽ đăng (bài của tài khoản văn phòng) và, nếu khách muốn, chỉ thị (README, V6) |
+| Trí nhớ dài hạn | Không dùng | Không có `memories.md` cho Manager |
+
+Prompt Manager là prompt riêng ([PROMPTS.md](PROMPTS.md) §9), không ghép từ các phần của prompt Talent.
+
+### 10.2. Kiến trúc
+
+```mermaid
+flowchart LR
+  AD[Màn quản trị M-17] -- REST/SSE --> API[api]
+  CG[ChatGPT của Manager] -- OAuth + /mcp --> API
+  API -- job manager_chat --> R[(Redis)] --> W[worker]
+  W -- Agents SDK --> OAI[OpenAI]
+  W -- công cụ Manager --> CORE[manager-core]
+  API -- công cụ /mcp --> CORE
+  CORE --> PG[(Postgres)] & ST[(Storage)]
+  API -- sql_read qua cổng nội bộ --> W -- execute_sql chỉ đọc --> MCP[Supabase MCP]
+```
+
+- **M-17**: giống chat của Talent. API ghi tin, tạo run, đẩy job; worker gọi model và chạy công cụ.
+- **`/mcp`**: ChatGPT là model. Hệ thống không gọi OpenAI, không có prompt, chỉ cung cấp công cụ. `/mcp` chạy trong API; OAuth, `mcp_grants`, hạn mức theo [chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md](../chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md) §4–§5, §9.
+- **`sql_read` của `/mcp`**: token Supabase MCP chỉ ở worker, nên API gọi cổng nội bộ `POST /internal/sql-read` của worker (mạng nội bộ, `WORKER_INTERNAL_TOKEN`). Thân request: `{ managerId, mcpGrantId, query }`.
+
+Bố cục mã đề xuất, trong `src/ai-core/manager/`:
+
+| File | Việc |
+|---|---|
+| `manager-core.ts` | Công cụ đọc dùng chung (`talent_search`, `context_read`, `instruction_read`, `sql_read`) và kiểm tham số. Nhận `actor = { managerId, channel, conversationId?, runId?, mcpGrantId? }` |
+| `manager-tools.ts` | Công cụ của M-17 cho Agents SDK: phần đọc + `*_prepare` + `proposal_confirm` + `ui_show` |
+| `mcp-tools.ts` | Công cụ của `/mcp`: phần đọc + `profile_update`, `instruction_update` (ghi ngay sau khi ChatGPT hỏi) |
+| `manager-runner.ts` | Một lượt M-17: dựng lịch sử, gọi `runTurn`, lưu tin AI |
+| `manager-prompt.ts` | `MANAGER_PROMPT`, `MANAGER_PROMPT_VERSION` |
+| `manager-routes.ts` | REST và SSE của M-17 ([API_DESIGN.md](API_DESIGN.md) §8) |

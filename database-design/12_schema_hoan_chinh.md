@@ -549,6 +549,7 @@ Bài đăng, một dòng từ 投稿案 tới khi kết thúc. Nguồn: báo gi�
 | `content_type` | text | Không | CHECK `IN ('photo','video')` | |
 | `status` | text | Không | CHECK `IN ('draft','awaiting_approval','returned','expired','scheduled','on_hold','published','failed','not_posted')` | 投稿案, 承認待ち, 差し戻し, 期限切れ, 予約済み, 停止中のため保留, 投稿済み, 失敗, 投稿しない |
 | `current_revision_id` | bigint | Có | FK kép (`current_revision_id`, `id`) → `post_revisions` (`id`, `post_id`), DEFERRABLE vì tham chiếu vòng (QUY_TAC §10 mục 5) | Bản nội dung đang dùng; FK kép để chỉ trỏ được tới bản của chính bài này |
+| `destinations` | text[] | Không | DEFAULT `'{instagram,tiktok,youtube}'`; CHECK `cardinality(destinations) BETWEEN 1 AND 3 AND destinations <@ ARRAY['instagram','tiktok','youtube']::text[]` | Nơi đăng talent chọn ở SCR-T12「投稿先」, giữ theo từng bài; AI sửa bài không đổi cột này. Nơi đăng thật = `destinations` bỏ `youtube` khi bài không có video, rồi bỏ mạng chưa kết nối. Nguồn: OI-306, BR-4-2-08 (PM chốt 16/12/2026, `CR_CANDIDATE`, khách chưa xác nhận); migration: `agent_spec/ai-core/DATABASE_DESIGN.md` §3 mục G |
 | `is_approval_requested` | boolean | Không | DEFAULT false | Talent tick「仕事の投稿のため、マネージャーに承認を依頼する」(v0.3 T-12 ❼, Figma SCR-T12) |
 | `scheduled_at` | timestamptz | Có | CHECK có khi `status IN ('scheduled','on_hold','awaiting_approval')` | Giờ đăng; AI chọn trong khung giờ ở chỉ thị (Q&A表 No.56) |
 | `adopted_at` | timestamptz | Có | | 採用 |

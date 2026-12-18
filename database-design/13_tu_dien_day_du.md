@@ -773,6 +773,7 @@ Quyền runtime: SELECT, INSERT, UPDATE
 | `content_type` | text | Có | `photo` hoặc `video` |
 | `status` | text | Có | `draft` 投稿案, `awaiting_approval` 承認待ち (chờ duyệt), `returned` 差し戻し (bị trả lại), `expired` 期限切れ (quá hạn), `scheduled` 予約済み (đã đặt lịch), `on_hold` 停止中のため保留 (tạm giữ vì đang dừng), `published` 投稿済み, `failed` 失敗, `not_posted` 投稿しない |
 | `current_revision_id` | bigint | Không | Bản nội dung đang dùng (FK kép → `post_revisions` của chính bài này) |
+| `destinations` | text[] | Có | Nơi đăng talent chọn ở SCR-T12「投稿先」: 1–3 giá trị trong `instagram`, `tiktok`, `youtube`; mặc định cả ba. Đăng thật bỏ `youtube` khi bài không có video và bỏ mạng chưa kết nối. AI sửa bài không đổi cột này (OI-306, BR-4-2-08; khách chưa xác nhận) |
 | `is_approval_requested` | boolean | Có | Talent tick「マネージャーに承認を依頼する」(nhờ manager duyệt). true thì sau 採用 bài vào 承認待ち |
 | `scheduled_at` | timestamptz | Không | Giờ đăng do AI chọn trong khung giờ ghi ở chỉ thị; bắt buộc khi 予約済み, 停止中のため保留, 承認待ち |
 | `adopted_at` | timestamptz | Không | Lúc talent 採用 (chọn dùng) bài |

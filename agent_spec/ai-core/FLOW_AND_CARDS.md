@@ -60,6 +60,8 @@ Các cờ phụ:
 
 `isAllowed(flow, action)`: như bảng, thêm một ngoại lệ: `choose_theme` cũng được khi `rechoose_theme` hoặc `another_theme` có trong danh sách (thẻ chủ đề hiện lại; bài thứ hai trong ngày).
 
+**Tắt đặt lịch** (`ENABLE_POST_SCHEDULE` khác `true`, Sprint 3): bỏ `cancel_schedule` khỏi mọi danh sách; `POST /posts/{id}/adopt` và `POST /proposals/{id}/confirm` trả `409 SCHEDULING_DISABLED`; không nạp công cụ `post_schedule` và bỏ các dòng prompt chứa `post_schedule` (cùng cách `withoutSqlRead`, [PROMPTS.md](PROMPTS.md) §1.2). Bài không vào được `scheduled`; T-12 chỉ lưu nơi đăng (BR-4-2-08).
+
 `stageOptions` và `stageActions` là hàm thuần (không đọc DB) để test và bộ ca kiểm dùng chung.
 
 ## 3. Danh sách nút
@@ -73,7 +75,7 @@ Nhãn là chữ lưu làm nội dung tin của Talent khi bấm (FE tự vẽ nh
 | `send_media` | Gửi ảnh/video | FE mở bộ chọn ảnh; tin kèm ảnh | `draft_create` → thẻ `draft`; ảnh lạc đề → thẻ `upload` |
 | `open_draft` | Đặt lịch với bản nháp này | FE mở màn bản nháp | — |
 | `revise_draft` | Sửa lại bản nháp giúp mình | nói | Chỉ hỏi "sửa chỗ nào?", không công cụ, không thẻ |
-| `make_video_plan` | Tạo video | nói | `video_plan_save` (3 cảnh, 1 ảnh rõ nhất) → thẻ `video_plan` |
+| `make_video_plan` | Tạo video | nói | `video_plan_save` (3 cảnh, 1 tới số ảnh tối đa của model video) → thẻ `video_plan` |
 | `proceed_plan` | Làm theo kế hoạch này | nói | thẻ `video_confirm` (không gọi công cụ) |
 | `confirm_video` | Tạo video theo nội dung này | nói | `video_generate` → thẻ `video_status` |
 | `revise_video_plan` | Sửa kế hoạch video | nói | Hỏi chỗ cần đổi; thẻ `video_plan` |

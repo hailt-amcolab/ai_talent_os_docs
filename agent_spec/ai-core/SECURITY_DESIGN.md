@@ -69,15 +69,24 @@ Chi tiết bộ lọc: [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §5. Đi�
 
 | Giới hạn | Hậu quả | Cách làm khi dựng |
 |---|---|---|
-| Chưa có bộ quét run `running` quá hạn lease và run `pending` mất job | Redis/worker chết giữa chừng → run treo, Talent không được trả lời tới khi nhắn lại | Bộ quét mỗi phút: `running` quá `lease_until` → `failed`; `pending` quá 2 phút không có job → đẩy lại |
-| Chưa có bộ quét video `generating` mất lịch kiểm | Video xong ở fal nhưng không về | Khi khởi động, đưa mọi video `generating` có `provider_job_ref` vào `aic:video-due` |
 | `decideProposal` của code mẫu không có điều kiện `state='pending'` khi đổi trạng thái | Bấm "はい" hai lần cùng lúc có thể đặt lịch hai lần | Theo [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §3.5 |
 | Chỉ mục run chat của code mẫu tính cả `running` | Tin gửi lúc AI đang trả lời bị lỗi 500 | Theo [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3 |
 | Từ cấm so khớp chữ (sau chuẩn hóa), không hiểu ngữ cảnh | Lách bằng cách viết khác vẫn có thể lọt | Kiểm bài theo ngữ cảnh bằng AI là việc của module bài đăng, chưa làm |
 
-## 9. Câu hỏi cho khách
+## 9. Điều báo cho khách
 
-| Mã | Câu hỏi | Mặc định tới khi có trả lời |
-|---|---|---|
-| Q-AI-01 | Có đăng ký ZDR (không lưu dữ liệu ở OpenAI, kể cả log giám sát 30 ngày) không? Dữ liệu có người dưới 18 tuổi | `store:false`, chưa ZDR |
-| Q-AI-02 | Có đồng ý gửi trace kỹ thuật (không có nội dung) về OpenAI không? Không đồng ý thì tắt hẳn trace của Agents SDK | Bật, không có nội dung |
+Không còn câu hỏi chờ khách (chốt 16/12/2026, US-16 #40383 G-1):
+
+- Mọi lời gọi `store:false`; trace của Agents SDK chỉ có khung, không có nội dung (§7).
+- Không xin ZDR ở giai đoạn này: OpenAI vẫn giữ log giám sát lạm dụng tới 30 ngày. Báo khách điều này (dữ liệu có người dưới 18 tuổi).
+- Trước khi mở cho Talent thật, người vận hành kiểm tài khoản OpenAI của khách không bật chia sẻ dữ liệu để huấn luyện (ghi vào danh sách phát hành).
+- Chặn gửi tin dồn dập: tối đa 30 tin/phút mỗi Talent (`429 RATE_LIMITED`, [API_DESIGN.md](API_DESIGN.md) §2.2).
+
+## 10. Phía Manager
+
+- Chỉ có **một loại quyền**: mọi Manager làm được cùng một việc ([TĐ] BR-1-6-04 CONFIRMED) và xem được mọi talent kể cả talent không phụ trách ([TĐ] BR-7-1-01). AI không thêm hay bớt quyền so với màn hình.
+- Manager đăng nhập bằng mật khẩu và mã TOTP 6 số ([TĐ] BR-1-6-01). Manager bị vô hiệu hóa thì mất cả quyền qua ChatGPT ([TĐ] BR-NFR-3-5-05, AC-NFR-3-5-05).
+- Mỗi Manager dùng thông tin xác thực riêng; hệ thống tự xác định người dùng, không nhận mã Manager do ChatGPT gửi ([BG] A4, mục 10).
+- Việc trên màn hình ghi vào `activity_logs` ([TĐ] BR-NFR-3-4-02). Mở thông tin, hội thoại hay kết quả của talent ghi vào `manager_view_logs` ([TĐ] BR-7-6-01). AI đọc hộ Manager cũng phải ghi như vậy ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6).
+- `sql_read` của Manager chặn cột cá nhân ở mọi bảng: [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.2.
+- **Giới hạn đã biết:** BE không chứng minh được Manager đã bấm đồng ý trong ChatGPT, vì Manager có thể đặt "luôn cho phép". Bù lại bằng phiên bản file, nút「前の版に戻す」 và nhật ký.

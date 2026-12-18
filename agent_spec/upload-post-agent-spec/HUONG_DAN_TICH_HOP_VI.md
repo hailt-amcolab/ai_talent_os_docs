@@ -6,6 +6,8 @@ Hướng dẫn dựng phần đăng bài qua Upload-Post:
 - hủy lịch, dừng đăng tự động, báo đăng lỗi và mất kết nối (7-2, 7-5, 8-5, 8-6);
 - lấy số liệu mỗi ngày và khung giờ tương tác (8-7, 8-9, 3-10).
 
+**Cập nhật 18/12/2026:** theo các quyết định Close đến 08/12 trong `AI-Talent-OS_Q&A表.xlsx` (No.70, 77, 95, 103, 106, 134, 151, 152, 162) và trang công khai của Upload-Post đọc ngày 17/12 (giá, giới hạn). Mã nguồn đặt trong repo BE `ai-talent-os-be` (thư mục `apps/` cũ đã bỏ).
+
 Ca kiểm thử ở [CA_KIEM_THU_VI.md](CA_KIEM_THU_VI.md) (viết tắt **CK**). Đăng nhập, phiên, quyền ở [../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md](../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md); thông báo push ở [../pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md](../pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md); nơi lưu ảnh, video ở [../KIEN_TRUC_LUU_TRU_SUPABASE.md](../KIEN_TRUC_LUU_TRU_SUPABASE.md).
 
 **Đọc trước:**
@@ -19,22 +21,25 @@ Ca kiểm thử ở [CA_KIEM_THU_VI.md](CA_KIEM_THU_VI.md) (viết tắt **CK**)
 
 | Mục | Quy tắc |
 |---|---|
-| Mạng | Instagram, TikTok, YouTube. Cùng tư liệu và chú thích cho cả ba; bài chỉ có ảnh thì bỏ YouTube; mạng chưa kết nối thì bỏ qua |
+| Mạng | Instagram, TikTok, YouTube. Cùng tư liệu và chú thích cho cả ba; bài chỉ có ảnh thì bỏ YouTube; mạng chưa kết nối thì bỏ qua. Talent chọn mạng sẽ đăng ở T-12 (`posts.destinations`, xem `ai-core/TOOLS_AND_COMMANDS.md` §3.2): chỉ lập delivery cho mạng vừa được chọn vừa đã kết nối |
 | Số tài khoản | Một tài khoản mỗi mạng cho mỗi tài năng; tài khoản của nhóm (ユニット, nhóm nghệ sĩ) coi là tài khoản công ty |
 | Ai kết nối | Tài năng tự đăng nhập mạng xã hội. Instagram phải là tài khoản doanh nghiệp hoặc nhà sáng tạo |
 | Cách kết nối | **Connect API** (`oauth/{platform}/start`, hạn 15 phút, màn do mình dựng). Adapter phải đổi được sang trang kết nối dựng sẵn hạn 48 giờ (`generate-jwt`) mà không sửa nghiệp vụ |
 | Đổi, ngắt tài khoản mạng | Chặn khi tài khoản đó còn lịch đăng; hiện danh sách lịch để tài năng tự hủy trước |
 | Lúc đăng ký hồ sơ Upload-Post | Khi tài năng sang 利用中 (đang dùng, đã đăng ký thanh toán); tài khoản công ty khi được tạo. Phí Upload-Post tính theo số hồ sơ |
-| Hai cách đăng | 自動投稿 (đăng tự động: chọn chủ đề, tải tư liệu một lần cho một khoảng, hệ thống tự viết và hẹn giờ, không qua quản lý duyệt) và 要確認 (xác nhận từng bài). Phần Upload-Post giống nhau, chỉ khác nơi phát lệnh hẹn giờ |
-| Bài chờ duyệt | Giữ ở hệ thống, **chưa gửi** Upload-Post; chỉ gửi khi đã duyệt. Quá giờ đăng mà chưa duyệt thì hủy, không gửi |
+| Hai cách đăng | 自動投稿 (đăng tự động: chọn chủ đề, tải tư liệu một lần cho một khoảng, hệ thống tự viết và hẹn giờ, không qua quản lý duyệt) và 要確認 (xác nhận từng bài). Phần Upload-Post giống nhau, chỉ khác nơi phát lệnh hẹn giờ. Đăng tự động: AI chọn ảnh hợp chủ đề (không theo thứ tự tải lên), thiếu ảnh xử lý theo No.83; T-10 có nút「自動投稿を止める」, bấm thì hủy các lịch đã hẹn của khoảng đó ([QA] No.70) |
+| Bài chờ duyệt | Giữ ở hệ thống, **chưa gửi** Upload-Post; chỉ gửi khi đã duyệt. Duyệt **theo từng mạng**: mỗi mạng một dòng ở M-04, M-09, M-05, duyệt hay trả về từng mạng; mạng nào duyệt thì gửi mạng đó ([QA] No.162) |
+| Quá giờ mà chưa duyệt | Delivery chuyển **「期限切れ」 (hết hạn)**, chưa gửi Upload-Post; báo talent và quản lý. Quản lý vẫn duyệt được sau đó; duyệt xong thì **đăng ngay** (gửi không có `scheduled_date`, §7.1). Không còn quy tắc "hủy khi hết hạn" ([QA] No.103, Close 08/12 theo 0.6版 M-04) |
 | Từ cấm | AI viết lại rồi đặt lịch; không thêm bước tài năng xác nhận lại. Danh sách từ cấm đổi không quét lại lịch đã kiểm |
 | Giờ đăng | Hệ thống chọn (AI theo số liệu, rồi tới chỉ thị của công ty); nhịp, khoảng cách giữa hai bài và khung giờ nằm trong chỉ thị cho AI, không viết cứng trong mã |
 | Trần số bài/ngày | **Không đặt**. Chỉ còn giới hạn của Upload-Post và từng mạng (§12) |
 | TikTok | Đăng trực tiếp (`DIRECT_POST`), không gửi nháp; không thêm ô để tài năng chọn phạm vi công khai từng bài |
 | Đăng lại bài lỗi | Không tự đăng lại. Khi người dùng ra lệnh: chỉ đăng lại **mạng lỗi**, giờ mới do AI chọn ở khung kế tiếp (§10.3) |
-| Hủy lịch | Quản lý hủy ở màn quản trị, hệ thống hủy cả bên Upload-Post. Tài năng không hủy trong ứng dụng |
+| Hủy lịch | Quản lý hủy ở màn quản trị (M-09); **tài năng cũng hủy được ở T-16** tới trước giờ đăng ([QA] No.95, 106). Hệ thống hủy cả bên Upload-Post. Bài bị hủy quay về 投稿案 (bản nháp), không tự hẹn lại; muốn đăng thì tài năng 採用 lại. Bài của đăng tự động bị hủy chỉ bỏ lượt đó, ảnh vẫn dùng được cho ngày khác ([QA] No.61, 134). Tài năng không chọn hay đổi giờ đăng ([QA] No.106) |
 | Dừng đăng tự động | Công tắc từng tài năng; dừng thì hủy cả lịch đã hẹn; mở lại không khôi phục bài đã hủy. Không có nút hủy toàn bộ lịch |
-| Dừng hệ thống (bảo trì, sự cố) | Phải hủy cả lịch đã gửi Upload-Post: tắt hệ thống không tự hủy lịch ở Upload-Post |
+| Dừng hệ thống (bảo trì, sự cố) | Không có nút dừng toàn bộ đăng tự động; khi cần thì dừng chính hệ thống ([QA] No.77). Phải hủy cả lịch đã gửi Upload-Post trước: tắt hệ thống không tự hủy lịch ở Upload-Post (§10.2) |
+| Chờ thanh toán (支払い待ち) | Tháng đầu dùng bình thường. Sau đó dừng AIコーチ, tạo video và **đặt lịch mới**; lịch **đã gửi vẫn đăng** ([QA] No.151, Close 08/12 theo 0.6版 11-7) |
+| Tài khoản văn phòng (事務所アカウント) | Khoảng 8 tài khoản, mỗi tài khoản một hồ sơ Upload-Post. Không có chuyển tài khoản trong PWA; bài được tạo và đặt lịch qua M-17「AIと会話」, có ảnh và giờ đăng ([QA] No.152). Gửi Upload-Post qua cùng đường `publishing.submit`, không qua duyệt |
 | Mất kết nối | Báo tài năng và quản lý, mỗi lần mất một lần |
 | Số liệu | Lấy mỗi ngày một lần; lỗi thì lấy lại ở lần sau |
 | Nhãn nội dung AI | Video do AI tạo phải gắn nhãn theo từng mạng |
@@ -57,7 +62,7 @@ Upload-Post có nhiều khả năng khác; thấy có endpoint không phải lý
 
 ```mermaid
 flowchart LR
-  PWA["PWA tài năng / màn quản trị"] -->|"REST, phiên đăng nhập"| API["apps/api (Hono)"]
+  PWA["PWA tài năng / màn quản trị"] -->|"REST, phiên đăng nhập"| API["api (Hono, repo ai-talent-os-be)"]
   API --> DB[("Supabase Postgres<br/>bảng nghiệp vụ + outbox")]
   WK["worker"] --> DB
   API -->|"bắt đầu kết nối, đọc hồ sơ"| UP["Upload-Post"]
@@ -69,10 +74,10 @@ flowchart LR
 
 | Phần | Chỗ đặt | Việc |
 |---|---|---|
-| Adapter | `apps/api/src/infra/upload-post/` (`client.ts`, `form.ts`, `webhook.ts`) | Gọi HTTP, phân loại lỗi, kiểm chữ ký. Không biết gì về nghiệp vụ |
-| Kết nối mạng | `modules/publishing/social-accounts.ts` | Hồ sơ Upload-Post, Connect API, trạng thái kết nối, chặn ngắt khi còn lịch. Route `/api/v1/me/social-accounts/*` |
-| Đăng bài | `modules/publishing/` (các file còn lại) | Lập delivery, gửi lịch, hủy, dừng, webhook, đối soát |
-| Số liệu | `modules/metrics/` | Lấy số liệu mỗi ngày, lưu DB |
+| Adapter | `src/infra/upload-post/` (`client.ts`, `form.ts`, `webhook.ts`) | Gọi HTTP, phân loại lỗi, kiểm chữ ký. Không biết gì về nghiệp vụ |
+| Kết nối mạng | `src/modules/publishing/social-accounts.ts` | Hồ sơ Upload-Post, Connect API, trạng thái kết nối, chặn ngắt khi còn lịch. Route `/api/v1/me/social-accounts/*` |
+| Đăng bài | `src/modules/publishing/` (các file còn lại) | Lập delivery, gửi lịch, hủy, dừng, webhook, đối soát |
+| Số liệu | `src/modules/metrics/` | Lấy số liệu mỗi ngày, lưu DB |
 | Worker | `src/worker.ts` | Đọc `app_private.outbox_events`, gọi Upload-Post ngoài giao dịch |
 
 Quy tắc:
@@ -86,7 +91,7 @@ Quy tắc:
 
 ## 3. Cấu hình
 
-Biến môi trường (`apps/api/.env` trên VPS, chỉ ở BE và worker). Thiếu biến bắt buộc thì API không khởi động và báo tên biến, không in giá trị. Chưa cấu hình thì các route đăng bài trả 503 `UPLOAD_POST_NOT_CONFIGURED`.
+Biến môi trường (file env của BE trên VPS, chỉ ở `api` và `worker`). Thiếu biến bắt buộc thì API không khởi động và báo tên biến, không in giá trị. Chưa cấu hình thì các route đăng bài trả 503 `UPLOAD_POST_NOT_CONFIGURED`.
 
 ```dotenv
 UPLOAD_POST_API_BASE_URL=https://api.upload-post.com
@@ -278,7 +283,7 @@ Trong lúc chưa `active`, nút SNSをつなぐ (kết nối mạng xã hội) �
 sequenceDiagram
   actor T as Tài năng
   participant F as PWA (màn kết nối mạng xã hội)
-  participant A as apps/api
+  participant A as api
   participant U as Upload-Post
   participant S as Mạng xã hội
   T->>F: Bấm SNSをつなぐ cho một mạng
@@ -345,17 +350,20 @@ Vì vậy:
 ### 7.1. Điều kiện gửi
 
 Lệnh `publishing.submit` được ghi khi:
-- 要確認: tài năng chấp nhận bài (4-3), hoặc quản lý duyệt bài (7-7);
-- 自動投稿: hệ thống soạn xong bài của khoảng (P-12).
+- 要確認: tài năng chấp nhận bài (4-3), hoặc quản lý duyệt **mạng đó** của bài (7-7, [QA] No.162);
+- 自動投稿: hệ thống soạn xong bài của khoảng (P-12);
+- tài khoản văn phòng: quản lý bấm đặt lịch ở M-17 ([QA] No.152);
+- duyệt sau khi hết hạn ([QA] No.103): lệnh mang `publishNow = true`.
 
 Worker gửi **một delivery** khi đủ cả các điều kiện dưới, kiểm ngay trước HTTP:
-- tài năng 利用中; công tắc đăng của tài năng đang bật (đọc `epoch`);
+- tài năng 利用中 và chưa quá tháng đầu của 支払い待ち (lệnh **mới**; delivery đã `submitted` thì không hủy vì chờ thanh toán, [QA] No.151); công tắc đăng của tài năng đang bật (đọc `epoch`);
+- mạng nằm trong `posts.destinations`; nếu bài cần duyệt thì mạng đó đã được duyệt;
 - bài đúng `version` đã chấp nhận hoặc đã duyệt, không dính từ cấm (4-4);
 - tư liệu sẵn sàng, đúng loại cho mạng (bài ảnh không gửi YouTube);
 - mạng đã `connected`, chưa bị tạm dừng (`restricted_until` đã qua), tài khoản trùng tài khoản lúc lập delivery;
-- giờ đăng ở tương lai và không quá 365 ngày.
+- giờ đăng ở tương lai và không quá 365 ngày (trừ `publishNow`).
 
-Thiếu một điều kiện thì không gửi, ghi lý do, báo theo 8-5. **Giờ đăng đã qua thì không bỏ `scheduled_date` để thành "đăng ngay".**
+Thiếu một điều kiện thì không gửi, ghi lý do, báo theo 8-5. **Giờ đăng đã qua thì không bỏ `scheduled_date` để thành "đăng ngay"**; ngoại lệ duy nhất là delivery được duyệt sau khi hết hạn (`publishNow`), gửi không có `scheduled_date`.
 
 ### 7.2. Trường gửi đi
 
@@ -366,7 +374,7 @@ Thiếu một điều kiện thì không gửi, ghi lý do, báo theo 8-5. **Gi�
 | `video` / `photos[]` | Tệp từ tư liệu đã kiểm (§7.4); không nhận URL do trình duyệt gửi |
 | `title` | Instagram, TikTok: chú thích + hashtag (Upload-Post bỏ qua `description` ở hai mạng này). YouTube: tiêu đề ≤ 100 ký tự |
 | `description` | YouTube: chú thích |
-| `scheduled_date` | ISO-8601 UTC có `Z`; không gửi `timezone` để khỏi hiểu hai lần |
+| `scheduled_date` | ISO-8601 UTC có `Z`; không gửi `timezone` để khỏi hiểu hai lần. Không gửi khi `publishNow` (duyệt sau hết hạn) |
 | `async_upload` | `true` (upload đồng bộ hết hạn sau 59 giây) |
 | `request_id`, `external_id` | Tự đặt và lưu **trước** HTTP; `external_id` ≤ 255 ký tự, chỉ để tương quan |
 | Header `Idempotency-Key` | Cố định cho delivery (UP-D3); hiệu lực 24 giờ ở Upload-Post |
@@ -389,6 +397,7 @@ export type Submission = {
   caption: string          // chú thích + hashtag, dùng chung cho các mạng
   youtubeTitle?: string    // bắt buộc với YouTube, ≤ 100 ký tự
   scheduledAt: Date
+  publishNow?: boolean     // chỉ khi duyệt sau 「期限切れ」 ([QA] No.103): gửi không có scheduled_date
   aiGenerated: boolean     // lấy từ nguồn gốc tư liệu (5-5), không suy ra từ chú thích do AI viết
   tiktokPrivacy?: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY'
   files: { name: string; blob: Blob }[]
@@ -397,7 +406,7 @@ export type Submission = {
 export const endpointFor = (s: Submission) => (s.kind === 'video' ? '/api/upload' : '/api/upload_photos')
 
 export function buildUploadForm(s: Submission, now = new Date()): FormData {
-  if (s.scheduledAt.getTime() <= now.getTime()) throw new Error('SCHEDULE_TIME_PASSED') // không bỏ giờ để thành "đăng ngay"
+  if (!s.publishNow && s.scheduledAt.getTime() <= now.getTime()) throw new Error('SCHEDULE_TIME_PASSED') // không bỏ giờ để thành "đăng ngay"
   if (s.kind === 'photo' && s.platform === 'youtube') throw new Error('PLATFORM_NOT_APPLICABLE')
   if (s.files.length === 0 || (s.kind === 'video' && s.files.length !== 1)) throw new Error('MEDIA_NOT_READY')
   const f = new FormData()
@@ -411,7 +420,7 @@ export function buildUploadForm(s: Submission, now = new Date()): FormData {
   } else {
     f.set('title', s.caption) // Instagram, TikTok: chú thích nằm ở title; description bị bỏ qua
   }
-  f.set('scheduled_date', s.scheduledAt.toISOString()) // UTC có Z; không gửi timezone để khỏi hiểu hai lần
+  if (!s.publishNow) f.set('scheduled_date', s.scheduledAt.toISOString()) // UTC có Z; không gửi timezone để khỏi hiểu hai lần
   f.set('async_upload', 'true')
   f.set('request_id', s.requestId)
   f.set('external_id', s.externalId)
@@ -603,10 +612,12 @@ Mã lỗi ứng dụng ổn định cho FE: `UPLOAD_POST_NOT_CONFIGURED`, `PUBLI
 
 ## 10. Hủy, dừng, đăng lại, rút khỏi hệ thống
 
-### 10.1. Quản lý hủy một bài (SCD 7-2)
+### 10.1. Hủy một bài (SCD 7-2; quản lý ở M-09, tài năng ở T-16)
 
-- Bài `awaiting_approval` hoặc chưa gửi: hủy ở hệ thống, không gọi Upload-Post.
-- Bài đã gửi: `cancel_requested` → `DELETE /api/uploadposts/schedule/{job_id}` cho **từng delivery** → `cancelled`. Ghi nhật ký thao tác (C-03). `posts.cancel_reason = manager_cancelled`.
+- Cùng một luồng cho quản lý và tài năng; nhật ký ghi ai hủy. Tài năng chỉ hủy được bài của mình, tới trước giờ đăng ([QA] No.95, 106).
+- Sau khi hủy: bài quay về 投稿案, không tự hẹn lại; quản lý hủy thì báo tài năng ([QA] No.61, 134).
+- Bài `awaiting_approval`, 「期限切れ」 hoặc chưa gửi: hủy ở hệ thống, không gọi Upload-Post.
+- Bài đã gửi: `cancel_requested` → `DELETE /api/uploadposts/schedule/{job_id}` cho **từng delivery** → `cancelled`. Ghi nhật ký thao tác (C-03). `posts.cancel_reason = manager_cancelled` hoặc `talent_cancelled` (giá trị mới, thêm vào CHECK khi làm migration).
 - Hủy sát giờ: DELETE trả 200 vẫn chưa chứng minh bài chưa đăng. Đối soát lại; nếu đã đăng thì giữ `published` và báo "hủy không kịp". Không gọi xóa bài đã đăng để che.
 - DELETE trả 404: đối soát `status`/`history` (có thể đã chạy hoặc sai mã); không mặc định đã hủy.
 - Lỗi hủy: `cancel_failed`, bài vẫn hiện "đã hẹn", cho thử lại.
@@ -632,7 +643,7 @@ Trong lúc dừng, AIコーチ vẫn nhắn và tạo bản nháp.
   - (b) `POST /api/uploadposts/posts/retry`: chỉ đăng lại mạng lỗi, dùng lại tư liệu cũ.
 
   Chọn sau POC (UP-K07). Không dùng (b) khi delivery còn `outcome_unknown`.
-- Upload-Post chặn nội dung trùng hoặc gần giống trong 48 giờ trên cùng tài khoản và mạng. Đăng lại cùng ảnh và chú thích có thể bị từ chối; nếu vậy thì báo cụ thể, không thử vòng.
+- Upload-Post có kiểm nội dung gần giống trong 48 giờ trên cùng tài khoản và mạng, nhưng trang của họ (17/12) ghi kiểm này **đang tắt** và không từ chối bài. Không dựa vào nó; nếu sau này bị từ chối vì trùng thì báo cụ thể, không thử vòng.
 
 ### 10.4. Rút khỏi hệ thống (退会, SCD 7-3)
 
@@ -667,24 +678,24 @@ Số liệu theo trang công bố của Upload-Post; kiểm lại khi chọn gó
 
 | Giới hạn | Giá trị | Hệ thống làm |
 |---|---|---|
-| Request API theo gói | Basic 60/phút; Professional 100; Advanced 200; Business 500; mỗi hồ sơ +2/phút; trần 1.000/phút | Bộ giới hạn chung trong DB; đọc `X-RateLimit-*`; không suy hạn mức từ tên gói |
-| Bài mỗi tài khoản mạng trong 24 giờ trượt | Instagram 50, TikTok 15 (tính chung mọi ứng dụng đăng qua API), YouTube 30. Chỉ bài thành công bị tính; bài hẹn giờ được kiểm lại lúc tới giờ | Đọc `violations` trả về, không viết cứng con số |
-| Lịch chờ mỗi tài khoản Upload-Post | Basic 20.000 … Business 50.000 (chỉ tính bài hẹn xa hơn 15 phút) | `SCHEDULED_POSTS_LIMIT` → sự cố hạn mức |
-| Nội dung trùng | Cùng hồ sơ, cùng mạng, cùng nội dung trong 48 giờ bị chặn; gửi lại cùng `Idempotency-Key` trong 24 giờ nhận lại việc cũ **kể cả khi nội dung khác** | Khóa gắn đúng một delivery, không dùng lại cho nội dung khác |
+| Request API theo gói | Basic 60/phút (300/10 phút); Professional 100 (500); Advanced 200 (1.000); Business 500 (2.500); mỗi hồ sơ +2/phút (+10/10 phút); trần 1.000/phút, 5.000/10 phút | Bộ giới hạn chung trong DB; đọc `X-RateLimit-*`; không suy hạn mức từ tên gói |
+| Bài mỗi tài khoản mạng trong 24 giờ trượt | Instagram 50, TikTok 15 (tính chung mọi ứng dụng đăng qua API; thêm trần 6 bài/phút), YouTube 30. Chỉ bài thành công bị tính; bài hẹn giờ được kiểm lại lúc tới giờ | Đọc `violations` trả về, không viết cứng con số |
+| Lịch chờ mỗi tài khoản Upload-Post | Basic 20.000, Professional 30.000, Advanced 40.000, Business 50.000 (chỉ tính bài hẹn xa hơn 15 phút). Mỗi lịch giữ trước 1 lượt upload cho mỗi mạng; hủy trước giờ thì trả lại lượt (gói trả phí: không giới hạn lượt) | `SCHEDULED_POSTS_LIMIT` → sự cố hạn mức |
+| Nội dung trùng | Kiểm gần giống 48 giờ cùng hồ sơ, cùng mạng: **đang tắt**, không từ chối bài. Upload y hệt (cùng hồ sơ, mạng, mã băm nội dung) trong "một khoảng ngắn" trả lại request cũ. Gửi lại cùng `Idempotency-Key` trong 24 giờ nhận lại việc cũ **kể cả khi nội dung khác**; trùng khóa đang xử lý → 409 | Khóa gắn đúng một delivery, không dùng lại cho nội dung khác |
 | Chữ | Instagram 2.200 ký tự, ≤ 30 hashtag, ≤ 20 lần gắn @; TikTok 2.200 đơn vị UTF-16; YouTube tiêu đề 100, mô tả 5.000 | Kiểm trước khi gửi; không tự cắt |
 | Video | Instagram MP4/MOV ≤ 300 MB, 3 giây – 15 phút; TikTok 3 giây – 10 phút | §7.4 |
 
-Gói (giá công bố, chưa thuế):
+Gói (giá công bố ngày 17/12/2026, chưa thuế; trả năm rẻ hơn):
 
 | Gói | Giá tháng | Hồ sơ có sẵn | Ghi chú |
 |---|---|---|---|
 | Free | 0 | 2 | Không đăng được TikTok |
-| Basic | 24 USD | 5 | Không có white-label (tích hợp mang thương hiệu riêng) |
-| Professional | 50 USD | 25 | Có white-label |
-| Advanced | 147 USD | 75 | |
-| Business | 438 USD | 225 | Hồ sơ thêm 1 USD/tháng |
+| Basic | 24 USD (trả năm 16) | 5 | Không có white-label (tích hợp mang thương hiệu riêng). Mua thêm +5 hồ sơ 15 USD, +10 hồ sơ 25 USD |
+| Professional | 50 USD (trả năm 33) | 25 | Có white-label. Thêm +15 hồ sơ 35 USD, +25 hồ sơ 55 USD |
+| Advanced | 147 USD (trả năm 118) | 75 | Thêm +25 hồ sơ 65 USD, +50 hồ sơ 115 USD |
+| Business | 438 USD (trả năm 350) | 225 | Hồ sơ thêm 1 USD/tháng |
 
-Ước tính: 100 tài năng ≈ Advanced + 25 hồ sơ thêm, hoặc Business; 300 tài năng ≈ Business + 75 hồ sơ (≈ 513 USD/tháng). Connect API có cần gói có white-label không: hỏi Upload-Post (UP-K10).
+Ước tính (số hồ sơ = tài năng + khoảng 8 tài khoản văn phòng; mỗi môi trường dev/stg dùng thêm hồ sơ trên cùng tài khoản): 100 tài năng ≈ 108 hồ sơ ≈ Advanced + 50 hồ sơ (262 USD/tháng) hoặc Business (438); 300 tài năng ≈ 308 hồ sơ ≈ Business + 83 hồ sơ (≈ 521 USD/tháng). Phí theo số hồ sơ, nên xóa hồ sơ của tài năng 退会 (§10.4). Connect API có cần gói có white-label không: trang giá không nói, hỏi Upload-Post (UP-K10).
 
 ---
 
@@ -692,9 +703,9 @@ Gói (giá công bố, chưa thuế):
 
 - Đưa API key, profile JWT hay token mạng xã hội ra trình duyệt, log, fixture, PR.
 - Log URL đăng nhập (`authorize_url`), URL tải có chữ ký, email, toàn bộ chú thích.
-- Gửi Upload-Post một bài đang chờ duyệt, dính từ cấm, hoặc khi công tắc dừng của tài năng đang bật.
+- Gửi Upload-Post một bài (hay một mạng của bài) đang chờ duyệt hoặc 「期限切れ」 chưa duyệt, dính từ cấm, ngoài `posts.destinations`, khi công tắc dừng của tài năng đang bật, hoặc lịch mới khi đã quá tháng đầu chờ thanh toán.
 - Tự đăng lại bài lỗi; đổi `Idempotency-Key` để vượt chống trùng; gửi POST mới khi delivery đang `outcome_unknown`.
-- Bỏ `scheduled_date` để "đăng ngay" khi giờ đã qua.
+- Bỏ `scheduled_date` để "đăng ngay" khi giờ đã qua (trừ delivery được duyệt sau 「期限切れ」, §7.1).
 - Đặt trần số bài/ngày trong mã.
 - Lấy HTTP 200 tổng thể làm kết quả của cả ba mạng.
 - Tin `connect_status` trên URL trả về mà không đọc lại hồ sơ.
@@ -715,7 +726,7 @@ Gói (giá công bố, chưa thuế):
 | 3 | `infra/upload-post` (client, form, webhook) + đồ giả | CK §2 qua với `fetch` giả |
 | 4 | Hồ sơ + Connect API + màn kết nối | CK UP-I01〜I06 |
 | 5 | Webhook + hộp thư + đối soát | CK UP-I07〜I11 |
-| 6 | Lập delivery + gửi lịch (要確認 trước; 自動投稿 sau P-12) | CK UP-I12〜I17 |
+| 6 | Lập delivery + gửi lịch (要確認 trước; tài khoản văn phòng qua M-17; 自動投稿 sau P-12); duyệt từng mạng, 「期限切れ」 và đăng ngay sau duyệt | CK UP-I12〜I17 |
 | 7 | Hủy, dừng, 退会 | CK UP-I18〜I21 |
 | 8 | Số liệu | CK UP-I22〜I24 |
 | 9 | Đăng lại bài lỗi | CK UP-I25, UP-I26 |

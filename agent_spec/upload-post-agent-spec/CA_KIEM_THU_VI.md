@@ -3,7 +3,7 @@
 Đi kèm [HUONG_DAN_TICH_HOP_VI.md](HUONG_DAN_TICH_HOP_VI.md) (viết tắt HD).
 
 **Loại kiểm thử:**
-- **ĐV** (đơn vị): `npm test` trong `apps/api`, với Upload-Post giả (hàm `fetch` giả); chạy được không cần mạng.
+- **ĐV** (đơn vị): `npm test` trong repo `ai-talent-os-be`, với Upload-Post giả (hàm `fetch` giả); chạy được không cần mạng.
 - **TH** (tích hợp BE): `node:test` + PostgreSQL cục bộ (`npm run test:local`), chạy dưới LOGIN `talent_api` thuộc `talent_runtime`, Upload-Post giả. Cần migration UP-D1〜D6 và bật ghi các bảng đăng bài (HD §4).
 - **UP** (Upload-Post thật): tài khoản thử với tài khoản mạng xã hội thử. Ghi kết quả kèm môi trường, ngày giờ, `requestId` nội bộ, `request_id`/`job_id` của Upload-Post; lược tên tài khoản và URL đăng nhập.
 

@@ -17,8 +17,10 @@ REST và SSE cho Talent, cộng webhook fal.ai. Gắn vào app Hono của BE khi
 | POST | `/api/v1/me/agent/messages` | §2.2 |
 | GET | `/api/v1/me/agent/runs/{runId}/stream` | §3 |
 | POST | `/api/v1/me/theme-suggestions/{id}/select` | §5 |
+| GET | `/api/v1/me/videos/{id}` | §5 |
 | POST | `/api/v1/me/videos/{id}/use`, `/discard`, `/source` | §5 |
 | GET | `/api/v1/me/posts/{id}` | §5 |
+| PUT | `/api/v1/me/posts/{id}/destinations` | §5 |
 | POST | `/api/v1/me/posts/{id}/adopt`, `/text` | §5 |
 | POST | `/api/v1/me/proposals/{id}/confirm`, `/reject` | §5 |
 | GET, POST | `/api/v1/me/media` | §5 |
@@ -111,10 +113,12 @@ Mỗi sự kiện được `RPUSH` vào `aic:run-events:<runId>` (đặt hạn 1
 ```json
 {"id","status","contentType":"photo|video","caption","hashtags":[],"shotGuide",
  "scheduledAt":"…|null","media":[{"id","kind","source","url"}],
- "times":[{"platform":"instagram","at":"…"}],"timesArePreview":true,"platforms":["instagram","tiktok"]}
+ "times":[{"platform":"instagram","at":"…"}],"timesArePreview":true,"platforms":["instagram","tiktok"],
+ "destinations":["instagram","tiktok","youtube"]}
 ```
 
-- `platforms`: ảnh → `instagram`, `tiktok`; video → thêm `youtube`.
+- `destinations`: nơi đăng Talent chọn ở T-12 (`PUT /posts/{id}/destinations`), mặc định cả ba (BR-4-2-08, OI-306).
+- `platforms` (nơi sẽ đăng thật) = `destinations`, bỏ `youtube` khi bài không có video.
 - `times`: giờ từng SNS = giờ hẹn (`scheduled_at`, chưa có thì 19:00 JST hôm nay, hoặc ngày mai nếu còn chưa tới 30 phút) + lệch cố định `instagram` 0, `tiktok` +30, `youtube` +60 phút; `timesArePreview` = chưa hẹn. (Giờ đăng do AI chọn theo số liệu chưa làm.)
 
 **Video:**
@@ -129,6 +133,8 @@ Mỗi sự kiện được `RPUSH` vào `aic:run-events:<runId>` (đặt hạn 1
 - `month`: số lần tạo và tổng tiền tháng này (JST) = `video_generations` có `is_billable` và `status <> 'failed'`.
 - `pool` (chỉ `video_confirm` khi `planned`): ảnh nguồn đã chọn trước, rồi ảnh `ready` mới nhất chưa chọn, tối đa 6 (để Talent đổi ảnh nguồn).
 - `post` (chỉ `video_review` khi video gắn bài): chữ sẽ đăng cùng video.
+- `unitPrice`: giá chép từ `system_settings.video_price_estimate` lúc lưu phương án ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §3.3).
+- `GET /videos/{id}` (màn T-15) trả thêm `downloadUrl` (link ký 1 giờ có chế độ tải về của Supabase Storage, tên tệp `<id>.mp4`; `null` khi chưa có kết quả) và `allowedActions`: `awaiting_review` → `use_video`, `regenerate`, `discard`; `adopted`, `discarded` → `use_video` (tạo thêm bài mới, BR-5-3-02); khác → rỗng.
 
 ## 5. Lệnh từ màn hình
 
@@ -136,17 +142,19 @@ Màn hình gọi REST để làm ngay (không chờ AI), rồi FE gửi nút tư
 
 | Đường | Thân | Lệnh ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §3) | Lỗi riêng |
 |---|---|---|---|
-| `POST /theme-suggestions/{id}/select` | — | `chooseTheme` | `choose_theme` không được phép → `409 THEME_ALREADY_CHOSEN` |
+| `POST /theme-suggestions/{id}/select` | — | `chooseTheme` | `choose_theme` không được phép → `409 THEME_ALREADY_CHOSEN`; chủ đề không phải của hôm nay (JST) → `409 THEME_EXPIRED` (FE hiện「このテーマは終了しました」, AC-4-1-18) |
+| `GET /videos/{id}` | — | đọc (§4) | `404` |
 | `POST /videos/{id}/use` | — | `useVideo` | |
 | `POST /videos/{id}/discard` | — | `discardVideo` | |
 | `POST /videos/{id}/source` | `{"mediaAssetIds":[1–4 uuid]}` | `setVideoSource` | |
 | `GET /posts/{id}` | — | đọc (§4) | `404` |
-| `POST /posts/{id}/adopt` | `{"requestApproval":bool?}` (thân rỗng được) | `adoptPost` | |
+| `PUT /posts/{id}/destinations` | `{"platforms":[1–3 phần tử, mỗi cái `instagram`, `tiktok` hoặc `youtube`, không trùng]}` | `setPostDestinations` | |
+| `POST /posts/{id}/adopt` | `{"requestApproval":bool?}` (thân rỗng được) | `adoptPost` | `ENABLE_POST_SCHEDULE` tắt → `409 SCHEDULING_DISABLED` |
 | `POST /posts/{id}/text` | `{"caption":"1–2200","hashtags":[≤30 × 1–100 ký tự]}` (cắt khoảng trắng) | `talentEditDraft` | |
-| `POST /proposals/{id}/confirm` | — | `decideProposal(true)` | |
+| `POST /proposals/{id}/confirm` | — | `decideProposal(true)` | `ENABLE_POST_SCHEDULE` tắt → `409 SCHEDULING_DISABLED` |
 | `POST /proposals/{id}/reject` | — | `decideProposal(false)` | |
 
-**`GET /api/v1/me/media`** → `{"items":[{"id","kind","source","url","used"}]}`: ảnh/video `ready` của Talent (bỏ `document`), mới nhất trước, `used` = đã nằm trong `post_media`. Dùng cho bộ chọn ảnh "送ったもの" (đã gửi).
+**`GET /api/v1/me/media?limit=30&cursor=…`** → `{"items":[{"id","kind","source","url","used"}],"nextCursor":"…|null"}`: ảnh/video `ready` của Talent (bỏ `document`), sắp theo (`created_at`, `id`) giảm dần; `limit` 1–100 (mặc định 30); `cursor` là chuỗi mờ (`created_at` và `id` của dòng cuối trang trước), sai khuôn → `422 VALIDATION_FAILED`; chỉ ký link cho trang trả về; `used` = đã nằm trong `post_media`. Dùng cho bộ chọn ảnh "送ったもの" (đã gửi).
 
 **Tải lên.** Bản thật: FE tải thẳng lên Storage (TUS cho video) theo luồng tải lên của BE, rồi có dòng `media_assets` `ready`; sau đó tạo run `media_analysis` cho ảnh/video đó. Code mẫu có đường tải qua API dùng tạm (`POST /api/v1/me/media`, multipart trường `file`; ảnh `jpeg/png/webp` ≤ 20 MB, video `mp4/quicktime/webm` ≤ 50 MB; sai → `422 VALIDATION_FAILED`; ghi Storage `talents/<talentId>/<id>`, `media_assets` `ready` với `file_name` ≤ 200 ký tự, tạo run `media_analysis`; trả `201 {"id","kind","url"}`).
 
@@ -170,3 +178,19 @@ Không đăng nhập, không kiểm `Origin`; kiểm bằng chữ ký Ed25519 tr
 | `POST /api/v1/me/demo/start` | Chạy buổi sáng ngay: có run nền đang chờ/chạy → `409 PIPELINE_RUNNING`; tạo run `media_analysis` cho ảnh chưa phân tích; hôm nay đã có tin tức → run `daily_themes`, không thì run `daily_news` (`input.forTalent`); cả hai mang `input.requestedAt`. Trả `202 {"started":"daily_news|daily_themes"}` |
 | `POST /api/v1/me/demo/reset` | Biến hôm nay thành hôm qua để thử lại buổi sáng: lùi một ngày mọi dòng hôm nay, bài đang chờ thành "đã đăng hôm qua" với số liệu giả, nháp dở thành "không đăng", đóng hội thoại, xóa tin tức hôm nay và khóa Redis của Talent |
 | `GET`, `PUT /api/v1/me/demo/ng-words` | Xem/thay cả danh sách từ cấm (`{"words":[≤500 × 1–100 ký tự]}`, bỏ trùng không phân biệt hoa thường). Bản thật: chỉ Manager sửa ở màn quản trị |
+
+## 8. API phía Manager
+
+Thiết kế, chưa có code. Luồng: [AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §13.
+
+Theo quy ước của §1, thay `requireTalent` bằng `requireManager`:
+
+| Phương thức | Đường | Việc |
+|---|---|---|
+| GET | `/api/v1/admin/ai-chat/messages?before=` | Lịch sử hội thoại đang mở (kèm `ui_blocks`, thẻ đề xuất lấy trạng thái mới nhất) |
+| POST | `/api/v1/admin/ai-chat/messages` | Gửi tin ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §13.2) |
+| POST | `/api/v1/admin/ai-chat/conversations` | Mở hội thoại mới |
+| GET | `/api/v1/admin/ai-chat/runs/{runId}/stream` | SSE |
+| POST | `/api/v1/admin/ai-chat/proposals/{id}/confirm`, `/reject` | Nút trên thẻ đề xuất. Đề xuất phải do chính Manager này tạo, nếu không thì `404` |
+| POST | `/api/v1/admin/ai-chat/media` | Tải ảnh/video vào thư mục của tài khoản văn phòng (cho A4) |
+| POST | `/api/v1/admin/ai-instructions/test` | 「試してみる」 ở M-16 ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §14) |

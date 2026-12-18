@@ -88,7 +88,11 @@ Trả `{ ok:true, json: JSON.parse(output_text), responseId, tokens }` hoặc `{
 - **Nhịp tim:** mỗi 5 giây gia hạn `lease_until` (điều kiện `lease_token` khớp) và gia hạn khóa Talent.
 - **Kết thúc:** `UPDATE … SET state, finished_at=now(), lease_token=NULL, lease_until=NULL, error_code, engine_ref (id response cuối), guides, conversation_id WHERE id AND lease_token=<của mình>`.
 - Không có bước "trả run về `pending`". Code mẫu giành run trước rồi mới lấy khóa, gặp khóa thì trả về `pending`; với chỉ mục chỉ một run chat **đang chờ** ([DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3) bước trả về đó có thể đụng run chờ mới tạo, nên bản thật lấy khóa trước.
-- Chưa có: bộ quét run `running` quá hạn lease, bộ đẩy lại run `pending` mất job.
+- **Bộ quét** (worker, mỗi 60 giây, một worker chạy nhờ khóa `SET aic:sweeper 1 PX 55000 NX`):
+  1. Run `running` có `lease_until < now() - 30s` (worker chết giữa chừng): `UPDATE … SET state='failed', error_code='LEASE_EXPIRED', finished_at=now(), lease_token=NULL, lease_until=NULL WHERE id AND state='running' AND lease_until < now() - 30s`; xóa khóa Talent nếu đang trỏ đúng run này (so giá trị rồi mới xóa); với run hội thoại thì ghi tin lỗi `AI_BUSY` (§11) cho Talent, tin của Talent vẫn chờ trả lời.
+  2. Run `pending` tạo quá 2 phút mà BullMQ không còn job `jobId = runId` (Redis mất dữ liệu): đẩy lại job cùng `jobId` (trùng thì BullMQ bỏ qua).
+  3. Video `generating` có `provider_job_ref` mà không có trong `aic:video-due`, và video `failed` `DOWNLOAD_FAILED` còn `aic:fal:<videoId>`: đưa lại vào `aic:video-due` (đến hạn ngay). Cũng chạy một lần khi worker khởi động.
+  Mỗi lần xử lý ghi log `warn` kèm `runId`/`videoId`.
 
 ## 5. Một lượt của hội thoại trong ngày (`runThreadTurn`)
 
@@ -142,7 +146,7 @@ Mọi văn bản không đáng tin (dữ liệu, tin nhắn, tên, tóm tắt) �
 | `pending` | `<data name="pending">` | Dòng chủ đề: `今日のテーマ候補 (batchId=…): 1.「…」 id=… / 2.… / 選択: 2`; bài hôm nay: id, trạng thái, loại, số ảnh, `mediaAssetIds`, **toàn văn** caption, hashtag, gợi ý chụp, kịch bản (công cụ không giữ giữa các lượt nên đây là bản duy nhất model thấy khi sửa); video: id, trạng thái, tiêu đề, giá, `sourceMediaAssetIds` (kèm lời dặn giữ nguyên khi lưu lại), từng cảnh `n.「mô tả」動き:… N秒` |
 | `media` | `<data name="media">` | Tối đa 30 ảnh/video `ready` mới nhất: `mediaAssetId=… image アップロード|AIで作った動画 <tên file> 内容: <tóm tắt> タグ: … 問題: …`; chưa phân tích → `内容: 未確認（中身はまだ見ていない）` (chưa xem) |
 | `flow` | `<data name="flow">` | `stage`, `postingMode`, `themeSuggestionId`, `postId … status=…`, `videoPlanId` (khi `planned`) / `videoGenerationId … status=… resultMediaAssetId=…`, `allowedActions`, `dayEnded: true` nếu có |
-| `guides` | nhiều `<guide name="…" version="1">` | Hướng dẫn theo giai đoạn ([FLOW_AND_CARDS.md](FLOW_AND_CARDS.md) §5) |
+| `guides` | nhiều `<guide name="…" version="2">` | Hướng dẫn theo giai đoạn ([FLOW_AND_CARDS.md](FLOW_AND_CARDS.md) §5) |
 
 **Khối cuối của mỗi lượt:** `<session>\ntalentId: …\ntoday: YYYY-MM-DD JST\nnow: HH:MM\n</session>` (luôn cuối để không phá prefix).
 
@@ -190,7 +194,7 @@ Mọi văn bản không đáng tin (dữ liệu, tin nhắn, tên, tóm tắt) �
 **`daily_themes`** (lượt hội thoại, §5) → JSON `{due, themes[], message:{send, body}}`:
 
 - `themesOutput`: `due` true thì đúng 3 chủ đề (tiêu đề 1–100, lý do ≤ 300, `newsUrl` hoặc null), false thì 0.
-- `due` → một `batch_id` mới, 3 dòng `theme_suggestions` (vị trí 1–3, `suggested_on` hôm nay, `ai_run_id`) trong một giao dịch.
+- `due` → một `batch_id` mới, 3 dòng `theme_suggestions` (vị trí 1–3, `suggested_on` hôm nay, `ai_run_id`) trong một giao dịch, ghi bằng `ON CONFLICT (talent_id, suggested_on, position) DO NOTHING`: hôm nay đã có lô (run chạy lại) thì không thêm lô thứ hai, tin buổi sáng dùng lô có sẵn.
 - `message.send` → ghi tin `coach` `origin_kind='scheduled'` với thẻ `kpi` (luôn) và `theme_pick` (khi hôm nay có lô chủ đề và `choose_theme` được phép); rồi đặt `lastMsgId` của hội thoại = tin này (`advanceThread`), để lượt chat sau không coi nó là tin mới.
 - JSON hỏng/khuôn sai → `failed TASK_OUTPUT_INVALID`. Chấp nhận JSON bọc trong khối ```` ```json ````.
 
@@ -240,3 +244,37 @@ Ai tạo run `media_analysis`: API sau khi tải lên; worker sau khi gắn vide
 - Thời gian trả lời hiển thị cạnh tin coach = `coach_messages.created_at` − (`ai_runs.input.requestedAt` nếu có, không thì `ai_runs.created_at`). `requestedAt` đi theo chuỗi buổi sáng từ lúc bấm Start.
 - Log một dòng mỗi lượt: `[runner] <kind> <runId> stage=… guides=… tx=opened|continued|none items=N fresh=N`; công cụ: `[tools] <tên> → ok|<mã>`. Không log nội dung, SQL kết quả, link ký.
 - Số đo chuẩn (16/12/2026, 5 Talent cùng lúc, 65 lượt): trung bình 7,2 s, p50 7,1 s, p95 10,0 s; vào 30.955 token, 92% cache; ra ~190 token. Buổi sáng 10–25 s mỗi Talent.
+
+## 13. Hội thoại của Manager (M-17)
+
+### 13.1. Hội thoại và lịch sử
+
+- Mỗi Manager có một hội thoại đang mở: `app_private.ai_conversations` với `kind='manager'`, `manager_id`. Nút "hội thoại mới" đóng dòng cũ (`closed`) và mở dòng mới.
+- Tin lưu ở `public.manager_ai_messages` (`sender` = `manager` hoặc `ai`); ảnh đính kèm lưu ở `manager_ai_message_attachments` (chỉ cho bài của tài khoản văn phòng). Không sửa, không xóa. Thời hạn giữ: chữ 1 năm, ảnh/video 3 tháng ([v0.6] mục 扱うデータ).
+- Lịch sử gửi cho model: tối đa 30 tin gần nhất của hội thoại đang mở, lấy từ DB. Không dùng transcript Redis theo ngày như Talent, vì Manager không có "ngày làm việc".
+  `ponytail:` cắt theo số tin; khi hội thoại dài làm vượt ngữ cảnh thì thêm tóm tắt (`kind='conversation_summary'` đã có trong `ai_runs`).
+- Khóa: một lượt chạy cùng lúc cho mỗi Manager, khóa Redis `aic:mlock:<managerId>`. Đang chạy mà gửi tin nữa → `409 RUN_IN_PROGRESS`.
+- Không có tin chủ động: AI chỉ trả lời khi Manager gửi.
+
+### 13.2. Một lượt
+
+1. `POST /api/v1/admin/ai-chat/messages` `{ text, attachmentIds? }`. Quyền `requireManager` (đã đăng nhập, đã qua TOTP, còn hiệu lực).
+2. API lưu tin Manager, tạo `ai_runs` (`kind='manager_chat'`), đẩy job vào `agent-interactive`.
+3. Worker dựng đầu vào:
+   - lịch sử (§13.1);
+   - khối `<session managerId=… now=…>`;
+   - khối `<data name="pending_proposals">`: các đề xuất `pending` của hội thoại;
+   - ảnh đính kèm (link ký tạm).
+4. `runTurn` với `MANAGER_PROMPT` và công cụ ở [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.1. Không dùng `flow.ts`.
+5. Lưu tin AI kèm `ui_blocks` (thẻ đề xuất, thẻ kết quả). Phát SSE như phía Talent.
+
+## 14. 「試してみる」 ở M-16
+
+Không phải chat, chạy như tác vụ một lần (`ai_runs.kind='instruction_test'`):
+
+1. `POST /api/v1/admin/ai-instructions/test` `{ scope, scopeId?, text, talentId }`. Không lưu gì ngoài `ai_runs` ([TĐ] AC-2-5-05).
+2. Dựng gói ngữ cảnh của talent đã chọn như AIコーチ. Thay chỉ thị cùng phạm vi bằng `text` đang soạn.
+3. Gọi `runTask` với prompt Talent ([PROMPTS.md](PROMPTS.md) §1) và một khối `<task kind="instruction_test">`. Yêu cầu trả JSON `{ reply, draft: { caption, hashtags[] } }`, không công cụ.
+4. Trả về để màn hình hiện ở ❻. Ghi `manager_view_logs` cho talent đó.
+
+Prompt Talent đổi thì kết quả thử đổi theo, nên tính phiên bản theo `PROMPT_VERSION.talent`.
