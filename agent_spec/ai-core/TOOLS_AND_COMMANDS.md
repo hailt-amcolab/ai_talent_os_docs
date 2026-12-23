@@ -355,55 +355,36 @@ Thiết kế, chưa có code. Phạm vi việc: [README.md](README.md) mục "Ph
 
 ### 6.1. Công cụ của M-17
 
-Danh tính Manager lấy từ run, không bao giờ là tham số. Với Manager, `talentId` là tham số bình thường (mọi Manager xem mọi talent). ID không tồn tại trả `NOT_FOUND`.
+[MANAGER_DESIGN.md](MANAGER_DESIGN.md) §6 (công cụ và luật code kiểm), §7 (lệnh khi xác nhận). AI của M-17 không có công cụ ghi, không có `sql_read`, không đọc hồ sơ hay số liệu talent. Các mục dưới đây **chỉ cho `/mcp`**.
 
-| Công cụ | Vào | Ghi? | Ghi chú |
-|---|---|---|---|
-| `talent_search` | `{ query, limit? }` | Không | Tìm theo tên hoặc mã. Trả `talentId`, mã, tên, trạng thái, loại tài khoản, カテゴリー, người phụ trách, `isMinor`. Không trả email, ngày sinh. Trùng tên thì trả hết, không tự chọn |
-| `context_read` | `{ talentId, sections[] }`, `sections` ⊂ `profile, goals, metrics, posts, recent_messages` | Không | Mỗi phần kèm `version`. Ghi `manager_view_logs` (`screen='ai_context'`) |
-| `instruction_read` | `{ scope, scopeId? }` hoặc `{ talentId, effective: true }` | Không | `effective`: các chỉ thị đang áp cho talent đó (タレント > カテゴリー > 全体, chỉ `is_enabled`), kèm `version` |
-| `sql_read` | `{ query }` | Không | §6.2 |
-| `instruction_prepare` | `{ scope, scopeId?, expectedVersion\|null, action: write\|revert\|enable\|disable, text? }` | Đề xuất | `text` 1–1.000 ký tự ([TĐ] BR-2-5-04). Tạo `business_proposals` `command_type='ai_instruction.write'`. Trả `proposalId` và `diff` (khác với bản hiện tại) |
-| `profile_prepare` | `{ talentId, expectedVersion\|null, patch }` | Đề xuất | `patch` ⊂ 5 ô, mỗi ô ≤ 10.000 ký tự. Thông tin ngoài 5 ô: AI ghép vào ô `profile` hiện tại rồi gửi cả ô ([QA] No.92) |
-| `office_post_prepare` | `{ officeTalentId, contentType, mediaAssetIds[], caption, hashtags[], scheduledAt? }` | Đề xuất | Giữ đúng thiết kế ở `ai-core-v2/CONG_CU_VA_MA_PHIEN.md` §3.2 (kiểm `account_type='office'`, ảnh `ready`, có SNS đã nối, giờ sau hiện tại 10 phút). Chưa có lệnh `office_post.create` → `FEATURE_NOT_READY` |
-| `proposal_confirm` | `{ proposalId }` | **Có** | Chỉ cho đề xuất **chỉ thị** và **thông tin talent**. Chỉ chạy khi tin Manager của chính lượt này là lời đồng ý lưu ([v0.6] M-17 ❷「マネージャーが「保存して」と伝えると、指示を保存する」). Đề xuất bài của tài khoản văn phòng chỉ xác nhận bằng nút ([API_DESIGN.md](API_DESIGN.md) §8) |
-| `ui_show` | `{ card: 'proposal'\|'saved', refId }` | Không | Thẻ đề xuất: đích, nội dung mới, phần khác, nút「保存する」「やめる」. Thẻ kết quả: tên chỉ thị đã lưu, đã có ở M-15 ([v0.6] M-17 ❸) |
+### 6.2. `sql_read` cho ChatGPT của Manager
 
-Vì sao `proposal_confirm` qua lời nói được: [v0.6] ghi rõ Manager *nói*「保存して」. Chỉ thị và thông tin talent quay về bản trước được, nên rủi ro thấp. Code vẫn kiểm:
-- đề xuất thuộc hội thoại này và đang `pending`;
-- lượt này bắt đầu bằng tin chữ của Manager, không phải tin hệ thống;
-- `version` của đối tượng chưa đổi. Nếu đã đổi thì trả `VERSION_CONFLICT`; AI đọc lại và đưa đề xuất mới.
-
-Model hiểu sai lời đồng ý thì vẫn có lớp sau: lịch sử phiên bản và nút「前の版に戻す」 ở M-16. Bài đăng lên SNS thì không quay lại được, nên chỉ xác nhận bằng nút.
-
-Lệnh khi xác nhận (dùng chung với màn hình, một giao dịch, biên nhận `domain_operations`):
-- `ai_instruction.write`: [database-design/12](../../database-design/12_schema_hoan_chinh.md) §5.3 (ghi file `v<n+1>.md`, đổi con trỏ, `activity_logs` có `metadata.channel='manager_chat'`).
-- `talent_profile.update`: §4.4 của database-design/12. Lần lưu đầu tiên đặt `first_saved_at`, mốc AIコーチ bắt đầu đưa 投稿案 (bản nháp bài).
-- `office_post.create`: tạo bài, rồi đặt lịch như 採用 (chọn dùng). Luôn kiểm từ cấm, không qua duyệt ([TĐ] BR-7-7-08 OPEN).
-
-### 6.2. `sql_read` cho Manager
-
-Chế độ `open` của `sql-read.ts` (§5.2), dùng cho cả M-17 (`channel='manager_chat'`) và `/mcp` (`channel='manager_mcp'`):
+Chế độ `open` của `sql-read.ts` (§5.2), chỉ dùng cho `/mcp` (`channel='manager_mcp'`):
 
 - **Áp:** luật 1–5 (một câu `SELECT`, danh sách hàm cho phép, chặn schema `auth`, `vault` và các bảng xác thực hoặc bí mật, giới hạn số dòng).
 - **Áp thêm luật 8 (cột ẩn) cho mọi bảng**: chặn `talents.email`, `talents.birth_date`, `managers.email`, và `*` hay `to_jsonb(...)` trên các bảng đó. Lý do: [v0.6] §3-5「連携機能のみでタレントの個人情報が閲覧できる状態にはしません」 (không để thông tin cá nhân của talent xem được chỉ qua chức năng kết nối). Tuổi dùng `isMinor` từ `talent_search`.
 - **Bỏ:** luật 6–7 (chỉ một talent).
-- **Ghi:** `db_read_logs` với `actor_kind='manager'`, `actor_id`, `channel`; `mcp_grant_id` khi đi qua `/mcp`.
+- **Ghi:** `db_read_logs` với `actor_kind='manager'`, `actor_id`, `channel`, `mcp_grant_id`.
 - **`manager_view_logs`:** câu có lọc theo một `talent_id` cụ thể thì ghi `screen='ai_sql'` cho talent đó. Câu tổng hợp nhiều talent không ghi theo từng talent (README, V3).
-- **Cờ:** `MCP_SQL_READ_ENABLED` cho `/mcp` (mặc định `false` cho tới khi xong README, V2); M-17 dùng `MANAGER_SQL_READ_ENABLED`.
+- **Cờ:** `MCP_SQL_READ_ENABLED` (mặc định `false` cho tới khi xong README, V2).
 
-Mô tả bảng cho prompt: chạy `gen-sql-schema.ts` với danh sách bảng của Manager (thêm `managers` không có email, `ai_instructions`, `activity_logs`). Ghi vào `MANAGER_SQL_SCHEMA_PROMPT`.
+Mô tả bảng cho phần mô tả công cụ: chạy `gen-sql-schema.ts` với danh sách bảng của Manager (thêm `managers` không có email, `ai_instructions`, `activity_logs`). Hệ thống không có prompt ở đường này, nên đưa mô tả bảng vào `description` của công cụ.
 
 ### 6.3. ChatGPT qua `/mcp`
 
 Kết nối, OAuth, `mcp_grants`, mã lỗi, hạn mức: giữ nguyên [chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md](../chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md) §4–§9. Mục này thay danh mục công cụ ở §7 của spec đó:
 
-| Công cụ | Giống M-17? | Ghi chú |
-|---|---|---|
-| `talent_search`, `context_read`, `instruction_read`, `sql_read` | Cùng `manager-core.ts` | Khai `readOnlyHint: true` |
-| `profile_update {talentId, expectedVersion, patch}` | Cùng lệnh `talent_profile.update` | Ghi ngay. Không khai `readOnlyHint`, nên ChatGPT hỏi Manager trước khi gọi ([TĐ] AC-2-3-03) |
-| `instruction_update {scope, scopeId?, expectedVersion, action, text?}` | Cùng lệnh `ai_instruction.write` | Như trên |
+| Công cụ | Vào | Ghi? | Ghi chú |
+|---|---|---|---|
+| `talent_search` | `{ query, limit? }` | Không | Tìm theo tên hoặc mã. Trả `talentId`, mã, tên, trạng thái, loại tài khoản, カテゴリー, người phụ trách, `isMinor`. Không trả email, ngày sinh. Trùng tên thì trả hết, không tự chọn |
+| `context_read` | `{ talentId, sections[] }`, `sections` ⊂ `profile, goals, metrics, posts, recent_messages` | Không | Mỗi phần kèm `version`. Ghi `manager_view_logs` (`screen='ai_context'`) |
+| `instruction_read` | `{ scope, scopeId? }` hoặc `{ talentId, effective: true }` | Không | `effective`: các chỉ thị đang áp cho talent đó (タレント → カテゴリー → 全体, chỉ `is_enabled`), kèm `version`. Không bao giờ trả nền ẩn |
+| `sql_read` | `{ query }` | Không | §6.2 |
+| `profile_update` | `{ talentId, expectedVersion, patch }` | Có, ghi ngay | Lệnh `talent_profile.update` dùng chung với M-08 (`database-design/12` §4.4). `patch` ⊂ 5 ô, mỗi ô ≤ 10.000 ký tự |
+| `instruction_update` | `{ scope, scopeId?, expectedVersion, action: write\|revert\|enable\|disable, text? }` | Có, ghi ngay | `write` gọi `saveInstruction` ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §10.2) với `channel='manager_mcp'`; ba việc còn lại dùng lệnh của M-15/M-16 |
 
+- Danh tính Manager lấy từ phiên OAuth, không bao giờ là tham số. ID không tồn tại trả `NOT_FOUND`.
+- Bốn công cụ đọc khai `readOnlyHint: true`. Hai công cụ ghi không khai, nên ChatGPT hỏi Manager trước khi gọi ([TĐ] AC-2-3-03).
 - Không có ở `/mcp`: bài của tài khoản văn phòng, thử chỉ thị, mọi việc ở README mục "Phía Manager", dòng "Không có nguồn".
 - Gọi lại cùng tham số sau khi đã ghi thì trả `VERSION_CONFLICT`, nên không cần bảng chống gọi lặp.
 - `activity_logs.metadata.channel='manager_mcp'`.

@@ -181,16 +181,4 @@ Không đăng nhập, không kiểm `Origin`; kiểm bằng chữ ký Ed25519 tr
 
 ## 8. API phía Manager
 
-Thiết kế, chưa có code. Luồng: [AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §13.
-
-Theo quy ước của §1, thay `requireTalent` bằng `requireManager`:
-
-| Phương thức | Đường | Việc |
-|---|---|---|
-| GET | `/api/v1/admin/ai-chat/messages?before=` | Lịch sử hội thoại đang mở (kèm `ui_blocks`, thẻ đề xuất lấy trạng thái mới nhất) |
-| POST | `/api/v1/admin/ai-chat/messages` | Gửi tin ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §13.2) |
-| POST | `/api/v1/admin/ai-chat/conversations` | Mở hội thoại mới |
-| GET | `/api/v1/admin/ai-chat/runs/{runId}/stream` | SSE |
-| POST | `/api/v1/admin/ai-chat/proposals/{id}/confirm`, `/reject` | Nút trên thẻ đề xuất. Đề xuất phải do chính Manager này tạo, nếu không thì `404` |
-| POST | `/api/v1/admin/ai-chat/media` | Tải ảnh/video vào thư mục của tài khoản văn phòng (cho A4) |
-| POST | `/api/v1/admin/ai-instructions/test` | 「試してみる」 ở M-16 ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §14) |
+[MANAGER_DESIGN.md](MANAGER_DESIGN.md) §8 (chat M-17, `/api/v1/admin/ai-chat/*`) và §11 (「試してみる」, `POST /api/v1/admin/ai-instructions/test`). Theo quy ước của §1, thay `requireTalent` bằng `requireManager`.

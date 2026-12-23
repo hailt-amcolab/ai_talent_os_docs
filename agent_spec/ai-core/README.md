@@ -2,7 +2,7 @@
 
 **Bản 2.0 · 16/12/2026.** AI Core là phần AI của AI育成OS (hệ thống nuôi dưỡng tài năng bằng AI): AIコーチ (huấn luyện viên AI, tên hiển thị "Momo") trò chuyện với từng Talent trong ứng dụng PWA (ứng dụng web cài lên màn hình chính), giúp chọn chủ đề, viết bài đăng SNS, làm video bằng AI và đặt lịch đăng. Bản v1 chạy trên **OpenAI API** (Agents SDK cho hội thoại, Responses API cho tác vụ một lần gọi), nằm trong repo BE (Hono + TypeScript, Prisma, Postgres của Supabase, Redis + BullMQ, Supabase Storage).
 
-Bộ tài liệu này **tự đủ**: một agent chỉ cần đọc bộ này và repo BE là dựng lại được toàn bộ AI Core phía Talent; phía Manager (M-17, ChatGPT qua `/mcp`) đã có thiết kế trong cùng các file, chưa có code (mục "Phía Manager" bên dưới). Mọi hành vi ghi ở đây đã chạy thật trên code mẫu (16/12/2026, 5 Talent thử, xem [TEST_RUNBOOK.md](TEST_RUNBOOK.md) §4), trừ vài chỗ tài liệu cố ý sửa lỗi của code mẫu (mục "Chỗ khác code mẫu" bên dưới). Khi code và tài liệu khác nhau, sửa cho khớp rồi mới làm tiếp; không tự đoán.
+Bộ tài liệu này **tự đủ**: một agent chỉ cần đọc bộ này và repo BE là dựng lại được toàn bộ AI Core phía Talent; phía Manager đã có thiết kế, chưa có code: chat trên màn quản trị (M-17) và「試してみる」 (M-16) ở [MANAGER_DESIGN.md](MANAGER_DESIGN.md), ChatGPT qua `/mcp` ở [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6. Mọi hành vi phía Talent ghi ở đây đã chạy thật trên code mẫu (16/12/2026, 5 Talent thử, xem [TEST_RUNBOOK.md](TEST_RUNBOOK.md) §4), trừ vài chỗ tài liệu cố ý sửa lỗi của code mẫu (mục "Chỗ khác code mẫu" bên dưới). Khi code và tài liệu khác nhau, sửa cho khớp rồi mới làm tiếp; không tự đoán.
 
 ## Đọc theo thứ tự
 
@@ -18,6 +18,10 @@ Bộ tài liệu này **tự đủ**: một agent chỉ cần đọc bộ này v
 | 8 | [SECURITY_DESIGN.md](SECURITY_DESIGN.md) | Cô lập Talent, tiền, bí mật, prompt injection (chèn lệnh qua dữ liệu), câu hỏi cho khách |
 | 9 | [TEST_RUNBOOK.md](TEST_RUNBOOK.md) | Kiểm tự động phải có, kịch bản kiểm thật, số đo chuẩn |
 | 10 | [HUONG_DAN_MO_RONG.md](HUONG_DAN_MO_RONG.md) | Thêm công cụ, nút, thẻ, tác vụ, bảng đọc được; đổi prompt |
+| 11 | [BAO_CAO_PROMPT.md](BAO_CAO_PROMPT.md) | Cấu trúc prompt, dùng prompt nào khi nào, toàn văn 10 mục P-01 đến P-10 (P-01, P-03, P-10 đã ở BE `main`; còn lại là đề xuất, bản gốc ở `prompt-de-xuat/prompts.mjs`). Danh sách đang dùng: [CSV](DANH_SACH_PROMPT_DANG_DUNG.csv) |
+| 12 | [PROMPT_HIEN_TAI.md](PROMPT_HIEN_TAI.md) | Prompt theo từng tầng, **bản đang dùng**: chép nguyên chữ từ code BE `9ae66c0` (`agent.talent@24+auto23`) và chỉ thị chung bản 3 trên dev, 23/12/2026 |
+| 13 | [MANAGER_DESIGN.md](MANAGER_DESIGN.md) | AI phía Manager trên màn quản trị: chat M-17 và「試してみる」 ở M-16 (chưa có code) |
+| 14 | [EVAL_DESIGN.md](EVAL_DESIGN.md) | Bộ đánh giá hội thoại của モモ: 42 ca, cách chấm, luật chặn khi đổi prompt hoặc model (đề xuất, chưa có code) |
 
 ## Phạm vi
 
@@ -32,7 +36,7 @@ Bộ tài liệu này **tự đủ**: một agent chỉ cần đọc bộ này v
 - Đọc dữ liệu của chính Talent bằng SQL chỉ đọc (`sql_read`) qua Supabase MCP (giao thức cho AI gọi công cụ) chính thức.
 - Trí nhớ dài hạn (mỗi Talent một file ghi chú), từ cấm, lọc bí mật, xử lý lỗi bằng tin nhắn cố định.
 
-**Chưa có code, ngoài bộ này:** phía Manager (trợ lý chat M-17 và ChatGPT qua `/mcp`: thiết kế ở mục "Phía Manager" bên dưới và các mục Manager trong từng file; duyệt bài), bộ hẹn giờ thật (code mẫu dùng nút Start), giờ đăng do AI chọn (code mẫu cố định 19:00), đăng thật qua Upload-Post, tự động đăng (自動投稿), đăng ngay, thử thách (チャレンジ). Bảng và cột đã chừa chỗ ở những nơi cần (xem [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3).
+**Chưa có code, ngoài bộ này:** phía Manager (trợ lý chat M-17 và ChatGPT qua `/mcp`: thiết kế ở [MANAGER_DESIGN.md](MANAGER_DESIGN.md) và mục "Phía Manager" bên dưới; duyệt bài), bộ hẹn giờ thật (code mẫu dùng nút Start), giờ đăng do AI chọn (code mẫu cố định 19:00), đăng thật qua Upload-Post, tự động đăng (自動投稿), đăng ngay, thử thách (チャレンジ). Bảng và cột đã chừa chỗ ở những nơi cần (xem [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3).
 
 ## Quyết định chính
 
@@ -95,17 +99,12 @@ Giới hạn còn lại: [SECURITY_DESIGN.md](SECURITY_DESIGN.md) §8. Dòng pro
 
 ## Phía Manager (thiết kế, chưa có code)
 
-Bản 0.1, 17/12/2026. Quyết định của người dùng (Hải LT, 17/12/2026): Manager dùng AI qua **cả hai đường**: màn quản trị (M-17「AIと会話して指示を入れる」, nói chuyện với AI để nhập chỉ thị) và ChatGPT của Manager qua `/mcp` (MCP, giao thức cho ChatGPT gọi công cụ của hệ thống). Phần chạy (runner, hàng đợi, cổng SQL, lệnh ghi) dùng chung với phía Talent; prompt, công cụ và luật quyền riêng. Phần Manager nằm ở:
+Bản 1.0, 23/12/2026 (thay bản 0.1 ngày 17/12), theo US-25, US-26 và góp ý của Dexxa Gate. Manager dùng AI qua hai đường (quyết định của người dùng, 17/12/2026):
 
-| File | Mục |
-|---|---|
-| [AI_CORE_ARCHITECTURE.md](AI_CORE_ARCHITECTURE.md) | §10: dùng lại gì, kiến trúc, bố cục mã |
-| [AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) | §13: hội thoại M-17 và một lượt; §14:「試してみる」 |
-| [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) | §6: công cụ M-17, lệnh khi xác nhận, `sql_read` cho Manager, công cụ `/mcp` |
-| [API_DESIGN.md](API_DESIGN.md) | §8: API của M-17 và「試してみる」 |
-| [SECURITY_DESIGN.md](SECURITY_DESIGN.md) | §10: quyền Manager, giới hạn của `/mcp` |
-| [PROMPTS.md](PROMPTS.md) | §9: `MANAGER_PROMPT` |
-| [TEST_RUNBOOK.md](TEST_RUNBOOK.md) | §5: kiểm thử phía Manager |
+| Đường | Tài liệu | Trạng thái |
+|---|---|---|
+| Màn quản trị: chat M-17「AIと会話して指示を入れる」 và nút「試してみる」 ở M-16 | [MANAGER_DESIGN.md](MANAGER_DESIGN.md) (thiết kế đầy đủ, đọc file này là đủ để bắt đầu), [PROMPTS.md](PROMPTS.md) §9–§11, [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3.4, [TEST_RUNBOOK.md](TEST_RUNBOOK.md) §5 | Dựng được sau khi duyệt các mục ở [MANAGER_DESIGN.md](MANAGER_DESIGN.md) §13 |
+| ChatGPT của Manager qua `/mcp` (MCP, giao thức cho ChatGPT gọi công cụ của hệ thống) | [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6, [AI_CORE_ARCHITECTURE.md](AI_CORE_ARCHITECTURE.md) §10 | Làm sau, chờ V2 |
 
 Ký hiệu nguồn:
 - **[v0.6]**: 要件定義書 0.6版 (bản yêu cầu 0.6, 03/12/2026), bản Markdown chỉ đọc ở `ai-talent-os-docs/requirements/sources/customer-docs/requirements-definition-v0.6.md`.
@@ -119,16 +118,16 @@ Chỉ những việc dưới đây có nguồn cho phép làm qua AI. Mọi vi�
 
 | # | Việc | M-17 | ChatGPT `/mcp` | Nguồn | Trạng thái nguồn |
 |---|---|---|---|---|---|
-| A1 | Hỏi chỉ thị AI (AIへの指示) đang dùng | Có | Có | [v0.6] M-17; 14-4; [TĐ] BR-2-6-03 | M-17: [TĐ] CR_CANDIDATE (V1 bên dưới) |
-| A2 | Thêm hoặc sửa chỉ thị (全体 toàn bộ / カテゴリー danh mục / タレント từng talent), bật tắt, quay về bản trước | Có: AI đưa bản nháp kèm phần khác với bản hiện tại; Manager nói「保存して」thì mới lưu | Có: ChatGPT nêu đích và nội dung, Manager đồng ý trong ChatGPT thì ghi | [v0.6] M-17 ❷❸, 14-4; [TĐ] BR-2-6-01/02; [QA] No.101 (Close 24/11: nhập chỉ thị qua M-17 thuộc phạm vi); [BG] A4 | ChatGPT: CONFIRMED |
-| A3 | Xem và sửa thông tin talent (プロフィール, 方向性, 趣味・特技, 将来の目標, 口調), gồm cả thông tin ngoài 5 ô như ngày sinh hay lịch xuất hiện, ghi vào ô `profile` | Có | Có | [v0.6] 14-4, mục M-08 (「ChatGPT からも確かめ、変えられる…マネージャーが確かめてから登録する」); [TĐ] BR-2-3-03/04, AC-2-3-03/04; [QA] No.92 (thông tin ngoài 5 ô nhập qua M-17); [BG] No.10, A4 | CONFIRMED |
-| A4 | Tạo và đặt lịch bài cho 事務所アカウント (tài khoản văn phòng): gửi ảnh, chọn giờ đăng | Có | **Không** ([v0.6] 14-4 chỉ nói thông tin talent và chỉ thị) | [v0.6] 15-6, M-17 ❺; [QA] No.152 (Close 08/12); [TĐ] BR-9-1-16 CONFIRMED | Cần module Bài đăng (Sprint 5) |
-| A5 | Hỏi về tình hình của talent (follower, bài đăng, kết quả, hội thoại) để quyết chỉ thị | Có (đọc) | Có (đọc) | [QA] No.101 (agent đọc thẳng DB); quyết định người dùng 13/12 (`sql_read` cho Manager) | Mâu thuẫn với [v0.6] §3-5, xem V2 bên dưới |
-| A6 | Viết bản nháp chỉ thị dài | Có (A2) | Có (A2) | [TĐ] BR-2-5-02「長い指示は管理画面でChatGPTを使って作る」 | Gộp vào A2 |
+| A1 | Hỏi chỉ thị AI (AIへの指示) đang dùng | Có | Có | [v0.6] M-17; 14-4; [TĐ] BR-2-6-03 | M-17: V1 bên dưới |
+| A2 | Thêm hoặc sửa chỉ thị (全体 toàn bộ / カテゴリー danh mục / タレント từng talent) | Có: AI đưa bản nháp, Manager gửi「保存して」thì code mới lưu. **Không** bật tắt, quay về bản trước hay xóa: làm ở M-15/M-16 | Có, gồm bật tắt và quay về bản trước: Manager đồng ý trong ChatGPT thì ghi | [v0.6] M-17 ❷❸, 14-4; BR-AI-16, BR-AI-23; [QA] No.101; [BG] A4 | ChatGPT: CONFIRMED |
+| A3 | Thông tin talent | Chỉ **ghi chú bổ sung** (lịch xuất hiện, sở thích, điều cần chú ý), lưu ở `talent_notes`. 5 ô hồ sơ và ngày sinh sửa ở M-08 | Đọc và sửa 5 ô (プロフィール, 方向性, 趣味・特技, 将来の目標, 口調) | M-17: BR-AI-27, [QA] No.92; `/mcp`: [v0.6] 14-4, [TĐ] BR-2-3-03/04, [BG] No.10 | CONFIRMED |
+| A4 | Tạo và đặt lịch bài cho 事務所アカウント (tài khoản văn phòng); chuyển ảnh, video cho talent | Có: đặt lịch khi Manager gửi「予約して」. Sprint 4 chỉ lưu lịch, đăng thật ở Sprint 5 | **Không** | [v0.6] 15-6, M-17 ❺; BR-AI-22, BR-AI-23; [QA] No.152; [TĐ] BR-9-1-16 | CONFIRMED |
+| A5 | Hỏi về tình hình của talent (follower, bài đăng, kết quả, hội thoại) | **Không** (BR-AI-20): AI chỉ tới màn của talent | Có (đọc) | BR-AI-20; `/mcp`: [QA] No.101, quyết định người dùng 13/12 | `/mcp` mâu thuẫn với [v0.6] §3-5, xem V2 |
+| A6 | Viết bản nháp chỉ thị dài, từ tài liệu tham khảo | Có (A2), đọc được PDF, `.docx`, `.txt` | Có (A2) | [TĐ] BR-2-5-02; BR-AI-26 | Gộp vào A2 |
 
 Không có nguồn, nên không làm qua AI: duyệt hoặc trả bài (承認・差し戻し), đổi trạng thái talent, dừng đăng, hủy lịch, mục tiêu follower, カテゴリー, cài đặt chung, từ cấm, quản lý Manager, thanh toán, tạo video, gửi tin cho talent, đăng bài thay talent thường ([TĐ] BR-4-5-08: chỉ tài khoản văn phòng). Muốn thêm việc nào phải hỏi khách trước.
 
-Một việc AI khác của Manager, không phải chat: nút「試してみる」 (thử) ở M-16 ([v0.6] M-16 ❹; [TĐ] BR-2-5-05, AC-2-5-05), mô tả ở [AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md) §14.
+Một việc AI khác của Manager, không phải chat: nút「試してみる」 (thử) ở M-16 ([v0.6] M-16 ❹; [TĐ] BR-2-5-05, AC-2-5-05), mô tả ở [MANAGER_DESIGN.md](MANAGER_DESIGN.md) §11.
 
 ### Việc còn mở phía Manager
 
@@ -140,8 +139,9 @@ Một việc AI khác của Manager, không phải chat: nút「試してみる�
 | V4 | [TĐ] AC-2-3-04 "từ chối ghi vào talent ngoài phụ trách" là ASSUMED, ngược với BR-1-6-04 và BR-7-1-01 (một quyền, xem mọi talent). Thiết kế theo BR-1-6-04: chỉ từ chối talent không tồn tại; talent 利用終了 (đã dừng) thì từ chối ghi | [TĐ] | PM |
 | V5 | Gói ChatGPT của khách (mốc ★6, hạn 18/12) chưa xác nhận là gói nào. Gói đó phải cho phép MCP tự thêm có ghi ([BG] A4) | [TĐ] Schedule | Khách |
 | V6 | Có kiểm từ cấm trên nội dung chỉ thị không. [v0.6] M-15 chỉ nói luôn kiểm khi dùng chỉ thị, tức kiểm đầu ra | [v0.6] M-15 | PM |
-| V7 | M-17 có được hỏi "tình hình talent" (A5) không. [v0.6] M-17 ❺ chỉ liệt kê chỉ thị và bài của tài khoản văn phòng; A5 dựa vào [QA] No.101 và quyết định 13/12 | [v0.6], [QA] | PM |
-| V8 | Đề xuất `pending` của Manager không hết hạn. Thẻ cũ nằm lâu trong hội thoại thì hiện "đã cũ, tạo lại" khi `version` lệch | `database-design/12` §5.4 | Không, đã chốt 13/12 |
+| V7 | M-17 có được hỏi "tình hình talent" (A5) không. **Đã chốt: không** (BR-AI-20, Gate US-26 D-2) | `ai-talent-os-docs` | Xong |
+| V8 | Đề xuất của Manager không hết hạn; `version` lệch lúc lưu thì hiện lại khác biệt và hỏi lại ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §7.1). Bị xóa nội dung sau 1 năm cùng với tin | `database-design/12` §5.4 | Không |
+| V9 | Các mục chờ duyệt của US-25, US-26 | [MANAGER_DESIGN.md](MANAGER_DESIGN.md) §13 | Tech Lead, PM |
 
 ## Việc còn mở
 
@@ -152,4 +152,5 @@ Một việc AI khác của Manager, không phải chat: nút「試してみる�
 | Số ảnh tối đa làm một video (確認62, mục cần xác nhận số 62) và nhiều ảnh thì một video dùng thế nào | Khách | Theo giới hạn của model (Kling O3 Pro: 4 ảnh), gửi hết cho fal.ai |
 | Ảnh không hợp chủ đề: yêu cầu 4-4 bản 24/11 nói "làm lại theo chủ đề hợp ảnh"; code mẫu giữ chủ đề, mời gửi ảnh khác, Talent vẫn dùng thì viết theo ảnh | Khách | Theo code mẫu |
 | Văn bản cố định (lỗi, sự kiện, nhãn nút) bằng tiếng Nhật | Khách/BA | Code mẫu đang dùng tiếng Việt cho demo |
+| Các tầng chỉ thị: System → タレント → カテゴリー → 全体 → Base Coach, Base bị thay theo từng điểm ([PROMPTS.md](PROMPTS.md) §12) | Quản lý AMCOLAB, PM | Theo BR-AI-24: Base luôn áp dụng, chỉ thị được ưu tiên |
 | Bộ hẹn giờ thật (05:00 tin tức, khung sáng/trưa/tối) | Đội BE | Nút Start của demo |

@@ -5,6 +5,8 @@
 > **Bổ sung 14/12/2026** (hội thoại có thẻ theo bản mẫu SP3, `agent_spec/ai-core-v2` V2-ADR-20; người dùng chốt): cột `coach_messages.ui_blocks` (§5.1); `theme_suggestions.deselected_at` để chọn lại chủ đề (§6.2); `video_generations` thêm trạng thái `planned`, `superseded` và cột `theme_suggestion_id`, `post_id`, `ai_run_id`, `consent_message_id` (§9.1); `auto_post_periods.state = 'draft'` cho chủ đề bàn trong hội thoại trước khi bắt đầu kỳ (§8.4); `business_proposals.command_type` thêm `office_post.create` (§5.4) và bảng mới `manager_ai_message_attachments` (§5.1d) cho bài của 事務所アカウント tạo qua M-17 ([v0.6] 15-6). `coach_messages` đã có trong repo BE (kiểm migration mới nhất `20261210020000_follower_goals_write`): `ui_blocks` là ALTER vào bảng chính, người dùng chốt 14/12/2026; `theme_suggestions`, `video_generations` chưa có trong DB thật. **Lưu ý:** repo BE nay có 32 model Prisma (không còn 19); các bảng tạo sau 08/12 như `coach_messages`, `coach_message_attachments`, `media_assets`, `posts`, `post_revisions`, `post_deliveries`, `post_metric_snapshots` vẫn mang nhãn ĐÍCH ở đây và **chưa được đối chiếu cột** (ví dụ `posts` thật chưa có `theme_suggestion_id`, `auto_post_period_id`; `post_revisions` thật chưa có `ai_run_id`). Theo §0, migration đã chạy thắng tài liệu này.
 >
 > **Bổ sung 16/12/2026** (bộ chạy AI là **AI Core v1**: OpenAI API bằng khóa API của khách; người dùng chốt 16/12/2026 sau khi khách gửi khóa ngày 15/12/2026; thiết kế ở `agent_spec/ai-core/`). Repo BE đã tạo 28 bảng còn lại theo tài liệu này trong migration `20261214000000_complete_db_schema` (PR #40417, kiểm trên `main` commit `e83b204`), runtime chỉ SELECT; migration đó chưa có các bổ sung 14/12 (`ui_blocks`, `deselected_at`, trạng thái `planned`/`superseded` và 4 cột mới của `video_generations`). Sửa theo AI Core v1: chỉ mục run chat chỉ tính `pending` (§5.2); thêm `ai_runs.input`, `ai_runs.guides` (§5.2), `theme_suggestions.suggested_on`, `reason` (§6.2), 4 cột `ai_*` của `media_assets` (§6.1); `video_generations.operation_id` cho phép NULL không kèm CHECK, `consent_message_id` UNIQUE (§9.1); ảnh gốc video giữ ở `video_generation_inputs`, không dùng cột mảng (§9.1). Migration sửa tương ứng: `agent_spec/ai-core/DATABASE_DESIGN.md` §3 (đã thử trên Postgres 17 tạm với toàn bộ migration của `main`). Nhãn **ĐÍCH** của các bảng đã tạo chưa đổi sang **CÓ** vì `05_data_dictionary.md` chưa sinh lại.
+>
+> **Bổ sung 23/12/2026** (đăng bài qua Upload-Post): `social_accounts` thêm `handle`, `restriction_reason`, `restricted_until` (§7.1); `post_deliveries` thêm `first_sent_at`, `external_post_url` (§7.2). Hai bảng đã có trong DB thật nên đây là ALTER; migration đầy đủ, gồm cả mở quyền ghi, ở `agent_spec/upload-post-agent-spec/HUONG_DAN_TICH_HOP_VI.md` §4.2 (đã thử trên PostgreSQL 17 tạm, chưa có trong repo BE).
 
 ## 0. Cách dùng
 
@@ -610,6 +612,9 @@ Nguồn: báo giá dòng 31; v0.3 T-07; [KS] 確認10 (một tài khoản mỗi 
 | `platform` | text | Không | CHECK `IN ('instagram','tiktok','youtube')` | |
 | `status` | text | Không | CHECK `IN ('connected','lost','disconnected')` | 接続済み / 接続切れ / đã ngắt (接続を解除, No.95) |
 | `external_account_ref` | text | Có | | Tài khoản phía SNS (qua Upload-Post) |
+| `handle` | text | Có | | Tên @ để hiện trên màn hình; không dùng để so tài khoản (dùng `external_account_ref`). Bổ sung 23/12 |
+| `restriction_reason` | text | Có | CHECK `restricted_until IS NULL OR restriction_reason IS NOT NULL` | Lý do Upload-Post tạm dừng tài khoản này. Bổ sung 23/12 |
+| `restricted_until` | timestamptz | Có | | Chưa tới mốc này thì không gửi bài lên SNS đó. Bổ sung 23/12 |
 | `connected_at`, `lost_at`, `disconnected_at`, `last_checked_at` | timestamptz | Có | | |
 | +chuẩn | | | Partial UNIQUE (`talent_id`, `platform`) `WHERE status <> 'disconnected'` | Một tài khoản mỗi SNS; ngắt xong nối tài khoản khác thì tạo dòng mới |
 
@@ -631,7 +636,9 @@ Kết quả theo từng SNS; đăng lại chỉ SNS lỗi. Nguồn: báo giá d�
 | `state` | text | Không | CHECK `IN ('pending','submitted','published','failed','cancel_requested','cancelled','unknown')` | `unknown` thì đối soát, không gửi lại mù (QUY_TAC §6) |
 | `provider_job_ref` | text | Có | | ID lịch phía Upload-Post |
 | `external_post_ref` | text | Có | | ID bài trên SNS |
+| `external_post_url` | text | Có | | Đường dẫn bài đã đăng. Bổ sung 23/12 |
 | `scheduled_at` | timestamptz | Không | | |
+| `first_sent_at` | timestamptz | Có | | Ghi **trước** khi gọi Upload-Post. `pending` mà đã có giá trị: có thể đã gửi, phải đối soát, không gửi lại mù. Bổ sung 23/12 |
 | `published_at` | timestamptz | Có | | |
 | `failure_code` | text | Có | | |
 | +chuẩn | | | | |

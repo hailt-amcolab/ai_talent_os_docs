@@ -71,6 +71,7 @@ Chi tiết bộ lọc: [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §5. Đi�
 |---|---|---|
 | `decideProposal` của code mẫu không có điều kiện `state='pending'` khi đổi trạng thái | Bấm "はい" hai lần cùng lúc có thể đặt lịch hai lần | Theo [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §3.5 |
 | Chỉ mục run chat của code mẫu tính cả `running` | Tin gửi lúc AI đang trả lời bị lỗi 500 | Theo [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3 |
+| Nội dung cấm tối thiểu (nơi ở, trường học, việc chưa công bố, hiệu quả không căn cứ) nằm ở `BASE_GUIDE`, tầng thấp nhất | Chỉ thị của Manager ghi đè được | Đưa lên luật ★ của `CORE` ([PROMPTS.md](PROMPTS.md) §12.3 a) |
 | Từ cấm so khớp chữ (sau chuẩn hóa), không hiểu ngữ cảnh | Lách bằng cách viết khác vẫn có thể lọt | Kiểm bài theo ngữ cảnh bằng AI là việc của module bài đăng, chưa làm |
 
 ## 9. Điều báo cho khách
@@ -87,6 +88,9 @@ Không còn câu hỏi chờ khách (chốt 16/12/2026, US-16 #40383 G-1):
 - Chỉ có **một loại quyền**: mọi Manager làm được cùng một việc ([TĐ] BR-1-6-04 CONFIRMED) và xem được mọi talent kể cả talent không phụ trách ([TĐ] BR-7-1-01). AI không thêm hay bớt quyền so với màn hình.
 - Manager đăng nhập bằng mật khẩu và mã TOTP 6 số ([TĐ] BR-1-6-01). Manager bị vô hiệu hóa thì mất cả quyền qua ChatGPT ([TĐ] BR-NFR-3-5-05, AC-NFR-3-5-05).
 - Mỗi Manager dùng thông tin xác thực riêng; hệ thống tự xác định người dùng, không nhận mã Manager do ChatGPT gửi ([BG] A4, mục 10).
-- Việc trên màn hình ghi vào `activity_logs` ([TĐ] BR-NFR-3-4-02). Mở thông tin, hội thoại hay kết quả của talent ghi vào `manager_view_logs` ([TĐ] BR-7-6-01). AI đọc hộ Manager cũng phải ghi như vậy ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6).
-- `sql_read` của Manager chặn cột cá nhân ở mọi bảng: [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.2.
+- Việc trên màn hình ghi vào `activity_logs` ([TĐ] BR-NFR-3-4-02). Mở thông tin, hội thoại hay kết quả của talent ghi vào `manager_view_logs` ([TĐ] BR-7-6-01). Mở hoặc gửi tin trong hội thoại M-17 gắn với một talent cũng ghi ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §3); ChatGPT đọc hộ Manager cũng vậy ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6).
+- **M-17:** AI không có đường ghi; lưu và đặt lịch chỉ do code làm khi Manager gửi đúng câu cố định. Đối tượng khóa theo hội thoại. Tài liệu Manager gửi là dữ liệu, chữ chèn lệnh trong đó không làm được gì hơn việc soạn sai một đề xuất mà Manager còn phải xem ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §1, §5).
+- **Dữ liệu M-17 gửi OpenAI** là danh sách đóng ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §5.4): không hồ sơ, số liệu, hội thoại của talent; ảnh chỉ ở hội thoại của tài khoản văn phòng, đã thu nhỏ và bỏ vị trí. Ghi chú và tài liệu có thể chứa thông tin cá nhân do Manager tự gõ.
+- **Thời hạn:** chữ 1 năm, tệp 3 tháng, và DB chặn xóa tin chưa đủ hạn ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §14).
+- `sql_read` của ChatGPT chặn cột cá nhân ở mọi bảng: [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.2.
 - **Giới hạn đã biết:** BE không chứng minh được Manager đã bấm đồng ý trong ChatGPT, vì Manager có thể đặt "luôn cho phép". Bù lại bằng phiên bản file, nút「前の版に戻す」 và nhật ký.

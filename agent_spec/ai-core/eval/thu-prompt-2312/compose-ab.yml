@@ -1,0 +1,16 @@
+services:
+  api:
+    image: aitos-eval-be:${V}
+    env_file: /home/amcolab/works/ai-talent-os-be/.env
+    environment: { PORT: 8080, REDIS_URL: "redis://redis:6379", CORS_ORIGINS: "http://localhost:13000", APP_PUBLIC_URL: "http://localhost:13000" }
+    depends_on: [redis]
+  worker:
+    image: aitos-eval-be:${V}
+    command: [node, /app/eval/worker-chat-only.mjs]
+    env_file: /home/amcolab/works/ai-talent-os-be/.env
+    environment: { REDIS_URL: "redis://redis:6379", APP_PUBLIC_URL: "http://localhost:13000" }
+    volumes: ["/tmp/claude-1000/s/831279819061/scratchpad/run:/app/eval", "/tmp/claude-1000/s/831279819061/scratchpad/photos:/app/photos:ro"]
+    healthcheck: { disable: true }
+    depends_on: [redis, api]
+  redis:
+    image: redis:7.4-alpine

@@ -1,6 +1,6 @@
 # Từ điển đầy đủ: mọi bảng, mọi cột, mỗi cột lưu gì và dùng để làm gì
 
-Trạng thái 08/12/2026; bảng AI (`coach_messages`, `ai_conversations`, `ai_runs`, `db_read_logs`, `media_assets`, `theme_suggestions`, `video_generations`, `video_generation_inputs`) cập nhật 16/12/2026 theo AI Core v1 (12, ghi chú đầu tài liệu). Tài liệu này chỉ để **tra cứu**, không phải nguồn gốc. Khi hai nơi khác nhau thì tin nguồn gốc:
+Trạng thái 08/12/2026; bảng AI (`coach_messages`, `ai_conversations`, `ai_runs`, `db_read_logs`, `media_assets`, `theme_suggestions`, `video_generations`, `video_generation_inputs`) cập nhật 16/12/2026 theo AI Core v1 (12, ghi chú đầu tài liệu). `social_accounts`, `post_deliveries` bổ sung 5 cột ngày 23/12/2026 theo hướng dẫn Upload-Post §4.2. Tài liệu này chỉ để **tra cứu**, không phải nguồn gốc. Khi hai nơi khác nhau thì tin nguồn gốc:
 
 - **Phần 1 (bảng đã có, nhãn CÓ):** lấy từ `05_data_dictionary.md` (sinh từ DB thật, BE `origin/main` = `6c84a27`). Các cột **[C-n]** là cột sẽ thêm hoặc bỏ trên bảng đã có, theo `12_schema_hoan_chinh.md` §3.
 - **Phần 2 (bảng sẽ tạo, nhãn ĐÍCH, xếp theo nhóm chức năng):** lấy từ `12_schema_hoan_chinh.md` §4–§10. Không quy định Sprint: Dexxa tự chia. Bảng カテゴリー theo task Dexxa #39717. Các chức năng còn là CR không có bảng (12 §12).
@@ -867,6 +867,9 @@ Quyền runtime: SELECT, INSERT, UPDATE
 | `platform` | text | Có | `instagram` / `tiktok` / `youtube` |
 | `status` | text | Có | `connected` 接続済み (đã kết nối), `lost` 接続切れ (mất kết nối, cần「つなぎ直す」kết nối lại), `disconnected` (talent bấm「接続を解除」ngắt kết nối) |
 | `external_account_ref` | text | Không | Mã tài khoản phía SNS do Upload-Post trả về |
+| `handle` | text | Không | Tên @ của tài khoản, để hiện cho talent và manager. Có thể đổi, nên không dùng để nhận ra tài khoản |
+| `restriction_reason` | text | Không | Lý do Upload-Post tạm dừng tài khoản; bắt buộc có khi `restricted_until` có giá trị |
+| `restricted_until` | timestamptz | Không | Hết hạn tạm dừng; trước mốc này không gửi bài lên SNS đó, các SNS khác vẫn đăng |
 | `connected_at` | timestamptz | Không | Lúc kết nối |
 | `lost_at` | timestamptz | Không | Lúc phát hiện mất kết nối |
 | `disconnected_at` | timestamptz | Không | Lúc talent ngắt kết nối |
@@ -893,7 +896,9 @@ Quyền runtime: SELECT, INSERT, UPDATE
 | `state` | text | Có | `pending`, `submitted` (đã gửi Upload-Post), `published`, `failed`, `cancel_requested`, `cancelled`, `unknown` (không rõ kết quả, cần đối soát, không gửi lại mù) |
 | `provider_job_ref` | text | Không | Mã lịch đăng phía Upload-Post |
 | `external_post_ref` | text | Không | Mã bài trên SNS sau khi đăng |
+| `external_post_url` | text | Không | Đường dẫn tới bài đã đăng, để mở từ màn hình |
 | `scheduled_at` | timestamptz | Có | Giờ đăng đã đặt |
+| `first_sent_at` | timestamptz | Không | Lúc bắt đầu gửi, ghi trước khi gọi Upload-Post. Còn `pending` mà đã có giá trị nghĩa là có thể đã gửi: đối soát trước, không gửi lại mù |
 | `published_at` | timestamptz | Không | Lúc đăng xong |
 | `failure_code` | text | Không | Mã lỗi khi thất bại (để hiện「TikTok に投稿できませんでした」…) |
 | `created_at` | timestamptz | Có | Lúc tạo |

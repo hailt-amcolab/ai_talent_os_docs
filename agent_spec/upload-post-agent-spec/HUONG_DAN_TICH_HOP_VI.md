@@ -6,13 +6,19 @@ Hướng dẫn dựng phần đăng bài qua Upload-Post:
 - hủy lịch, dừng đăng tự động, báo đăng lỗi và mất kết nối (7-2, 7-5, 8-5, 8-6);
 - lấy số liệu mỗi ngày và khung giờ tương tác (8-7, 8-9, 3-10).
 
-**Cập nhật 18/12/2026:** theo các quyết định Close đến 08/12 trong `AI-Talent-OS_Q&A表.xlsx` (No.70, 77, 95, 103, 106, 134, 151, 152, 162) và trang công khai của Upload-Post đọc ngày 17/12 (giá, giới hạn). Mã nguồn đặt trong repo BE `ai-talent-os-be` (thư mục `apps/` cũ đã bỏ).
+**Cập nhật 23/12/2026:** đối chiếu lại với tài liệu Upload-Post (bản 20/12), migration thật của `ai-talent-os-be` và Sprint 5 của `ai-talent-os-docs`. Thay đổi chính so với bản 18/12:
+- §4 viết lại theo bảng thật, bỏ UP-D1〜D6;
+- sửa chú thích bài ảnh TikTok, nháp TikTok, phân loại lỗi 401/403/409/429, tham số số liệu;
+- thêm hạn mức YouTube dùng chung (§7.6), nhạc bản quyền (§7.7), việc chờ quyết định (§16).
+
+Mã mẫu đã qua kiểm kiểu trên bản sao của `ai-talent-os-be` và kiểm tra với dữ liệu giả. SQL ở §4.2 đã chạy trên PostgreSQL 17 tạm, sau mọi migration của `main`. **Chưa gọi Upload-Post thật** vì chưa có khóa API.
 
 Ca kiểm thử ở [CA_KIEM_THU_VI.md](CA_KIEM_THU_VI.md) (viết tắt **CK**). Đăng nhập, phiên, quyền ở [../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md](../supabase-db-auth-spec/HUONG_DAN_TICH_HOP_VI.md); thông báo push ở [../pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md](../pwa-platform-spec/HUONG_DAN_TICH_HOP_VI.md); nơi lưu ảnh, video ở [../KIEN_TRUC_LUU_TRU_SUPABASE.md](../KIEN_TRUC_LUU_TRU_SUPABASE.md).
 
 **Đọc trước:**
 - [TECH_STACK_VA_CAU_TRUC_DU_AN.md](../TECH_STACK_VA_CAU_TRUC_DU_AN.md): chỗ đặt mã, worker, mẫu outbox;
-- `database-design/07_implementation_scope_and_rules.md`: các bảng đăng bài **đang bị chặn ghi**, quy tắc migration;
+- [QUY_TAC_THIET_KE_DB.md](../../database-design/QUY_TAC_THIET_KE_DB.md): quy tắc migration, thứ tự khóa;
+- Story S5-01〜S5-10 trong `ai-talent-os-docs/requirements/model/scope.md`;
 - SCD EP06 (7-2, 7-5, 7-7, 8-2〜8-6, 9-1) và EP07 (3-10, 8-1, 8-7〜8-9).
 
 ---
@@ -26,21 +32,24 @@ Ca kiểm thử ở [CA_KIEM_THU_VI.md](CA_KIEM_THU_VI.md) (viết tắt **CK**)
 | Ai kết nối | Tài năng tự đăng nhập mạng xã hội. Instagram phải là tài khoản doanh nghiệp hoặc nhà sáng tạo |
 | Cách kết nối | **Connect API** (`oauth/{platform}/start`, hạn 15 phút, màn do mình dựng). Adapter phải đổi được sang trang kết nối dựng sẵn hạn 48 giờ (`generate-jwt`) mà không sửa nghiệp vụ |
 | Đổi, ngắt tài khoản mạng | Chặn khi tài khoản đó còn lịch đăng; hiện danh sách lịch để tài năng tự hủy trước |
-| Lúc đăng ký hồ sơ Upload-Post | Khi tài năng sang 利用中 (đang dùng, đã đăng ký thanh toán); tài khoản công ty khi được tạo. Phí Upload-Post tính theo số hồ sơ |
+| Lúc đăng ký hồ sơ Upload-Post | Khi bấm kết nối lần đầu (S5-01; chờ chốt, UP-Q01 ở §16). Phí Upload-Post tính theo số hồ sơ |
 | Hai cách đăng | 自動投稿 (đăng tự động: chọn chủ đề, tải tư liệu một lần cho một khoảng, hệ thống tự viết và hẹn giờ, không qua quản lý duyệt) và 要確認 (xác nhận từng bài). Phần Upload-Post giống nhau, chỉ khác nơi phát lệnh hẹn giờ. Đăng tự động: AI chọn ảnh hợp chủ đề (không theo thứ tự tải lên), thiếu ảnh xử lý theo No.83; T-10 có nút「自動投稿を止める」, bấm thì hủy các lịch đã hẹn của khoảng đó ([QA] No.70) |
-| Bài chờ duyệt | Giữ ở hệ thống, **chưa gửi** Upload-Post; chỉ gửi khi đã duyệt. Duyệt **theo từng mạng**: mỗi mạng một dòng ở M-04, M-09, M-05, duyệt hay trả về từng mạng; mạng nào duyệt thì gửi mạng đó ([QA] No.162) |
-| Quá giờ mà chưa duyệt | Delivery chuyển **「期限切れ」 (hết hạn)**, chưa gửi Upload-Post; báo talent và quản lý. Quản lý vẫn duyệt được sau đó; duyệt xong thì **đăng ngay** (gửi không có `scheduled_date`, §7.1). Không còn quy tắc "hủy khi hết hạn" ([QA] No.103, Close 08/12 theo 0.6版 M-04) |
+| Bài chờ duyệt | Giữ ở hệ thống, **chưa gửi** Upload-Post; chỉ gửi khi đã duyệt. [QA] No.162 ghi duyệt **theo từng mạng**; DB thật và S5-08 duyệt theo bài: chờ chốt (UP-Q03, §16) |
+| Quá giờ mà chưa duyệt | Bài chuyển **「期限切れ」 (hết hạn, `expired`)**, chưa gửi Upload-Post; báo talent và quản lý. Quản lý vẫn duyệt được sau đó; duyệt xong thì **đăng ngay** (gửi không có `scheduled_date`, §7.1). Không còn quy tắc "hủy khi hết hạn" ([QA] No.103, Close 08/12 theo 0.6版 M-04) |
 | Từ cấm | AI viết lại rồi đặt lịch; không thêm bước tài năng xác nhận lại. Danh sách từ cấm đổi không quét lại lịch đã kiểm |
-| Giờ đăng | Hệ thống chọn (AI theo số liệu, rồi tới chỉ thị của công ty); nhịp, khoảng cách giữa hai bài và khung giờ nằm trong chỉ thị cho AI, không viết cứng trong mã |
+| Giờ đăng | Hệ thống chọn (AI theo số liệu, rồi tới chỉ thị của công ty); nhịp, khoảng cách giữa hai bài và khung giờ nằm trong chỉ thị cho AI, không viết cứng trong mã. Mỗi mạng một giờ, lệch vài phút giữa các tài năng, bài thứ hai trong ngày cách ít nhất 3 giờ (S5-03) |
 | Trần số bài/ngày | **Không đặt**. Chỉ còn giới hạn của Upload-Post và từng mạng (§12) |
-| TikTok | Đăng trực tiếp (`DIRECT_POST`), không gửi nháp; không thêm ô để tài năng chọn phạm vi công khai từng bài |
+| TikTok | Đăng trực tiếp (`DIRECT_POST`), không gửi nháp; không thêm ô để tài năng chọn phạm vi công khai từng bài. Còn chờ TikTok trả lời về quy định (OI-108) |
 | Đăng lại bài lỗi | Không tự đăng lại. Khi người dùng ra lệnh: chỉ đăng lại **mạng lỗi**, giờ mới do AI chọn ở khung kế tiếp (§10.3) |
 | Hủy lịch | Quản lý hủy ở màn quản trị (M-09); **tài năng cũng hủy được ở T-16** tới trước giờ đăng ([QA] No.95, 106). Hệ thống hủy cả bên Upload-Post. Bài bị hủy quay về 投稿案 (bản nháp), không tự hẹn lại; muốn đăng thì tài năng 採用 lại. Bài của đăng tự động bị hủy chỉ bỏ lượt đó, ảnh vẫn dùng được cho ngày khác ([QA] No.61, 134). Tài năng không chọn hay đổi giờ đăng ([QA] No.106) |
-| Dừng đăng tự động | Công tắc từng tài năng; dừng thì hủy cả lịch đã hẹn; mở lại không khôi phục bài đã hủy. Không có nút hủy toàn bộ lịch |
+| Dừng đăng tự động | Công tắc từng tài năng; dừng thì hủy cả lịch đã hẹn, mở lại không khôi phục bài đã hủy. Bài chấp nhận **trong lúc dừng** được giữ chờ, mở lại thì gửi nếu còn kịp giờ ([QA] No.60, §10.2). Không có nút hủy toàn bộ lịch |
+| Tạm nghỉ (一時停止) | Hủy cả lịch đã hẹn (S5-04) |
 | Dừng hệ thống (bảo trì, sự cố) | Không có nút dừng toàn bộ đăng tự động; khi cần thì dừng chính hệ thống ([QA] No.77). Phải hủy cả lịch đã gửi Upload-Post trước: tắt hệ thống không tự hủy lịch ở Upload-Post (§10.2) |
-| Chờ thanh toán (支払い待ち) | Tháng đầu dùng bình thường. Sau đó dừng AIコーチ, tạo video và **đặt lịch mới**; lịch **đã gửi vẫn đăng** ([QA] No.151, Close 08/12 theo 0.6版 11-7) |
-| Tài khoản văn phòng (事務所アカウント) | Khoảng 8 tài khoản, mỗi tài khoản một hồ sơ Upload-Post. Không có chuyển tài khoản trong PWA; bài được tạo và đặt lịch qua M-17「AIと会話」, có ảnh và giờ đăng ([QA] No.152). Gửi Upload-Post qua cùng đường `publishing.submit`, không qua duyệt |
-| Mất kết nối | Báo tài năng và quản lý, mỗi lần mất một lần |
+| Chờ thanh toán (支払い待ち) | Tháng đầu dùng bình thường. Sau đó dừng AIコーチ, tạo video và **đặt lịch mới**; lịch **đã gửi vẫn đăng** ([QA] No.151, Close 08/12 theo 0.6版 11-7; Dexxa còn hỏi lại khách, UP-Q04 ở §16) |
+| Tài khoản văn phòng (事務所アカウント) | Khoảng 8 tài khoản, mỗi tài khoản một hồ sơ Upload-Post. Không có chuyển tài khoản trong PWA. Đăng nhập ứng dụng bằng chính tài khoản đó để kết nối mạng và đăng bài như tài năng (S5-10), hoặc quản lý tạo và đặt lịch qua M-17「AIと会話」 ([QA] No.152). Gửi Upload-Post qua cùng đường `publishing.submit`, không qua duyệt |
+| Mất kết nối | Kiểm mỗi ngày một lần, cộng webhook. Báo tài năng và quản lý, mỗi lần mất một lần |
+| Báo đăng lỗi | Lỗi do mạng xã hội hoặc đường truyền chỉ báo tài năng; lỗi khác báo cả quản lý (§9.2) |
+| Nhạc | Không gắn nhạc qua API; video AI chỉ dùng nhạc miễn phí bản quyền (§7.7) |
 | Số liệu | Lấy mỗi ngày một lần; lỗi thì lấy lại ở lần sau |
 | Nhãn nội dung AI | Video do AI tạo phải gắn nhãn theo từng mạng |
 | 退会 (rút khỏi hệ thống) | Hủy lịch, ngừng tính phí; không quay lại 利用中; dữ liệu tự xóa sau 6 tháng |
@@ -51,7 +60,7 @@ Ca kiểm thử ở [CA_KIEM_THU_VI.md](CA_KIEM_THU_VI.md) (viết tắt **CK**)
 Không làm:
 - OAuth trực tiếp với từng mạng;
 - tự đăng lại bài lỗi, tự xóa bài đã đăng;
-- trả lời tin nhắn hay bình luận tự động, quảng cáo, nhạc thịnh hành;
+- trả lời tin nhắn hay bình luận tự động, chạy quảng cáo, gắn nhạc thịnh hành qua API (§7.7);
 - sửa lịch bằng `PATCH` (đổi nội dung thì hủy rồi hẹn lại).
 
 Upload-Post có nhiều khả năng khác; thấy có endpoint không phải lý do để mở thêm tính năng.
@@ -74,7 +83,7 @@ flowchart LR
 
 | Phần | Chỗ đặt | Việc |
 |---|---|---|
-| Adapter | `src/infra/upload-post/` (`client.ts`, `form.ts`, `webhook.ts`) | Gọi HTTP, phân loại lỗi, kiểm chữ ký. Không biết gì về nghiệp vụ |
+| Adapter | `src/infra/upload-post/` (`client.ts`, `form.ts`, `webhook.ts`, `result.ts`) | Gọi HTTP, phân loại lỗi, kiểm chữ ký. Không biết gì về nghiệp vụ |
 | Kết nối mạng | `src/modules/publishing/social-accounts.ts` | Hồ sơ Upload-Post, Connect API, trạng thái kết nối, chặn ngắt khi còn lịch. Route `/api/v1/me/social-accounts/*` |
 | Đăng bài | `src/modules/publishing/` (các file còn lại) | Lập delivery, gửi lịch, hủy, dừng, webhook, đối soát |
 | Số liệu | `src/modules/metrics/` | Lấy số liệu mỗi ngày, lưu DB |
@@ -95,52 +104,109 @@ Biến môi trường (file env của BE trên VPS, chỉ ở `api` và `worker`
 
 ```dotenv
 UPLOAD_POST_API_BASE_URL=https://api.upload-post.com
-UPLOAD_POST_SETTINGS_BASE_URL=https://app.upload-post.com   # cấu hình webhook tài khoản dùng host này
 UPLOAD_POST_API_KEY=                 # bí mật
 UPLOAD_POST_WEBHOOK_SECRETS=         # bí mật; "mới,cũ" trong lúc xoay, xong thì bỏ cũ
 UPLOAD_POST_PROFILE_PREFIX=dev       # dev | stg | prod: tách hồ sơ giữa môi trường trên cùng tài khoản
-UPLOAD_POST_TIMEOUT_MS=15000         # lệnh điều khiển; upload tư liệu dùng hạn riêng theo dung lượng
+UPLOAD_POST_TIMEOUT_MS=30000         # đủ cho cả bài nhiều ảnh; video gửi bằng URL nên trả lời nhanh
 UPLOAD_POST_CONNECT_RETURN_URL=https://app.<tên miền>/sns/return   # trang FE trên Vercel, trong phạm vi PWA
 UPLOAD_POST_PUBLISHING_ENABLED=false # công tắc kỹ thuật; tắt thì không gửi lịch mới (khác công tắc nghiệp vụ 7-5)
 ```
 
 - URL webhook đăng ký ở Upload-Post: `https://api.<tên miền>/api/v1/webhooks/upload-post` (qua nginx trên VPS).
 - Không để môi trường xem trước (Preview của Vercel, staging) dùng API key production hay nhận webhook production.
-- Gói Upload-Post phải từ **Basic** trở lên: gói Free bị 403 với TikTok.
+- Gói Upload-Post phải từ **Basic** trở lên: gói Free bị 403 với TikTok và chỉ được 1 video YouTube mỗi 30 ngày.
+- Khai báo biến trong `src/config/env.ts` như các biến `FAL_*`.
 
 ---
 
 ## 4. Cơ sở dữ liệu
 
-### 4.1. Bảng đã có (**đang chặn ghi**)
+Phần này viết theo migration thật của `ai-talent-os-be` (`main`, 23/12/2026) và [12_schema_hoan_chinh.md](../../database-design/12_schema_hoan_chinh.md) §6.3, §7, §8. Hai nguồn khác nhau thì lấy migration thật.
 
-| Bảng | Dùng cho | Ghi chú |
+### 4.1. Bảng đã có
+
+| Bảng | Cột dùng ở đây | Ghi được chưa |
 |---|---|---|
-| `posts` | Bài, 6 trạng thái nghiệp vụ theo hình 5-1: `draft`, `awaiting_approval`, `scheduled`, `published`, `failed`, `cancelled`; `cancel_reason` ∈ `manager_cancelled`, `approval_expired`, `auto_posting_paused`, `talent_ended` | Runtime chỉ ghi được `draft`. `chk_posts_adopted` buộc bài đã hẹn phải có `adopted_at`, nên **trái với 自動投稿**: sửa theo P-12 |
-| `social_accounts` | Một hàng mỗi mạng mỗi tài năng; `status` ∈ `connected`, `disconnected` | |
-| `post_deliveries` | Một hàng mỗi bài mỗi mạng; `provider_state` ∈ `not_submitted`, `submitted`, `submit_failed`, `cancel_requested`, `cancelled`, `cancel_failed`, `published`, `publish_failed`; `provider_job_ref`, `external_post_ref`, `failure_reason`, `published_at` | `UNIQUE (post_id, platform)`: đăng lại mạng lỗi phải thêm `generation` (UP-D3) |
-| `post_metric_snapshots`, `follower_snapshots` | Số liệu bài, số người theo dõi theo ngày (giờ Nhật) | `metrics` giữ nguyên tên chỉ số gốc |
-| `app_private.domain_operations`, `app_private.outbox_events` | Lệnh nghiệp vụ và sự kiện cho worker (lease, số lần thử, `unknown`) | Danh sách `kind` / `event_type` cho phép nằm trong CHECK; phải thêm loại mới (UP-D5) |
+| `talents` | `status` ∈ `before_use`, `in_use` (利用中), `paused` (一時停止), `payment_waiting` (支払い待ち), `ended` (利用終了); `posting_service_profile_ref` (tên hồ sơ Upload-Post, UNIQUE), `posting_service_registered_at` (hai cột cùng có hoặc cùng trống), `is_posting_stopped`, `post_confirmation_mode` ∈ `confirm`, `no_confirm` | Được |
+| `posts` | `status` ∈ `draft`, `awaiting_approval`, `returned`, `expired`, `scheduled`, `on_hold`, `published`, `failed`, `not_posted`; `not_posted_reason` ∈ `not_adopted`, `no_media`, `stopped`, `payment_waiting` (có khi và chỉ khi `not_posted`); `destinations`, `scheduled_at`, `adopted_at`, `current_revision_id`, `is_approval_requested`, `origin`, `auto_post_period_id` | Được, trừ `not_posted_reason` |
+| `social_accounts` | `platform`, `status` ∈ `connected`, `lost`, `disconnected`; `external_account_ref`, `connected_at`, `lost_at`, `disconnected_at`, `last_checked_at`. Mỗi tài năng tối đa một hàng chưa ngắt cho mỗi mạng | **Chặn ghi** |
+| `post_deliveries` | `platform`, `attempt_no`, `state` ∈ `pending`, `submitted`, `published`, `failed`, `cancel_requested`, `cancelled`, `unknown`; `operation_id`, `social_account_id`, `provider_job_ref`, `external_post_ref`, `scheduled_at`, `published_at`, `failure_code`. UNIQUE (`post_id`, `platform`, `attempt_no`) và UNIQUE (`operation_id`) | **Chặn ghi** |
+| `post_reviews`, `post_metric_snapshots`, `follower_snapshots` | Duyệt bài; số liệu bài; số người theo dõi theo ngày (giờ Nhật) | **Chặn ghi** |
+| `app_private.provider_callbacks` | Hộp nhận webhook: `provider`, `provider_event_id` (UNIQUE cùng `provider`), `payload`, `processed_at`, `error_code` | **Chặn ghi** |
+| `app_private.domain_operations`, `app_private.outbox_events` | Lệnh nghiệp vụ, sự kiện cho worker. `operation_type`, `event_type` là chữ tự do, **không có CHECK**: thêm loại mới không cần migration | Được |
 
-Bật ghi các bảng trên là một migration riêng (`database-design/07`). Không tắt trigger chặn ghi để thử.
+Quy ước dùng cột có sẵn, để không thêm cột trùng:
 
-### 4.2. Bổ sung cần migration (đưa vào `database-design/04` thành P-xx khi làm)
+| Cần | Dùng |
+|---|---|
+| Tên hồ sơ Upload-Post | Tính được từ id: `<prefix>_t_<uuid không gạch>`. Chỉ ghi vào `talents` sau khi Upload-Post xác nhận hồ sơ có thật |
+| `request_id`, `external_id` gửi Upload-Post | `post_deliveries.id` |
+| `Idempotency-Key` | `post_deliveries.operation_id` |
+| Mã băm nội dung đã gửi | `domain_operations.payload_hash` |
+| Lần đăng lại | `attempt_no` + 1, hàng mới |
+| Trạng thái "mất kết nối" | `social_accounts.status = 'lost'` |
+| Kết nối lại ra tài khoản khác | So `external_account_ref`: lưu trường `username` của Upload-Post, là mã cố định (TikTok là `open_id`), không phải tên @ |
 
-| Mã | Nội dung | Lý do |
-|---|---|---|
-| UP-D1 | `talents.upload_post_profile` (text, UNIQUE, NULL khi chưa đăng ký) + `upload_post_profile_state` (`pending`, `active`, `deleting`, `deleted`) | Tên hồ sơ cố định, không suy từ email hay tên: `<prefix>_t_<uuid không gạch>`. Mất phản hồi khi tạo thì đọc lại đúng tên đó |
-| UP-D2 | `social_accounts`: thêm `status = 'reauth_required'`, `external_account_id` (ID của mạng, chuỗi), `handle`, `restricted_until`, `restriction_reason`, `last_verified_at`, `version` | Phân biệt mất kết nối với bị tạm dừng; nhận ra khi kết nối lại ra **tài khoản khác** |
-| UP-D3 | `post_deliveries`: thêm `generation` (đổi UNIQUE thành `(post_id, platform, generation)`), `request_id`, `idempotency_key` UNIQUE, `payload_hash`, `first_sent_at`, `outcome_unknown_since`, `skip_reason`, `version`; trạng thái `outcome_unknown`, `skipped` | Ghi ý định **trước** HTTP; timeout không sinh khóa mới; đăng lại mạng lỗi là một lần đăng mới có người ra lệnh |
-| UP-D4 | `app_private.upload_post_webhook_inbox` (`delivery_id` UNIQUE, `redelivery_of`, `event`, `body_hash`, `body` mã hóa hoặc đã lược, `state` ∈ `pending`, `processed`, `unmatched`, `quarantined`, `received_at`) | Ghi bền trước khi trả 200; sự kiện đến trước khi lưu xong mã lịch thì thử ghép lại sau |
-| UP-D5 | `domain_operations.kind` thêm `social.provision`, `publishing.submit`, `publishing.cancel`, `publishing.stop`, `publishing.reconcile`, `metrics.collect`; `outbox_events.event_type` thêm tương ứng và `publishing.webhook` | Dùng lại hàng đợi đã có, không thêm hệ thống hàng đợi thứ hai |
-| UP-D6 | Công tắc đăng của từng tài năng (`stopped`, `epoch`, người đổi, lúc đổi) trong `talents`; `epoch` tăng mỗi lần đổi | Worker kiểm trước khi gửi và sau khi Upload-Post nhận; epoch đổi thì hủy bù |
+### 4.2. Migration cần thêm
 
-Ánh xạ trạng thái bài từ các delivery:
-- `scheduled`: còn ít nhất một delivery đang chờ;
-- `published`: mọi delivery không bị bỏ qua đều `published`;
-- `failed`: có delivery `publish_failed` và không còn delivery chờ.
+Các mã UP-D1〜D6 của bản trước **bỏ hết**: DB thật đã có phần tương ứng. Còn lại một migration:
 
-UI luôn hiện kết quả **từng mạng** (màn lịch đăng của tài năng và của quản lý), không chỉ trạng thái gộp.
+```sql
+SET LOCAL lock_timeout = '5s';
+
+ALTER TABLE public.social_accounts
+  ADD COLUMN handle text,                    -- tên @ để hiện cho người dùng; external_account_ref là mã cố định
+  ADD COLUMN restriction_reason text,
+  ADD COLUMN restricted_until timestamptz,
+  ADD CHECK (restricted_until IS NULL OR restriction_reason IS NOT NULL);
+
+ALTER TABLE public.post_deliveries
+  ADD COLUMN first_sent_at timestamptz,      -- ghi TRƯỚC khi gọi HTTP; có giá trị nghĩa là có thể đã gửi
+  ADD COLUMN external_post_url text;
+
+-- Mở ghi: giữ trigger cùng tên, chỉ còn chặn DELETE.
+DROP TRIGGER trg_social_accounts_reject_deferred_write ON public.social_accounts;
+CREATE TRIGGER trg_social_accounts_reject_deferred_write BEFORE DELETE ON public.social_accounts
+  FOR EACH ROW EXECUTE FUNCTION app_private.reject_runtime_deferred_write();
+DROP TRIGGER trg_post_deliveries_reject_deferred_write ON public.post_deliveries;
+CREATE TRIGGER trg_post_deliveries_reject_deferred_write BEFORE DELETE ON public.post_deliveries
+  FOR EACH ROW EXECUTE FUNCTION app_private.reject_runtime_deferred_write();
+DROP TRIGGER trg_provider_callbacks_reject_deferred_write ON app_private.provider_callbacks;
+CREATE TRIGGER trg_provider_callbacks_reject_deferred_write BEFORE DELETE ON app_private.provider_callbacks
+  FOR EACH ROW EXECUTE FUNCTION app_private.reject_runtime_deferred_write();
+
+GRANT INSERT, UPDATE ON public.social_accounts TO talent_runtime;
+GRANT INSERT, UPDATE ON public.post_deliveries TO talent_runtime;
+GRANT INSERT, UPDATE ON app_private.provider_callbacks TO talent_runtime;
+GRANT UPDATE (not_posted_reason) ON public.posts TO talent_runtime;
+```
+
+- `post_reviews` mở ở Story duyệt bài; `follower_snapshots`, `post_metric_snapshots` mở ở Story số liệu (chỉ INSERT và UPDATE cùng ngày). Không mở sớm trong migration này.
+- `src/modules/talent-admin/sns.ts` đang lấy `external_account_ref` làm tên tài khoản hiện cho quản lý. Đổi sang `handle`, nếu không TikTok sẽ hiện một chuỗi mã.
+- Không tắt trigger chặn ghi để thử.
+
+### 4.3. Trạng thái bài và delivery
+
+Một delivery là một lần gửi của một bài lên **một mạng**.
+
+| Trạng thái delivery | Nghĩa |
+|---|---|
+| `pending`, `first_sent_at` trống | Chưa gửi |
+| `pending`, `first_sent_at` có giá trị | Đang gửi, hoặc worker chết giữa chừng: đối soát trước, không POST ngay |
+| `submitted` | Upload-Post đã nhận; chưa đăng |
+| `unknown` | Không rõ Upload-Post đã nhận hay chưa: đối soát (§8.3) |
+| `published`, `failed`, `cancelled` | Kết quả cuối |
+| `cancel_requested` | Đang hủy |
+
+Trạng thái bài theo STATE.POST của `ai-talent-os-docs/requirements/model/domain-states.md`:
+- còn delivery chưa có kết quả cuối: `scheduled`;
+- mọi delivery đều `published`: `published`;
+- có ít nhất một delivery `failed` và không còn delivery đang chờ: `failed`;
+- hủy lịch: bài về `draft`, xóa `scheduled_at` (không có trạng thái "đã hủy" cho bài).
+
+Màn hình luôn hiện kết quả **từng mạng**, không chỉ trạng thái gộp.
+
+Thứ tự khóa theo [QUY_TAC_THIET_KE_DB.md](../../database-design/QUY_TAC_THIET_KE_DB.md) §7. Mọi cập nhật delivery kèm `WHERE state = :from AND version = :v`.
 
 ---
 
@@ -150,113 +216,126 @@ Tất cả request: `Authorization: Apikey <API key>`, host cố định trong c
 
 ```ts
 // infra/upload-post/client.ts: chỉ BE và worker gọi. Không log API key, URL có chữ ký, chú thích.
-import { AppError } from '../../core/errors.ts'
-
-export type Platform = 'instagram' | 'tiktok' | 'youtube'
-export const PLATFORMS: readonly Platform[] = ['instagram', 'tiktok', 'youtube']
-export type UploadPostConfig = { apiBase: string; settingsBase: string; apiKey: string; timeoutMs: number }
+export type Platform = 'instagram' | 'tiktok' | 'youtube';
+export type UploadPostConfig = { apiBase: string; apiKey: string; timeoutMs: number };
 
 // kind quyết định bước tiếp theo; worker đọc kind, không đọc message của nhà cung cấp.
 export type FailureKind =
   | 'outcome_unknown' // lệnh ghi có thể đã được nhận: đối soát, KHÔNG gửi lại bằng khóa mới
-  | 'rate_limited'    // chờ tới retryAfterSeconds
-  | 'quota'           // hết hạn mức gói / số bài 24 giờ / số lịch chờ: không thử lại vòng ngắn
-  | 'auth'            // API key sai: mở cầu dao, không thử lại (10 lần sai liên tiếp bị chặn IP)
-  | 'plan'            // 403: vượt số profile, TikTok trên gói Free, ghế bị khóa
-  | 'invalid' | 'not_found' | 'conflict' | 'unavailable'
+  | 'conflict'        // trùng Idempotency-Key đang xử lý: đối soát cùng khóa
+  | 'too_late'        // hủy lịch khi bài đang đăng, đã đăng hoặc còn dưới 60 giây
+  | 'rate_limited'    // chờ retryAfterSeconds
+  | 'daily_cap'       // hết số bài 24 giờ của MỘT mạng của một hồ sơ
+  | 'quota'           // hết hạn mức gói hoặc số lịch chờ của cả tài khoản
+  | 'account'         // tài khoản mạng xã hội của MỘT tài năng mất phiên hoặc thiếu quyền
+  | 'auth'            // API key sai hoặc IP bị chặn: mở cầu dao (10 lần sai liên tiếp bị chặn IP)
+  | 'plan'            // 403: đủ số hồ sơ, TikTok trên gói Free, ghế hoặc hồ sơ bị khóa
+  | 'invalid' | 'not_found' | 'unavailable';
 
-export class UploadPostError extends AppError {
-  readonly kind: FailureKind
-  readonly providerCode: string | null
-  readonly retryAfterSeconds: number | null
+// Lỗi của adapter, không phải lỗi API: route đổi sang AppError với mã của mình.
+export class UploadPostError extends Error {
+  readonly kind: FailureKind;
+  readonly providerCode: string | null;
+  readonly retryAfterSeconds: number | null;
   constructor(kind: FailureKind, providerCode: string | null = null, retryAfterSeconds: number | null = null) {
-    super(`UPLOAD_POST_${kind.toUpperCase()}`, kind === 'invalid' ? 422 : kind === 'not_found' ? 404 : kind === 'conflict' ? 409 : 503)
-    this.kind = kind
-    this.providerCode = providerCode
-    this.retryAfterSeconds = retryAfterSeconds
+    super(`UPLOAD_POST_${kind.toUpperCase()}`);
+    this.kind = kind;
+    this.providerCode = providerCode;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
-type Body = Record<string, unknown>
-const text = (v: unknown) => (typeof v === 'string' ? v : null)
+type Body = Record<string, unknown>;
+const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
-// Trạng thái HTTP + thân lỗi → FailureKind. write=true với POST/DELETE/PATCH.
+// Mất phiên hoặc thiếu quyền của một tài khoản mạng xã hội. Có thể đến với 400, 401, 403 hay 409.
+const ACCOUNT_CODE = /(reauth|reconnect)_required$|^(account|instagram)_permission_(denied|missing)$/;
+
+function retryAfter(body: Body, headers: Headers): number {
+  const direct = Number(body.retry_after_seconds ?? body.retry_after ?? headers.get('Retry-After'));
+  if (Number.isFinite(direct) && direct > 0) return Math.ceil(direct);
+  const reset = Number(headers.get('X-RateLimit-Reset'));
+  return Number.isFinite(reset) && reset > 0 ? Math.max(5, Math.ceil(reset - Date.now() / 1000)) : 60;
+}
+
+// Trạng thái HTTP + thân lỗi → FailureKind. write=true với POST/DELETE. error_code xét trước mã HTTP.
 export function classify(status: number, body: Body, headers: Headers, write: boolean): UploadPostError {
-  const code = text(body.error_code) ?? text(body.code)
-  if (status === 401) return new UploadPostError('auth', code)
-  if (status === 403) return new UploadPostError('plan', code)
-  if (status === 404) return new UploadPostError('not_found', code)
-  if (status === 409) return new UploadPostError('conflict', code) // IDEMPOTENCY_KEY_IN_USE: đợi rồi đối soát cùng khóa
+  const code = text(body.error_code) ?? text(body.code);
+  if (status < 500 && (body.reauth_required === true || (code !== null && ACCOUNT_CODE.test(code)))) return new UploadPostError('account', code);
+  if (status === 401 || code === 'api_key_ip_not_allowed') return new UploadPostError('auth', code);
+  if (status === 403) return new UploadPostError('plan', code);
+  if (status === 404) return new UploadPostError('not_found', code);
+  if (status === 409) return new UploadPostError(code === 'scheduled_post_in_progress' ? 'too_late' : 'conflict', code);
   if (status === 429) {
-    const message = text(body.message) ?? ''
-    if (code === 'SCHEDULED_POSTS_LIMIT' || Array.isArray(body.violations) || /monthly limit/i.test(message)) return new UploadPostError('quota', code)
-    const reset = Number(headers.get('X-RateLimit-Reset'))
-    const wait = Number.isFinite(reset) && reset > 0 ? Math.max(5, Math.ceil(reset - Date.now() / 1000)) : 60
-    return new UploadPostError('rate_limited', code, wait)
+    if ('used_last_24h' in body || code === 'daily_cap_reached') return new UploadPostError('daily_cap', code);
+    if (code === 'SCHEDULED_POSTS_LIMIT' || 'usage' in body || /monthly limit/i.test(text(body.message) ?? '')) return new UploadPostError('quota', code);
+    return new UploadPostError('rate_limited', code, retryAfter(body, headers));
   }
-  if (status === 400 || status === 422) return new UploadPostError('invalid', code)
-  return new UploadPostError(write ? 'outcome_unknown' : 'unavailable', code)
+  if (status === 400 || status === 422) return new UploadPostError('invalid', code);
+  return new UploadPostError(write ? 'outcome_unknown' : 'unavailable', code);
 }
 
-type CallOptions = { json?: unknown; form?: FormData; query?: Record<string, string>; idempotencyKey?: string; base?: 'api' | 'settings' }
+type CallOptions = { json?: unknown; form?: FormData; query?: Record<string, string>; idempotencyKey?: string };
 
 export class UploadPostClient {
-  private readonly cfg: UploadPostConfig
-  private readonly http: typeof fetch
-  constructor(cfg: UploadPostConfig, http: typeof fetch = fetch) { this.cfg = cfg; this.http = http }
+  private readonly cfg: UploadPostConfig;
+  private readonly http: typeof fetch;
+  constructor(cfg: UploadPostConfig, http: typeof fetch = fetch) { this.cfg = cfg; this.http = http; }
 
-  // path cố định trong mã (ví dụ '/api/upload'); id do người dùng gửi phải qua encodeURIComponent.
-  async call<T extends Body>(method: 'GET' | 'POST' | 'DELETE' | 'PATCH', path: string, o: CallOptions = {}): Promise<T> {
-    if (!path.startsWith('/api/')) throw new Error('UPLOAD_POST_PATH_INVALID')
-    const url = new URL(path, o.base === 'settings' ? this.cfg.settingsBase : this.cfg.apiBase)
-    for (const [k, v] of Object.entries(o.query ?? {})) url.searchParams.set(k, v)
-    const headers: Record<string, string> = { Authorization: `Apikey ${this.cfg.apiKey}`, Accept: 'application/json' }
-    if (o.idempotencyKey) headers['Idempotency-Key'] = o.idempotencyKey
-    let body: BodyInit | undefined
-    if (o.form) body = o.form // để fetch tự đặt Content-Type kèm boundary
-    else if (o.json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(o.json) }
-    const write = method !== 'GET'
-    let res: Response
+  // path cố định trong mã (ví dụ '/api/upload'); id đưa vào path phải qua encodeURIComponent.
+  async call(method: 'GET' | 'POST' | 'DELETE', path: string, o: CallOptions = {}): Promise<Body> {
+    if (!path.startsWith('/api/')) throw new Error('UPLOAD_POST_PATH_INVALID');
+    const url = new URL(path, this.cfg.apiBase);
+    for (const [k, v] of Object.entries(o.query ?? {})) url.searchParams.set(k, v);
+    const headers: Record<string, string> = { Authorization: `Apikey ${this.cfg.apiKey}`, Accept: 'application/json' };
+    if (o.idempotencyKey) headers['Idempotency-Key'] = o.idempotencyKey;
+    let body: FormData | string | null = null;
+    if (o.form) body = o.form; // để fetch tự đặt Content-Type kèm boundary
+    else if (o.json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(o.json); }
+    const write = method !== 'GET';
+    let res: Response;
     try {
       // redirect 'manual': không mang Authorization sang host khác
-      res = await this.http(url, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(this.cfg.timeoutMs) })
+      res = await this.http(url, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(this.cfg.timeoutMs) });
     } catch {
-      throw new UploadPostError(write ? 'outcome_unknown' : 'unavailable', 'NETWORK')
+      throw new UploadPostError(write ? 'outcome_unknown' : 'unavailable', 'NETWORK');
     }
-    const parsed = (await res.json().catch(() => ({}))) as Body
-    if (res.status >= 300 && res.status < 400) throw new UploadPostError('unavailable', 'REDIRECT')
-    if (!res.ok) throw classify(res.status, parsed, res.headers, write)
-    return parsed as T
+    const parsed = (await res.json().catch(() => ({}))) as Body;
+    if (res.status >= 300 && res.status < 400) throw new UploadPostError('unavailable', 'REDIRECT');
+    if (!res.ok) throw classify(res.status, parsed, res.headers, write);
+    return parsed;
   }
 
   // Connect API: URL đăng nhập mạng xã hội, hạn 900 giây, state dùng một lần.
   async startConnect(profile: string, platform: Platform, redirectUrl: string) {
-    const r = await this.call('POST', `/api/uploadposts/oauth/${platform}/start`, { json: { profile, redirect_url: redirectUrl } })
-    const authorizeUrl = text(r.authorize_url)
-    if (!authorizeUrl?.startsWith('https://')) throw new UploadPostError('unavailable', 'BAD_RESPONSE')
-    return { authorizeUrl, expiresInSeconds: typeof r.expires_in === 'number' ? r.expires_in : 900 }
+    const r = await this.call('POST', `/api/uploadposts/oauth/${platform}/start`, { json: { profile, redirect_url: redirectUrl } });
+    const authorizeUrl = text(r.authorize_url);
+    if (!authorizeUrl?.startsWith('https://')) throw new UploadPostError('unavailable', 'BAD_RESPONSE');
+    return { authorizeUrl, expiresInSeconds: Number(r.expires_in) || 900 };
   }
 
-  async cancelSchedule(jobId: string) {
-    await this.call('DELETE', `/api/uploadposts/schedule/${encodeURIComponent(jobId)}`)
+  async cancelSchedule(jobId: string): Promise<void> {
+    await this.call('DELETE', `/api/uploadposts/schedule/${encodeURIComponent(jobId)}`);
   }
 }
 ```
 
-Endpoint dùng trong hệ thống (host `api.upload-post.com` trừ khi ghi khác):
+Endpoint dùng trong hệ thống (tất cả trên `api.upload-post.com`):
 
 | Việc | Method, đường dẫn | Ghi chú |
 |---|---|---|
-| Tạo / đọc / liệt kê / xóa hồ sơ | `POST` / `GET /{username}` / `GET` / `DELETE` `/api/uploadposts/users` | 403 khi vượt số hồ sơ của gói |
-| Bắt đầu kết nối | `POST /api/uploadposts/oauth/{platform}/start` | body `profile`, `redirect_url` |
-| Ngắt một mạng | `DELETE /api/uploadposts/users/social` | Chỉ khi tài khoản không còn lịch (§1) |
-| Quyền đăng của TikTok | `GET /api/uploadposts/tiktok/settings` (tham số `profile`) | Đọc mức riêng tư cho phép trước khi gửi |
+| Tạo / đọc / liệt kê / xóa hồ sơ | `POST` / `GET /{username}` / `GET` / `DELETE` `/api/uploadposts/users` | 403 `PROFILE_LIMIT_REACHED` khi vượt số hồ sơ của gói |
+| Bắt đầu kết nối | `POST /api/uploadposts/oauth/{platform}/start` | body `profile`, `redirect_url`. Instagram: `force_reauth` mặc định `true` (luôn hiện màn đăng nhập), giữ mặc định |
+| Ngắt một mạng | `DELETE /api/uploadposts/users/social` | body `profile_username`, `social_platform`. Chỉ khi tài khoản không còn lịch (§1) |
+| Quyền đăng của TikTok | `GET /api/uploadposts/tiktok/settings` (tham số `user`) | Mức riêng tư, độ dài video tối đa (§7.2) |
 | Gửi video / ảnh | `POST /api/upload` / `POST /api/upload_photos` (multipart) | §7.2 |
-| Trạng thái, lịch sử | `GET /api/uploadposts/status` (`request_id` hoặc `job_id`), `GET /api/uploadposts/history` | Đối soát |
-| Lịch: danh sách, một lịch, hủy | `GET /api/uploadposts/schedule`, `GET` / `DELETE /api/uploadposts/schedule/{job_id}` | Không dùng `PATCH` |
-| Đăng lại mạng lỗi | `POST /api/uploadposts/posts/retry` | Chỉ đăng lại mạng lỗi, dùng lại tư liệu cũ; chỉ gọi khi có lệnh đăng lại (§10.3) |
-| Webhook | `GET/POST/DELETE https://app.upload-post.com/api/uploadposts/users/notifications`; `/api/uploadposts/users/profile-webhook`; nhật ký `/api/uploadposts/webhooks/deliveries` (giữ 7 ngày), gửi lại `…/{id}/redeliver`; xoay bí mật `POST /api/uploadposts/users/webhook-secret` | Thao tác vận hành, không mở ra FE |
+| Trạng thái, lịch sử | `GET /api/uploadposts/status` (`request_id` hoặc `job_id`), `GET /api/uploadposts/history` | §8.2, §8.3 |
+| Lịch: danh sách, hủy | `GET /api/uploadposts/schedule`, `DELETE /api/uploadposts/schedule/{job_id}` | Không dùng `PATCH` |
+| Kiểm bản quyền Instagram | `GET /api/uploadposts/instagram/media/{media_id}/copyright` (`profile`) | Chỉ video và Reels (§7.7) |
+| Webhook | `GET/POST/DELETE /api/uploadposts/users/notifications`; nhật ký `GET /api/uploadposts/webhooks/deliveries`, gửi lại `POST …/{id}/redeliver`; xoay bí mật `POST /api/uploadposts/users/webhook-secret` | Thao tác vận hành, không mở ra FE |
 | Số liệu | `GET /api/analytics/{profile_username}`, `GET /api/uploadposts/post-analytics/{request_id}`, `GET /api/uploadposts/audience`, `GET /api/uploadposts/best-times`, `GET /api/uploadposts/me` | §11 |
+
+`POST /api/uploadposts/posts/retry` **không dùng**: xem §10.3.
 
 ---
 
@@ -264,18 +343,16 @@ Endpoint dùng trong hệ thống (host `api.upload-post.com` trừ khi ghi khá
 
 ### 6.1. Đăng ký hồ sơ
 
-Khi tài năng sang 利用中 (hoặc khi tạo tài khoản công ty), giao dịch đổi trạng thái ghi thêm lệnh `social.provision`. Worker:
-1. Nếu `upload_post_profile_state = active` thì xong.
-2. Ghi tên hồ sơ cố định (UP-D1) với `pending`, commit.
-3. `POST /api/uploadposts/users`. Kết quả:
-   - 2xx: đọc lại hồ sơ để xác nhận;
-   - lỗi mạng hoặc 5xx: đọc lại hồ sơ cùng tên;
-   - 409: chỉ nhận nếu đúng tên của hệ thống;
-   - 403: sự cố gói, báo vận hành;
-   - 401: cầu dao tích hợp.
-4. Đánh dấu `active`. Không tự tạo tên khác để tránh lỗi; không tự xóa hồ sơ trùng.
+Hàm `ensureProfile(talentId)` chạy lại được nhiều lần, gọi **khi tài năng hoặc tài khoản văn phòng bấm kết nối lần đầu** (S5-01). Đây là giả định của Dexxa (OI-379, chờ chốt ở §16); nếu chốt đăng ký lúc sang 利用中 (đang sử dụng) thì chỉ thêm một chỗ gọi. Phí tính theo số hồ sơ, nên đăng ký muộn không tốn phí cho người chưa dùng.
 
-Trong lúc chưa `active`, nút SNSをつなぐ (kết nối mạng xã hội) ở màn kết nối của tài năng tạm khóa, ghi "đang chuẩn bị".
+1. `talents.posting_service_profile_ref` đã có thì xong.
+2. Tính tên hồ sơ từ id (§4.1), `POST /api/uploadposts/users`. Kết quả:
+   - 2xx, 409, lỗi mạng hoặc 5xx: đọc lại `GET /api/uploadposts/users/{username}`; thấy đúng tên thì ghi hai cột vào `talents`;
+   - 403: đủ số hồ sơ của gói (`PROFILE_LIMIT_REACHED`) hoặc hồ sơ bị khóa: báo vận hành, hiện "chưa kết nối được, thử lại sau";
+   - 401: cầu dao tích hợp.
+3. Không tự tạo tên khác để tránh lỗi; không tự xóa hồ sơ trùng.
+
+**Tắt `auto-upgrade`** trong phần thanh toán của Upload-Post, nếu không việc tạo hồ sơ vượt gói có thể tự phát sinh phí.
 
 ### 6.2. Luồng kết nối
 
@@ -288,7 +365,7 @@ sequenceDiagram
   participant S as Mạng xã hội
   T->>F: Bấm SNSをつなぐ cho một mạng
   F->>A: POST /api/v1/me/social-accounts/{platform}/connect
-  A->>A: Kiểm phiên, tài năng 利用中, hồ sơ active, mạng hợp lệ
+  A->>A: Kiểm phiên, tài năng 利用中, mạng hợp lệ, ensureProfile
   A->>U: POST oauth/{platform}/start (profile, redirect_url)
   U-->>A: authorize_url, state, expires_in 900
   A-->>F: authorizeUrl (không lưu vào log)
@@ -339,6 +416,9 @@ Vì vậy:
 | Tài năng muốn đổi hoặc ngắt tài khoản mạng còn lịch | Chặn (`SOCIAL_ACCOUNT_HAS_SCHEDULES`); hiện các lịch còn lại để tự hủy trước (§1) |
 | Kết nối lại ra **tài khoản khác** tài khoản cũ | Không tự chuyển lịch cũ sang tài khoản mới; chặn gửi mới cho mạng đó tới khi xử lý lịch cũ |
 | Tài khoản mạng đang nối ở hồ sơ Upload-Post khác (`account_moved: true`) | Upload-Post **chuyển** tài khoản sang hồ sơ vừa nối; hồ sơ cũ mất kết nối. Hệ thống: báo quản lý, tài năng cũ chuyển `disconnected` qua webhook hoặc đối soát |
+| Đọc tài khoản đã nối | `username` là mã cố định, lưu vào `external_account_ref`; `handle` là tên @ để hiện. `reauth_required: true` thì `lost` |
+| TikTok để riêng tư | Kết nối được nhưng báo ngay: phải mở công khai thì bài mới đăng được (§7.2) |
+| Kiểm mỗi ngày (S5-01) | `GET /api/uploadposts/users` một lần cho mọi hồ sơ, cập nhật `status`, `handle`, `last_checked_at`; bắt được webhook bị mất. Mất kết nối giữa chừng thì lịch đã gửi vẫn để nguyên: nối lại trước giờ là đăng được |
 | Instagram tài khoản cá nhân | Hiện hướng dẫn chuyển sang doanh nghiệp hoặc nhà sáng tạo; giữ chưa kết nối |
 | YouTube nhiều kênh | Lưu kênh thật đọc được từ hồ sơ; POC phải thử tài khoản có nhiều kênh |
 | Chỉ nối 1–2 mạng | Vẫn dùng được, chỉ đăng lên mạng đã nối |
@@ -350,92 +430,131 @@ Vì vậy:
 ### 7.1. Điều kiện gửi
 
 Lệnh `publishing.submit` được ghi khi:
-- 要確認: tài năng chấp nhận bài (4-3), hoặc quản lý duyệt **mạng đó** của bài (7-7, [QA] No.162);
-- 自動投稿: hệ thống soạn xong bài của khoảng (P-12);
-- tài khoản văn phòng: quản lý bấm đặt lịch ở M-17 ([QA] No.152);
+- 要確認 (xác nhận từng bài): tài năng 採用 (chấp nhận bài), hoặc quản lý duyệt;
+- 自動投稿 (đăng tự động) và chế độ không xác nhận: hệ thống soạn xong bài;
+- tài khoản văn phòng: chấp nhận bài trong ứng dụng, hoặc đặt lịch ở M-17 ([QA] No.152);
 - duyệt sau khi hết hạn ([QA] No.103): lệnh mang `publishNow = true`.
 
-Worker gửi **một delivery** khi đủ cả các điều kiện dưới, kiểm ngay trước HTTP:
-- tài năng 利用中 và chưa quá tháng đầu của 支払い待ち (lệnh **mới**; delivery đã `submitted` thì không hủy vì chờ thanh toán, [QA] No.151); công tắc đăng của tài năng đang bật (đọc `epoch`);
-- mạng nằm trong `posts.destinations`; nếu bài cần duyệt thì mạng đó đã được duyệt;
-- bài đúng `version` đã chấp nhận hoặc đã duyệt, không dính từ cấm (4-4);
-- tư liệu sẵn sàng, đúng loại cho mạng (bài ảnh không gửi YouTube);
-- mạng đã `connected`, chưa bị tạm dừng (`restricted_until` đã qua), tài khoản trùng tài khoản lúc lập delivery;
+Danh sách mạng = `effectiveDestinations(posts.destinations, loại tư liệu)` (hàm có sẵn ở `src/ai-core/post-destinations.ts`) bỏ mạng chưa `connected`. Rỗng thì không đặt lịch, báo `NO_ELIGIBLE_DESTINATION` và dẫn sang màn kết nối. Giờ từng mạng lấy từ `publishTimes` (`src/ai-core/post-times.ts`), không cộng tay.
+
+Worker gửi **một delivery** khi đủ các điều kiện dưới, kiểm ngay trước HTTP:
+- tài năng đang 利用中; chưa quá tháng đầu của 支払い待ち (chờ thanh toán). Delivery đã `submitted` thì không hủy vì chờ thanh toán ([QA] No.151; còn OI-377, §16);
+- `is_posting_stopped = false`. Đang dừng thì bài thành `on_hold`, không gửi (§10.2);
+- bài đang `scheduled`, đúng bản đã chấp nhận hoặc đã duyệt, không dính từ cấm;
+- tư liệu sẵn sàng (§7.4);
+- mạng đang `connected`, `restricted_until` đã qua, tài khoản đúng là `social_account_id` của delivery;
 - giờ đăng ở tương lai và không quá 365 ngày (trừ `publishNow`).
 
-Thiếu một điều kiện thì không gửi, ghi lý do, báo theo 8-5. **Giờ đăng đã qua thì không bỏ `scheduled_date` để thành "đăng ngay"**; ngoại lệ duy nhất là delivery được duyệt sau khi hết hạn (`publishNow`), gửi không có `scheduled_date`.
+Thiếu một điều kiện thì không gửi, ghi `failure_code`, báo theo 8-5. **Giờ đăng đã qua thì không bỏ `scheduled_date` để thành "đăng ngay"**; ngoại lệ duy nhất là `publishNow`.
+
+Bài của tài khoản văn phòng đặt từ Sprint 4 mà giờ đã qua: không tự đăng, quản lý đặt lại giờ (S5-10).
 
 ### 7.2. Trường gửi đi
 
 | Trường | Giá trị |
 |---|---|
-| `user` | Tên hồ sơ Upload-Post (UP-D1), không phải tên tài khoản mạng xã hội |
+| `user` | Tên hồ sơ Upload-Post, không phải tên tài khoản mạng xã hội |
 | `platform[]` | Đúng một mạng |
-| `video` / `photos[]` | Tệp từ tư liệu đã kiểm (§7.4); không nhận URL do trình duyệt gửi |
-| `title` | Instagram, TikTok: chú thích + hashtag (Upload-Post bỏ qua `description` ở hai mạng này). YouTube: tiêu đề ≤ 100 ký tự |
-| `description` | YouTube: chú thích |
-| `scheduled_date` | ISO-8601 UTC có `Z`; không gửi `timezone` để khỏi hiểu hai lần. Không gửi khi `publishNow` (duyệt sau hết hạn) |
+| `video` / `photos[]` | §7.4; không nhận URL do trình duyệt gửi |
+| `scheduled_date` | ISO-8601 UTC có `Z`; không gửi `timezone` để khỏi hiểu hai lần. Không gửi khi `publishNow` |
 | `async_upload` | `true` (upload đồng bộ hết hạn sau 59 giây) |
-| `request_id`, `external_id` | Tự đặt và lưu **trước** HTTP; `external_id` ≤ 255 ký tự, chỉ để tương quan |
-| Header `Idempotency-Key` | Cố định cho delivery (UP-D3); hiệu lực 24 giờ ở Upload-Post |
-| `privacy_level` (TikTok) | Luôn gửi rõ, lấy trong các mức tài khoản cho phép (đọc settings); mức không có thì lỗi `tiktok_privacy_unavailable` |
-| Nhãn AI | §7.3 |
+| `request_id`, `external_id` | `post_deliveries.id` |
+| Header `Idempotency-Key` | `post_deliveries.operation_id`; hiệu lực 24 giờ ở Upload-Post |
+| `privacy_level`, `disable_inbox_fallback` | Chỉ TikTok, xem dưới |
+| Nhãn AI, nhãn quảng cáo | §7.3 |
 
-Bài ảnh: trường chú thích của `/api/upload_photos` cho từng mạng phải kiểm lại trong POC (UP-K04).
+**Chữ của bài:** mỗi mạng đọc trường khác nhau. Dùng trường riêng của mạng, không dùng `title` chung.
+
+| Mạng | Trường | Giới hạn |
+|---|---|---|
+| Instagram (ảnh, video) | `instagram_description` | 2.200 ký tự |
+| TikTok video | `tiktok_title` | 2.200 đơn vị UTF-16 |
+| TikTok ảnh | `tiktok_description`; **không gửi `title`**, vì `title` của bài ảnh chỉ được 90 ký tự | 4.000 ký tự, 30 lần gắn @ |
+| YouTube | `title` + `description` | 100 và 5.000 ký tự |
+
+Thứ tự ưu tiên của Instagram: `instagram_description`, `instagram_title`, `description`, `title`.
+
+**TikTok:**
+- Đọc `GET /api/uploadposts/tiktok/settings?user=<hồ sơ>` trước khi gửi, lấy `privacy_level_options` và `max_video_post_duration_sec`.
+- Tài khoản để riêng tư không có `PUBLIC_TO_EVERYONE`. **Không tự đăng ở mức hẹp hơn**: delivery `failed` với `TIKTOK_ACCOUNT_PRIVATE`, báo tài năng mở công khai tài khoản. Nên kiểm và báo ngay ở màn kết nối.
+- Luôn gửi `disable_inbox_fallback=true`. Thiếu trường này, khi TikTok hết hạn mức người dùng trong ngày, bài có thể chỉ vào **hộp nháp** của tài năng mà kết quả vẫn là `success: true`.
 
 ```ts
 // infra/upload-post/form.ts: một submission = một mạng. Đầu vào lấy từ DB (bản đã chấp nhận), không từ request.
-import type { Platform } from './client.ts'
+import type { Platform } from './client.ts';
+
+export type TiktokPrivacy = 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY';
 
 export type Submission = {
-  idempotencyKey: string   // = id submission, gửi lại đúng khóa này khi đối soát cho phép
-  requestId: string        // tự đặt trước HTTP, để đối soát qua /status và /history
-  externalId: string       // nhãn tương quan (≤ 255 ký tự), không chống trùng
-  profileUsername: string  // hồ sơ Upload-Post của tài năng, không phải tên tài khoản mạng xã hội
-  platform: Platform
-  kind: 'video' | 'photo'
-  caption: string          // chú thích + hashtag, dùng chung cho các mạng
-  youtubeTitle?: string    // bắt buộc với YouTube, ≤ 100 ký tự
-  scheduledAt: Date
-  publishNow?: boolean     // chỉ khi duyệt sau 「期限切れ」 ([QA] No.103): gửi không có scheduled_date
-  aiGenerated: boolean     // lấy từ nguồn gốc tư liệu (5-5), không suy ra từ chú thích do AI viết
-  tiktokPrivacy?: 'PUBLIC_TO_EVERYONE' | 'MUTUAL_FOLLOW_FRIENDS' | 'FOLLOWER_OF_CREATOR' | 'SELF_ONLY'
-  files: { name: string; blob: Blob }[]
-}
+  deliveryId: string;      // request_id + external_id: đối soát qua /status, /history kể cả khi mất phản hồi
+  operationId: string;     // Idempotency-Key: gửi lại đúng khóa này khi đối soát cho phép
+  profileUsername: string; // hồ sơ Upload-Post của tài năng, không phải tên tài khoản mạng xã hội
+  platform: Platform;
+  kind: 'video' | 'photo';
+  caption: string;         // chú thích + hashtag, dùng chung cho các mạng
+  youtubeTitle?: string;   // bắt buộc với YouTube, ≤ 100 ký tự
+  scheduledAt: Date;
+  publishNow?: boolean;    // chỉ khi duyệt sau 「期限切れ」 (hết hạn): gửi không có scheduled_date
+  aiGenerated: boolean;    // lấy từ nguồn gốc tư liệu (5-5), không suy ra từ chú thích do AI viết
+  tiktokPrivacy?: TiktokPrivacy;
+  media: ({ url: string } | { name: string; blob: Blob })[]; // video: signed URL; ảnh: tệp JPEG đã chuẩn hóa
+};
 
-export const endpointFor = (s: Submission) => (s.kind === 'video' ? '/api/upload' : '/api/upload_photos')
+export class SubmissionInvalid extends Error {}
+
+export const endpointFor = (s: Submission) => (s.kind === 'video' ? '/api/upload' : '/api/upload_photos');
+
+const AI_LABEL = { instagram: 'is_ai_generated', tiktok: 'is_aigc', youtube: 'containsSyntheticMedia' } as const;
 
 export function buildUploadForm(s: Submission, now = new Date()): FormData {
-  if (!s.publishNow && s.scheduledAt.getTime() <= now.getTime()) throw new Error('SCHEDULE_TIME_PASSED') // không bỏ giờ để thành "đăng ngay"
-  if (s.kind === 'photo' && s.platform === 'youtube') throw new Error('PLATFORM_NOT_APPLICABLE')
-  if (s.files.length === 0 || (s.kind === 'video' && s.files.length !== 1)) throw new Error('MEDIA_NOT_READY')
-  const f = new FormData()
-  f.set('user', s.profileUsername)
-  f.append('platform[]', s.platform)
-  for (const file of s.files) f.append(s.kind === 'video' ? 'video' : 'photos[]', file.blob, file.name)
+  // Không bỏ giờ để thành "đăng ngay".
+  if (!s.publishNow && s.scheduledAt.getTime() <= now.getTime()) throw new SubmissionInvalid('SCHEDULE_TIME_PASSED');
+  if (s.kind === 'photo' && s.platform === 'youtube') throw new SubmissionInvalid('PLATFORM_NOT_APPLICABLE');
+  if (s.media.length === 0 || (s.kind === 'video' && s.media.length !== 1)) throw new SubmissionInvalid('MEDIA_NOT_READY');
+
+  const f = new FormData();
+  // .length đếm đơn vị UTF-16, đúng cách TikTok đếm; với mạng khác thì chặt hơn một chút khi có emoji.
+  const setText = (field: string, value: string, max: number) => {
+    if (value.length > max) throw new SubmissionInvalid('PLATFORM_INPUT_INVALID');
+    f.set(field, value);
+  };
+
+  f.set('user', s.profileUsername);
+  f.append('platform[]', s.platform);
+  for (const m of s.media) {
+    const field = s.kind === 'video' ? 'video' : 'photos[]';
+    if ('url' in m) f.append(field, m.url);
+    else f.append(field, m.blob, m.name);
+  }
+
   if (s.platform === 'youtube') {
-    if (!s.youtubeTitle || [...s.youtubeTitle].length > 100) throw new Error('PLATFORM_INPUT_INVALID')
-    f.set('title', s.youtubeTitle)
-    f.set('description', s.caption)
+    if (!s.youtubeTitle) throw new SubmissionInvalid('PLATFORM_INPUT_INVALID');
+    setText('title', s.youtubeTitle, 100);
+    setText('description', s.caption, 5000);
+  } else if (s.platform === 'instagram') {
+    setText('instagram_description', s.caption, 2200);
   } else {
-    f.set('title', s.caption) // Instagram, TikTok: chú thích nằm ở title; description bị bỏ qua
+    if (!s.tiktokPrivacy) throw new SubmissionInvalid('PLATFORM_INPUT_INVALID'); // luôn gửi rõ, lấy từ mức tài khoản cho phép
+    if (s.kind === 'video') setText('tiktok_title', s.caption, 2200);
+    else setText('tiktok_description', s.caption, 4000); // title của bài ảnh chỉ được 90 ký tự
+    f.set('privacy_level', s.tiktokPrivacy);
+    f.set('disable_inbox_fallback', 'true');
   }
-  if (!s.publishNow) f.set('scheduled_date', s.scheduledAt.toISOString()) // UTC có Z; không gửi timezone để khỏi hiểu hai lần
-  f.set('async_upload', 'true')
-  f.set('request_id', s.requestId)
-  f.set('external_id', s.externalId)
-  if (s.platform === 'tiktok') {
-    if (!s.tiktokPrivacy) throw new Error('PLATFORM_INPUT_INVALID') // luôn gửi rõ, lấy từ mức tài khoản cho phép
-    f.set('privacy_level', s.tiktokPrivacy)
-  }
-  if (s.aiGenerated) f.set(s.platform === 'youtube' ? 'containsSyntheticMedia' : s.platform === 'tiktok' ? 'is_aigc' : 'is_ai_generated', 'true')
-  return f
+
+  if (!s.publishNow) f.set('scheduled_date', s.scheduledAt.toISOString()); // UTC có Z
+  f.set('async_upload', 'true');
+  f.set('request_id', s.deliveryId);
+  f.set('external_id', s.deliveryId);
+  if (s.aiGenerated) f.set(AI_LABEL[s.platform], 'true');
+  return f;
 }
 ```
 
-Gọi: `client.call('POST', endpointFor(s), { form: buildUploadForm(s), idempotencyKey: s.idempotencyKey })`.
+Gọi: `client.call('POST', endpointFor(s), { form: buildUploadForm(s), idempotencyKey: s.operationId })`.
 
-### 7.3. Nhãn nội dung AI (SCD 5-5)
+### 7.3. Nhãn nội dung AI và nhãn quảng cáo
+
+**Nhãn AI (SCD 5-5):**
 
 | Mạng | Trường | Lưu ý |
 |---|---|---|
@@ -443,35 +562,105 @@ Gọi: `client.call('POST', endpointFor(s), { form: buildUploadForm(s), idempote
 | Instagram | `is_ai_generated` | Hiện nhãn "AI info"; **không gỡ được sau khi đăng** |
 | YouTube | `containsSyntheticMedia` (hoặc `is_ai_generated`) | — |
 
-Nhãn lấy từ nguồn gốc tư liệu (video do fal.ai tạo), không suy ra từ việc chú thích do AI viết. Không bỏ nhãn để chữa lỗi đăng.
+Nhãn lấy từ nguồn gốc tư liệu (`media_assets.source = 'ai_video'`), không suy ra từ việc chú thích do AI viết. Không bỏ nhãn để chữa lỗi đăng.
+
+**Nhãn quảng cáo (案件, bài được tài trợ): chờ khách chốt** ai bật và ở màn nào (UP-Q06, §16). Chưa chốt thì không gửi và không để AI tự đoán. Trường sẽ dùng:
+
+| Mạng | Trường | Lưu ý |
+|---|---|---|
+| TikTok | `brand_content_toggle` | Không đi cùng mức `SELF_ONLY` (`commercial_disclosure_privacy_conflict`) |
+| YouTube | `hasPaidProductPlacement` | — |
+| Instagram | `instagram_paid_partnership`, thêm `instagram_sponsor_ids` (tối đa 2 nhãn hàng) | Tham số chung `paid_partnership` **không** bật nhãn của Instagram |
 
 ### 7.4. Tư liệu
 
-- Worker đọc tệp từ Supabase Storage (bucket private, nơi lưu lâu dài của ảnh/video). Tệp không còn thì không gửi, báo lỗi tư liệu. Gửi dạng luồng (stream), không đọc cả video vào RAM.
-- Nếu dùng signed URL của Supabase thay cho tệp thì URL phải còn hạn tới khi Upload-Post tải xong. Upload-Post chép tư liệu lúc nhận hay lúc tới giờ đăng: kiểm trong POC (UP-K03).
-- Trước khi gửi:
-  - ảnh HEIC đổi sang JPEG;
-  - ảnh > 8 MB nén xuống (giới hạn của Instagram);
-  - video chuẩn hóa MP4 H.264 + AAC, `yuv420p`, `+faststart` để Upload-Post khỏi chuyển mã lâu;
-  - không tự cắt ảnh hay thêm viền: Upload-Post tự làm và ghi vào trường `changes`.
-- Giới hạn tải lên phía ứng dụng (video 3 giây – 3 phút, ≤ 300 MB) theo SCD 6-3. Giới hạn chữ: SCD 4-1.
+- **Video:** gửi signed URL của Supabase Storage (bucket riêng tư) ở trường `video`. Với `async_upload=true`, Upload-Post trả lời sau vài giây rồi tự tải ở nền, nên worker không giữ video trong RAM. Hạn URL: 6 giờ.
+- Theo tài liệu, bài hẹn giờ được chép tư liệu lúc nhận request, nên URL không cần sống tới giờ đăng. Kiểm lại bằng UP-K03 trước khi bật production.
+- **Ảnh:** backend nhận JPEG, PNG, WebP (HEIC đã thành JPEG lúc tải lên), tối đa 10 MB. Trước khi gửi, dùng `sharp` có sẵn đổi mọi ảnh thành JPEG ≤ 8 MB: TikTok không nhận PNG, Instagram không nhận WebP và giới hạn 8 MB. Gửi dạng tệp, không ghi thêm bản mới vào kho.
+- Không tự cắt ảnh hay thêm viền: Upload-Post tự làm và ghi vào trường `changes`.
+- Backend nhận video MP4, MOV, WebM tối đa 100 MB và không chuyển mã. Instagram chỉ nhận MP4/MOV: video WebM thì delivery Instagram `failed` với `MEDIA_FORMAT_UNSUPPORTED`, hai mạng kia vẫn gửi. Video HEVC của iPhone: kiểm bằng UP-K03, lỗi mới thêm bước chuyển mã.
+- Độ dài: Instagram 3 giây – 15 phút; TikTok 3 giây – `max_video_post_duration_sec`; YouTube Shorts ≤ 3 phút.
 
 ### 7.5. Thuật toán gửi
 
+Outbox của backend có ba điểm quyết định cách viết handler (`src/control/outbox.ts`):
+- payload chỉ chứa UUID: dùng `{ deliveryId }`;
+- `unknown` là kết thúc, **không bao giờ chạy lại**: muốn đối soát thì `finish` phải ghi sự kiện `publishing.reconcile` mới;
+- `retry` chỉ dùng khi chắc chắn chưa có gì xảy ra bên ngoài.
+
 ```text
-nhận outbox 'publishing.submit' bằng lease
-đọc delivery; nếu đã có provider_job_ref hoặc đang outcome_unknown → chuyển sang đối soát, KHÔNG POST mới
-kiểm lại §7.1 (đọc epoch); thiếu điều kiện → kết thúc với lý do
-ghi first_sent_at, request_id, idempotency_key, payload_hash (giao dịch riêng, commit)
-POST /api/upload hoặc /api/upload_photos (ngoài giao dịch)
-  202 + job_id        → provider_state = submitted, lưu provider_job_ref
-  outcome_unknown     → provider_state = outcome_unknown, lên lịch đối soát
-  invalid / plan      → submit_failed + failure_reason, báo 8-5
-  quota / rate_limited→ chưa gửi được; giữ việc tới mốc chờ, không đổi khóa
-đọc lại epoch; nếu đã dừng trong lúc gửi → ghi 'publishing.cancel' bù ngay
+publishing.submit { deliveryId }, maxAttempts = 10
+đọc delivery:
+  state khác 'pending'                    → succeeded (không làm gì)
+  first_sent_at có giá trị                → lần trước chết giữa chừng: ghi 'unknown' + publishing.reconcile, KHÔNG POST
+kiểm lại §7.1; thiếu điều kiện            → failed + failure_code (đang dừng đăng: §10.2)
+UPDATE first_sent_at = now() WHERE state = 'pending' AND first_sent_at IS NULL AND version = :v
+  0 hàng                                  → có lệnh hủy hoặc worker khác: succeeded, không POST
+POST (ngoài giao dịch)
+  202 + job_id                            → submitted, lưu provider_job_ref
+  200 + request_id (publishNow)           → submitted, provider_job_ref trống; hỏi status theo request_id
+  outcome_unknown, conflict               → unknown + publishing.reconcile
+  rate_limited                            → xóa first_sent_at, retry sau retryAfterSeconds
+  daily_cap, quota, plan, auth, account, invalid → failed + failure_code (§9)
+lưu kết quả bằng UPDATE ... WHERE state = 'pending'
+  0 hàng vì đã thành 'cancel_requested'   → vẫn lưu provider_job_ref, ghi publishing.cancel
+khi submitted: ghi publishing.reconcile với availableAt = giờ đăng + 1 giờ (lưới an toàn nếu mất webhook)
 ```
 
+Handler hết giờ được outbox tính là `unknown`, nên `finish` xử lý `HANDLER_TIMEOUT` giống `outcome_unknown`.
+
 Khi Upload-Post đã nhận lịch, việc của worker xong. Worker không ngồi chờ tới giờ đăng.
+
+### 7.6. Hạn mức YouTube dùng chung
+
+YouTube giới hạn số video mỗi ngày cho **toàn bộ khách hàng** của Upload-Post, không mua thêm được. Hạn mức đặt lại lúc 0 giờ giờ Thái Bình Dương: **17:00 giờ Nhật** (mùa đông), 16:00 (mùa hè).
+
+| Trường hợp | Hệ thống làm |
+|---|---|
+| `youtube_project_daily_upload_limit` **có** `retry_at` | Upload-Post tự đăng lại lúc đó. Delivery vẫn `submitted`, `scheduled_at` = `retry_at`, `provider_job_ref` = `job_id` trong sự kiện `upload_deferred`; báo tài năng giờ mới. **Không gửi lại**: sẽ thành hai video |
+| Như trên, **không có** `retry_at` | `failed` với `YOUTUBE_PROJECT_DAILY_UPLOAD_LIMIT`; người dùng ra lệnh đăng lại, giờ mới sau mốc đặt lại |
+| Hủy hoặc dừng khi đang bị dời | Hủy như lịch thường, bằng `job_id` mới |
+
+Bài YouTube mặc định 20:00 giờ Nhật nằm trong khoảng Upload-Post khuyên tải lên (17:15〜21:00). Bài buổi sáng và trưa dễ bị dời tới sau 17:00 nhất.
+
+**Bản đầu chấp nhận bị dời.** Cách khác là tải sớm bằng `youtube_publish_at` (video để riêng tư tới giờ), nhưng khi đó hủy lịch phải gỡ video đã nằm trên YouTube, trái quy tắc không xóa bài. Chỉ xem lại khi số bài bị dời nhiều (UP-Q05).
+
+### 7.7. Nhạc bản quyền
+
+**Phạm vi hiện tại:** 要件定義書 (định nghĩa yêu cầu) bản 0.6 mục 2-4-8 ghi nhạc trong video AI chỉ dùng loại miễn phí bản quyền; muốn dùng bài thịnh hành thì tài năng tự gắn trong ứng dụng của từng mạng. Hệ thống **không gắn nhạc qua API**. Nguồn nhạc cho video AI còn mở (OI-317); tới khi chốt, video AI không ghép nhạc (OI-92).
+
+Vì sao không dùng một bản nhạc cho cả ba mạng:
+
+| Mạng | Giới hạn |
+|---|---|
+| Instagram | Meta cấm dùng nhạc cho mục đích thương mại hoặc phi cá nhân nếu không có giấy phép phù hợp |
+| TikTok | Người đăng phải có quyền với cả tác phẩm lẫn bản ghi âm. Nhạc trong thư viện thương mại của TikTok **chỉ được dùng trong TikTok** |
+| YouTube | Short **trên 1 phút** có khiếu nại bản quyền bị chặn toàn cầu. Thư viện âm thanh của YouTube không xác nhận quyền dùng ngoài YouTube |
+
+Làm ở bản đầu:
+
+| Việc | Chi tiết |
+|---|---|
+| Xác nhận quyền khi tải video | Một ô xác nhận "video không có nhạc bản quyền, hoặc tôi có quyền dùng". Thêm màn và cột `media_assets.rights_confirmed_at`: **chờ khách chốt** (UP-Q07) |
+| Nhắc video dài | Bài video có YouTube và dài trên 60 giây: hiện câu "nếu có nhạc bản quyền, YouTube có thể chặn video". Chỉ nhắc, không chặn. Độ dài lấy từ `media_assets.duration_ms` |
+| Kiểm bản quyền sau khi đăng (Instagram) | Sau khi Reel `published` 1 giờ, gọi `GET /api/uploadposts/instagram/media/{external_post_ref}/copyright?profile=…`. `status` chưa `completed` thì hỏi lại sau, tối đa 24 giờ. `matches_found = true`: báo tài năng và quản lý kèm tên chủ sở hữu, chặn hay tắt tiếng. `instagram_reconnect_required`: bỏ qua, không báo lỗi |
+| TikTok, YouTube | Không thấy endpoint kiểm bản quyền trong tài liệu Upload-Post. Chỉ biết khi bài bị gỡ, tắt tiếng hoặc chặn |
+
+Hệ thống không tự nhận ra nhạc trong video trước khi đăng, và không tự gỡ bài. Video đã có bài hát thì gắn thêm nhạc thư viện **không** xóa được vi phạm: phải bỏ âm thanh gốc.
+
+**Nếu khách đồng ý gắn nhạc qua API** (thay đổi phạm vi, UP-Q08):
+
+| | Instagram | TikTok | YouTube |
+|---|---|---|---|
+| Tìm nhạc | `GET /api/uploadposts/instagram/audio` (`profile`, `q`, `audio_type`; bỏ `q` là thịnh hành) | `GET /api/uploadposts/tiktok/music/trending` (`country_code=JP`), `/tiktok/music/search` (chỉ tìm trong bảng thịnh hành) | Không có |
+| Trường khi đăng | `instagram_audio_id`, `instagram_audio_volume`, `instagram_video_volume` (1–100) | `tiktok_music_id`, `tiktok_music_volume`, `tiktok_music_start`/`end` (mili giây), `tiktok_original_sound_volume` | — |
+| Loại bài | Chỉ Reels; ảnh và nhiều ảnh thì lỗi `instagram_audio_reels_only` | Video; bài ảnh chỉ nhận `tiktok_music_id` | — |
+| `capabilities` cần có | `audio`. Thiếu: **bài lỗi**, `instagram_reconnect_required` | `music`. Thiếu: **vẫn đăng nhưng không có nhạc**, chỉ có `warnings` | — |
+
+- Giữ một video gốc không nhạc, gắn nhạc riêng từng mạng. Cách một request mỗi mạng đã hỗ trợ sẵn.
+- `audio_name` chỉ đặt tên cho âm thanh có sẵn trong video, không gắn nhạc.
+- Tài khoản Instagram nối trước khi có tính năng này phải nối lại một lần. Dự án chưa có tài khoản nào, nên chỉ cần kiểm `capabilities`.
+- Tài liệu không nói rõ: bài hát bị gỡ trước giờ đăng thì sao; có cần Trang Facebook không (trang của Meta ghi cần, Upload-Post không nhắc). Kiểm bằng UP-K12.
 
 ---
 
@@ -479,121 +668,238 @@ Khi Upload-Post đã nhận lịch, việc của worker xong. Worker không ng�
 
 ### 8.1. Webhook
 
-Đăng ký đúng bốn sự kiện: `upload_completed`, `social_account_connected`, `social_account_disconnected`, `social_account_reauth_required`. Không bật sự kiện khác (tin nhắn, bình luận, duyệt bài của Upload-Post).
+Đăng ký **năm** sự kiện, liệt kê rõ trong `webhook_events`:
+
+| Sự kiện | Dùng để |
+|---|---|
+| `upload_completed` | Bài đã đăng hoặc lỗi |
+| `upload_deferred` | YouTube dời giờ (§7.6). Phải bật riêng, để trống `webhook_events` thì **không** nhận. Chưa phải kết quả cuối: `upload_completed` vẫn tới sau `retry_at` |
+| `social_account_connected`, `social_account_disconnected`, `social_account_reauth_required` | Đọc lại hồ sơ, cập nhật kết nối |
+
+Không bật sự kiện khác (tin nhắn, bình luận, duyệt bài của Upload-Post).
 
 Đặc điểm của webhook Upload-Post:
 - Chữ ký nằm ở `X-Upload-Post-Signature: sha256=<hex>`: HMAC-SHA256 của chuỗi `<X-Upload-Post-Timestamp>.<thân thô>`.
 - Bỏ các request có timestamp lệch quá 5 phút.
-- Mã lần gửi `X-Upload-Post-Delivery` giữ nguyên qua các lần gửi lại.
-- Gửi **ít nhất một lần**, thứ tự không bảo đảm.
+- Mã lần gửi `X-Upload-Post-Delivery` giữ nguyên qua các lần gửi lại; `X-Upload-Post-Attempt` là lần thứ mấy.
+- Gửi **ít nhất một lần**, thứ tự không bảo đảm. Phải trả lời trong 15 giây.
 - Thử lại khi gặp 5xx, 408, 429 hoặc quá hạn chờ (tối đa 6 lần, khoảng 8,5 giờ). 4xx khác thì không thử lại; 3xx coi như đã nhận.
-- Gửi lại thủ công tạo mã lần gửi mới, kèm `X-Upload-Post-Redelivery-Of`.
+- Lỗi 5 lần liên tiếp thì Upload-Post ngừng gửi 30 phút, vẫn giữ sự kiện; chờ quá 24 giờ thì bỏ. Cần cảnh báo vận hành khi không nhận webhook nào mà có bài đã tới giờ.
+- Nhật ký lần gửi giữ 7 ngày. Gửi lại thủ công tạo mã mới, kèm `X-Upload-Post-Redelivery-Of`.
+
+**Webhook chỉ là tín hiệu, không phải kết quả.** Payload mẫu của `upload_completed` không có `error_code`, `fallback_to_inbox` và `warnings`. Nhận tín hiệu xong, worker gọi `GET /status` một lần rồi mới ghi trạng thái (§8.2). Nhờ vậy cũng không phải lưu tiêu đề, chú thích hay email có trong payload.
 
 ```ts
-// infra/upload-post/webhook.ts: kiểm chữ ký webhook.
+// infra/upload-post/webhook.ts: kiểm chữ ký webhook và rút gọn thân.
 // X-Upload-Post-Signature: sha256=<hex HMAC-SHA256 của "<timestamp>.<thân thô>">, X-Upload-Post-Timestamp: giây Unix.
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
-export type SignatureCheck = { ok: true } | { ok: false; reason: 'missing' | 'stale' | 'bad_signature' }
+export type SignatureCheck = { ok: true } | { ok: false; reason: 'missing' | 'stale' | 'bad_signature' };
 
 // secrets: bí mật hiện hành, cộng bí mật cũ trong lúc xoay (nhận cả hai, rồi bỏ cũ).
 export function verifySignature(raw: Uint8Array, signature: string | undefined, timestamp: string | undefined,
   secrets: readonly string[], nowSeconds = Math.floor(Date.now() / 1000), windowSeconds = 300): SignatureCheck {
-  if (!signature?.startsWith('sha256=') || !timestamp || !/^\d{1,12}$/.test(timestamp)) return { ok: false, reason: 'missing' }
-  if (Math.abs(nowSeconds - Number(timestamp)) > windowSeconds) return { ok: false, reason: 'stale' }
-  const given = Buffer.from(signature.slice('sha256='.length), 'hex')
+  if (!signature?.startsWith('sha256=') || !timestamp || !/^\d{1,12}$/.test(timestamp)) return { ok: false, reason: 'missing' };
+  if (Math.abs(nowSeconds - Number(timestamp)) > windowSeconds) return { ok: false, reason: 'stale' };
+  const given = Buffer.from(signature.slice('sha256='.length), 'hex');
   for (const secret of secrets) {
-    const expected = createHmac('sha256', secret).update(`${timestamp}.`).update(raw).digest()
-    if (given.length === expected.length && timingSafeEqual(given, expected)) return { ok: true }
+    const expected = createHmac('sha256', secret).update(`${timestamp}.`).update(raw).digest();
+    if (given.length === expected.length && timingSafeEqual(given, expected)) return { ok: true };
   }
-  return { ok: false, reason: 'bad_signature' }
+  return { ok: false, reason: 'bad_signature' };
+}
+
+const KEPT = ['request_id', 'job_id', 'external_id', 'profile_username', 'platform', 'error_code', 'retry_at'] as const;
+
+// Chỉ giữ mã tham chiếu: bỏ email, tiêu đề, chú thích. body_sha256 để nhận ra cùng mã lần gửi mà thân khác.
+export function reducePayload(event: string, redeliveryOf: string | null, raw: Uint8Array): Record<string, string> {
+  const body: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Error('WEBHOOK_BODY_INVALID');
+  const out: Record<string, string> = { event, body_sha256: createHash('sha256').update(raw).digest('hex') };
+  if (redeliveryOf) out.redelivery_of = redeliveryOf;
+  for (const key of KEPT) {
+    const value = (body as Record<string, unknown>)[key];
+    if (typeof value === 'string' && value !== '') out[key] = value;
+  }
+  return out;
 }
 ```
 
 ```ts
-// modules/publishing/webhook-routes.ts: chỉ kiểm chữ ký, ghi hộp thư + outbox trong một giao dịch, trả 200.
-import { Hono } from 'hono'
-import { bodyLimit } from 'hono/body-limit'
-import { verifySignature } from '../../infra/upload-post/webhook.ts'
+// modules/publishing/webhook-routes.ts: kiểm chữ ký, ghi provider_callbacks + outbox trong một giao dịch, trả 200.
+import { bodyLimit } from 'hono/body-limit';
+import { AppError, ErrorCode } from '../../core/errors.ts';
+import { createRouter } from '../../http/router.ts';
+import { reducePayload, verifySignature } from '../../infra/upload-post/webhook.ts';
 
 export type WebhookDeps = {
-  secrets: () => readonly string[]
-  // INSERT ... ON CONFLICT (delivery_id) DO NOTHING + outbox 'publishing.webhook' cùng giao dịch.
-  // Trả 'conflict' khi cùng delivery_id mà thân khác (sự cố, không ghi đè).
-  record: (e: { deliveryId: string; redeliveryOf: string | null; event: string; raw: Uint8Array }) => Promise<'stored' | 'duplicate' | 'conflict'>
-}
+  secrets: () => readonly string[];
+  // INSERT provider_callbacks (provider = 'upload_post', provider_event_id = deliveryId) ON CONFLICT DO NOTHING
+  // + outbox 'publishing.webhook' { callbackId } cùng giao dịch.
+  // 'conflict' khi cùng deliveryId mà body_sha256 khác (sự cố, không ghi đè).
+  record: (deliveryId: string, payload: Record<string, string>) => Promise<'stored' | 'duplicate' | 'conflict'>;
+};
 
-export function uploadPostWebhook(deps: WebhookDeps) {
-  return new Hono().post('/api/v1/webhooks/upload-post', bodyLimit({ maxSize: 256 * 1024 }), async c => {
-    const raw = new Uint8Array(await c.req.arrayBuffer()) // thân thô: không parse JSON trước khi kiểm chữ ký
-    const check = verifySignature(raw, c.req.header('X-Upload-Post-Signature'), c.req.header('X-Upload-Post-Timestamp'), deps.secrets())
+export function uploadPostWebhookModule(deps: WebhookDeps) {
+  const router = createRouter();
+  router.post('/api/v1/webhooks/upload-post', bodyLimit({ maxSize: 256 * 1024 }), async (c) => {
+    const raw = new Uint8Array(await c.req.arrayBuffer()); // thân thô: không parse JSON trước khi kiểm chữ ký
+    const check = verifySignature(raw, c.req.header('X-Upload-Post-Signature'), c.req.header('X-Upload-Post-Timestamp'), deps.secrets());
     // 4xx: Upload-Post không gửi lại. Mất sự kiện do lỗi chữ ký thì gửi lại thủ công từ nhật ký (giữ 7 ngày).
-    if (!check.ok) return c.json({ error: { code: 'WEBHOOK_SIGNATURE_INVALID' } }, 401)
-    const deliveryId = c.req.header('X-Upload-Post-Delivery')
-    const event = c.req.header('X-Upload-Post-Event')
-    if (!deliveryId || !event) return c.json({ error: { code: 'WEBHOOK_HEADERS_MISSING' } }, 400)
+    if (!check.ok) throw new AppError(ErrorCode.SignatureInvalid, 401);
+    const deliveryId = c.req.header('X-Upload-Post-Delivery');
+    const event = c.req.header('X-Upload-Post-Event');
+    if (!deliveryId || !event) throw new AppError(ErrorCode.InputInvalid, 422);
+    let payload: Record<string, string>;
+    try {
+      payload = reducePayload(event, c.req.header('X-Upload-Post-Redelivery-Of') ?? null, raw);
+    } catch {
+      throw new AppError(ErrorCode.InputInvalid, 422);
+    }
     // Lỗi DB ném ra → 5xx → Upload-Post gửi lại (tối đa 6 lần trong khoảng 8,5 giờ).
-    const r = await deps.record({ deliveryId, redeliveryOf: c.req.header('X-Upload-Post-Redelivery-Of') ?? null, event, raw })
-    if (r === 'conflict') return c.json({ error: { code: 'WEBHOOK_DELIVERY_CONFLICT' } }, 409)
-    return c.json({ ok: true })
-  })
+    const result = await deps.record(deliveryId, payload);
+    if (result === 'conflict') throw new AppError(ErrorCode.VersionConflict, 409);
+    return c.json({ ok: true });
+  });
+  return router;
 }
 ```
 
-Route webhook không qua `requireOrigin` (không có `Origin` của FE); xác thực bằng chữ ký. nginx phải chuyển nguyên thân request, không nén lại hay đổi header.
+Route webhook không qua kiểm `Origin` (không có `Origin` của FE); xác thực bằng chữ ký, giống webhook của fal.ai trong `src/ai-core/fal-webhook.ts`. nginx phải chuyển nguyên thân request, không nén lại hay đổi header.
 
-Worker xử lý hộp thư (`publishing.webhook`):
-- ghép bằng `request_id`, `job_id`, `external_id`, `profile_username` + `platform`; chưa ghép được thì `unmatched`, thử lại sau (sự kiện có thể đến trước khi lưu xong mã lịch);
-- áp trạng thái theo §8.2 bằng `version`. Bài đã `published` không lùi về lỗi vì sự kiện cũ;
-- gửi lại cùng sự kiện (mã lần gửi mới) không tạo thông báo lần hai: chống trùng theo delivery + mạng + kết quả.
+Worker xử lý `publishing.webhook` `{ callbackId }`:
+- `upload_completed`: tìm delivery bằng `external_id` hoặc `request_id` (đều là `post_deliveries.id`), sau đó `job_id`; rồi đọc kết quả theo §8.2;
+- `upload_deferred`: §7.6;
+- `social_account_*`: đọc lại hồ sơ theo `profile_username`, cập nhật như §6.3;
+- không ghép được: ghi `error_code = 'UNMATCHED'`, thử lại sau; hết lượt thì cảnh báo vận hành. Sự kiện của lịch không do hệ thống tạo thì bỏ qua;
+- xong thì ghi `processed_at`. Chống thông báo trùng theo delivery + kết quả, vì gửi lại thủ công có mã mới.
 
-### 8.2. Ánh xạ kết quả
+### 8.2. Đọc kết quả
 
-| Quan sát | `post_deliveries.provider_state` |
+Nguồn duy nhất là `GET /api/uploadposts/status`, hỏi theo `job_id` nếu có, không thì theo `request_id`. `results` ở đây là **mảng**; ở câu trả lời của upload đồng bộ là đối tượng.
+
+```ts
+// infra/upload-post/result.ts: thân của GET /status → kết quả của một delivery (một mạng).
+import type { Platform } from './client.ts';
+
+export type Outcome =
+  | { state: 'waiting' }
+  | { state: 'deferred'; retryAt: string }                              // YouTube dời giờ, Upload-Post tự đăng lại
+  | { state: 'published'; postRef: string | null; postUrl: string | null } // postRef null: TikTok chưa trả mã thật
+  | { state: 'failed'; code: string }
+  | { state: 'unknown'; code: string };                                 // không được gửi lại khi chưa kiểm tra
+
+type Row = Record<string, unknown>;
+const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+
+export function readOutcome(body: Row, platform: Platform): Outcome {
+  const overall = text(body.status);
+  const rows = Array.isArray(body.results) ? (body.results as Row[]) : [];
+  const r = rows.find((row) => row.platform === platform);
+  if (!r) {
+    if (overall === 'completed' || overall === 'failed' || overall === 'retryable') return { state: 'unknown', code: 'NO_PLATFORM_RESULT' };
+    return { state: 'waiting' };
+  }
+  const code = text(r.error_code);
+  if (r.skipped === true || r.status === 'skipped') return { state: 'failed', code: 'ACCOUNT_NOT_CONNECTED' };
+  const retryAt = text(r.retry_at);
+  if (code === 'youtube_project_daily_upload_limit' && retryAt) return { state: 'deferred', retryAt };
+  // Kết quả từng mạng có thể là success: true, "Queued" khi việc chưa xong: chỉ tin khi có dấu hiệu kết thúc.
+  const rawUrl = text(r.post_url) ?? text(r.url);
+  const url = rawUrl?.startsWith('https://') ? rawUrl : null; // "Video sent to Inbox (No Public URL)" không phải URL
+  const isFinal = overall === 'completed' || overall === 'failed' || overall === 'retryable' || r.status === 'completed' || r.status === 'failed';
+  if (!isFinal && !(r.success === true && url)) return { state: 'waiting' };
+  if (r.fallback_to_inbox === true) return { state: 'failed', code: 'TIKTOK_SENT_TO_INBOX' };
+  if (r.success === true) {
+    // Chưa có URL công khai thì platform_post_id của TikTok chỉ là mã tạm: chưa lưu.
+    const ref = text(r.platform_post_id) ?? text(r.post_id);
+    return { state: 'published', postRef: platform === 'tiktok' && !url ? null : ref, postUrl: url };
+  }
+  // TikTok báo lỗi nội bộ nhưng có thể vẫn đăng sau đó.
+  if (platform === 'tiktok' && /internal error/i.test(text(r.error) ?? text(r.message) ?? '')) return { state: 'unknown', code: 'TIKTOK_INTERNAL_ERROR' };
+  return { state: 'failed', code: (code ?? 'UNRECOGNIZED').toUpperCase() };
+}
+```
+
+| Kết quả đọc được | Hệ thống làm |
 |---|---|
-| Gửi lịch trả 202 + `job_id` | `submitted` (chưa phải đã đăng) |
-| `upload_completed`, `result.success = true` | `published`, lưu `result.url`, mã bài, `published_at` |
-| `upload_completed`, `result.success = false` | `publish_failed` + lý do đã phân loại (§9); báo 8-5 |
-| HTTP 200 tổng thể | Chỉ là request được xử lý; xem kết quả **từng mạng** |
-| `pending`, `queued`, `processing` | Chưa xong; hỏi lại sau |
-| Mất phản hồi, quá hạn chờ | `outcome_unknown` (UP-D3); đối soát §8.3 |
-| TikTok trả mã tạm (`publish_id`) | Chưa phải mã bài công khai; mã thật có thể về muộn mà không có webhook mới, nên đối soát tiếp |
+| `waiting` | Giữ nguyên, hỏi lại sau |
+| `deferred` | §7.6 |
+| `published` | Lưu `external_post_ref`, `external_post_url`, `published_at`. TikTok chưa có mã thật: vẫn `published`, tiếp tục hỏi tới 24 giờ vì **không có webhook mới**; quá 24 giờ thì thôi, số liệu bài đó để trống |
+| `failed` | `failure_code`; báo 8-5 theo §9 |
+| `TIKTOK_SENT_TO_INBOX` | Bài **chưa lên**: báo tài năng mở ứng dụng TikTok để đăng hoặc bỏ nháp. Không cho đăng lại tới khi tài năng xác nhận, để khỏi có hai bài |
+| `unknown` | Giữ `unknown`, đối soát tiếp |
+| HTTP 404 (`not_found`) | §8.3 |
+
+- Bài đã `published` không lùi về lỗi vì sự kiện cũ.
+- Đọc cả `warnings`: đăng được nhưng thiếu nhãn, thiếu nhạc, bị đổi kích thước. Ghi log vận hành, không báo tài năng.
+- Các trạng thái duyệt của Upload-Post (`pending_approval`, `draft`, `approving`, `rejected`, `withdrawn`, `expired`) không được xuất hiện: hệ thống không dùng tính năng đó. Gặp thì cảnh báo vận hành.
 
 ### 8.3. Đối soát khi không rõ
 
-1. Có `job_id` thì hỏi `status` theo `job_id`, không thì theo `request_id`.
-2. Chưa thấy thì tìm trong `history` (lọc theo hồ sơ, `request_id`/`external_id`); bài tương lai thì liệt kê `schedule` có phân trang.
-3. Thấy đúng một bản ghi thì gắn vào delivery. Thấy nhiều bản ghi là sự cố trùng: báo vận hành, không tự xóa bài đã đăng.
-4. Một lần không thấy chưa chứng minh là chưa nhận. Hỏi giãn dần: chờ 5 giây, rồi 10 giây khi đang xử lý, bài hẹn giờ tới 60 giây; tối thiểu 5 giây vì kết quả có cache.
-5. Chỉ gửi lại khi còn trong 24 giờ hiệu lực của khóa, cùng khóa và cùng nội dung. Hết 24 giờ mà vẫn không rõ thì chuyển xử lý tay; **không** tự gửi bằng khóa mới.
+`publishing.reconcile { deliveryId }` chỉ đọc, nên được phép trả `retry`. Dùng cho cả ba việc: delivery `unknown`, bài quá giờ 1 giờ mà chưa có webhook, và TikTok chưa có mã thật.
 
-Webhook không tính vào hạn mức request, nên ưu tiên webhook; hỏi định kỳ chỉ để dự phòng. Không nhận kết quả sau giờ đăng 1 giờ thì hỏi Upload-Post; vẫn không rõ thì cảnh báo vận hành.
+1. Hỏi `status` theo `job_id`, không có thì theo `request_id`.
+2. Chưa thấy thì tìm trong `GET /api/uploadposts/history`, rồi liệt kê `GET /api/uploadposts/schedule` có phân trang, khớp `external_id`.
+3. Thấy đúng một bản ghi thì gắn vào delivery. Thấy nhiều bản ghi là sự cố trùng: báo vận hành, không tự xóa.
+4. Một lần không thấy chưa chứng minh là chưa nhận. Hỏi giãn dần:
+
+```ts
+// Tuổi tính từ lần gửi, hoặc từ giờ đăng nếu giờ đăng đã qua. 10 giây lúc đầu (kết quả có cache tới 8 giây), tối đa 1 giờ.
+export const reconcileDelaySeconds = (ageSeconds: number): number => Math.min(3600, Math.max(10, Math.ceil(ageSeconds / 2)));
+```
+
+   Đặt `maxAttempts = 60`, đủ cho 24 giờ.
+5. Đã tìm ít nhất ba lần không thấy, giờ đăng còn ở tương lai, và chưa quá 23 giờ từ `first_sent_at`: gửi lại **cùng khóa, cùng nội dung**. Quá 23 giờ thì chuyển xử lý tay; **không** tự gửi bằng khóa mới.
+6. `TIKTOK_INTERNAL_ERROR`: TikTok có thể đăng muộn sau khi kiểm duyệt. Hỏi tới 24 giờ; vẫn không rõ thì `failed`, và nút đăng lại phải nhắc tài năng xem trang TikTok trước.
+
+Webhook không tính vào hạn mức request, nên ưu tiên webhook; hỏi định kỳ chỉ để dự phòng.
 
 ---
 
 ## 9. Bảng lỗi
 
-Mã lỗi Upload-Post không trả thẳng ra giao diện. Lỗi phiên kết nối thường chỉ là chuỗi chữ, nên phân loại theo mẫu chuỗi đã kiểm trong POC (UP-K08).
+Mã lỗi Upload-Post không trả thẳng ra giao diện. Upload-Post có [danh mục mã lỗi](https://docs.upload-post.com/api/error-codes) ổn định: **xét `error_code` trước**, chỉ dùng mẫu chuỗi khi không có mã. Ngoài `error_code` còn có `failure_stage`, `restriction_reason`, `restricted_until`, `retry_after_seconds`.
 
-| Tình huống | Hệ thống làm | Thử lại? |
+### 9.1. Lỗi khi gọi API
+
+| Tình huống (`kind`) | Hệ thống làm | Thử lại? |
 |---|---|---|
-| 401 API key | Mở cầu dao tích hợp, báo vận hành; không bắt tài năng kết nối lại | Không (10 lần sai liên tiếp → IP bị chặn 5 phút) |
-| 403 gói / số hồ sơ / `TEAM_SEAT_SUSPENDED` | Sự cố gói; chặn đăng ký hồ sơ mới | Không |
-| 400/422 dữ liệu sai | `submit_failed`, ghi trường lỗi; sửa adapter hoặc dữ liệu | Không |
-| 429 tốc độ gọi | Chờ tới `X-RateLimit-Reset` (bộ giới hạn chung cho mọi worker) | Có, sau mốc |
-| 429 kèm `violations` (`hard_cap`, vượt số bài 24 giờ của một mạng) | Lỗi đúng mạng đó, báo 8-5; không thử lại trong 24 giờ | Không |
-| 429 `SCHEDULED_POSTS_LIMIT`, hết số upload trong tháng | Sự cố hạn mức, báo vận hành | Không |
-| 409 `IDEMPOTENCY_KEY_IN_USE` | Đợi vài giây rồi đối soát **cùng khóa** | Đối soát |
-| 5xx / quá hạn chờ khi gửi | `outcome_unknown`, đối soát | Chỉ cùng khóa |
-| Mất phiên: "session has expired", "Token expired and refresh failed", "Error validating access token", "user changed their password", "User has not authorized application", `tiktok_reconnect_required` | `social_accounts` → `reauth_required` (UP-D2), báo 8-6 một lần | Không |
-| Instagram `account_checkpoint_required` | Báo tài năng **mở Instagram** xác nhận cảnh báo bảo mật; kết nối lại không giúp | Không |
-| Instagram `account_reauth_required` (`failure_stage: precheck`) | Tự hết khi Meta thôi báo; giữ kết nối, báo nhẹ | Không |
-| Tài khoản bị mạng chặn: YouTube "account … is suspended", Instagram "restricted or inactive", TikTok `spam_risk_user_banned_from_posting` | Báo quản lý; gợi ý dừng đăng tự động của tài năng đó (7-5) | Không |
-| `account_restricted` (Upload-Post tự tạm dừng; `restriction_reason`, `restricted_until`) | Lưu theo tài khoản mạng (UP-D2); không gửi cho mạng đó tới hết hạn, hai mạng kia vẫn đăng. **Không dùng kết nối lại để lách** | Sau `restricted_until` |
-| TikTok `content_rejected` (`spam_risk`, `spam_risk_text`) | Không gửi lại nguyên bài; báo tài năng sửa chú thích qua AI (4-2) | Không |
-| Lỗi tư liệu ("Invalid image aspect ratio", "rejected the media format", "could not be fetched", "too small") | `publish_failed`; sửa tư liệu trước | Không |
-| Lỗi tạm phía mạng ("Temporary issue…", 503, "Fatal", "Rate limit reached") | Theo dõi; Upload-Post có thể đã tự thử lại | Không gửi thêm |
-| Lỗi không nhận ra (quyền riêng tư, bản quyền, nội dung trùng…) | `publish_failed` với lý do "không rõ", đưa vào đối soát tay | Không |
+| `auth`: 401 khóa API sai, 403 `api_key_ip_not_allowed` | Mở cầu dao tích hợp, báo vận hành; không bắt tài năng kết nối lại | Không (10 lần sai liên tiếp → IP bị chặn 5 phút) |
+| `account`: `*_reauth_required`, `*_reconnect_required`, `reauth_required: true`, thiếu quyền; có thể đến với mã 400, 401, 403 hoặc 409 | **Chỉ tài khoản đó**: `social_accounts` → `lost`, báo 8-6 một lần. Không mở cầu dao | Không |
+| `plan`: đủ số hồ sơ, `TEAM_SEAT_SUSPENDED`, `PROFILE_BLOCKED`, TikTok trên gói Free | Sự cố gói, báo vận hành | Không |
+| `invalid`: 400/422 dữ liệu sai | `failed`, ghi trường lỗi; sửa adapter hoặc dữ liệu | Không |
+| `rate_limited`: 429 tốc độ gọi | Chờ theo `retry_after_seconds`, `Retry-After`, rồi `X-RateLimit-Reset` (bộ giới hạn chung cho mọi worker) | Có, sau mốc |
+| `daily_cap`: 429 có `platform`, `used_last_24h`, `cap` | Lỗi đúng mạng đó, báo 8-5 | Không tự; người dùng đăng lại ở khung sau |
+| `quota`: 429 `SCHEDULED_POSTS_LIMIT`, hết số upload trong tháng | Sự cố hạn mức, báo vận hành | Không |
+| `conflict`: 409 trùng `Idempotency-Key` đang xử lý | Đối soát **cùng khóa** | Đối soát |
+| `too_late`: 409 `scheduled_post_in_progress` khi hủy | §10.1 | Không |
+| `outcome_unknown`: 5xx, quá hạn chờ khi gửi | Đối soát §8.3 | Chỉ cùng khóa |
+
+### 9.2. Lỗi trong kết quả đăng
+
+Cột "Báo": T = tài năng, Q = quản lý. Lỗi do mạng xã hội hoặc đường truyền chỉ báo tài năng (BR-POST-25 của Dexxa); vận hành luôn có log.
+
+| `error_code` | Nghĩa và cách xử lý | Báo |
+|---|---|---|
+| `account_reauth_required` | Mất phiên: `lost`, mời kết nối lại. Riêng Instagram kèm `failure_stage: precheck` sau một lần `account_checkpoint_required`: tự hết khi Meta thôi cảnh báo, giữ `connected` | T, Q |
+| `account_checkpoint_required` | Mạng đòi xác nhận bảo mật: hướng dẫn mở ứng dụng Instagram để xác nhận; kết nối lại không giúp | T |
+| `account_permission_denied` | Thiếu quyền: mời kết nối lại và cho phép đủ quyền | T |
+| `profile_platform_mapping_invalid`, kết quả `skipped` | Mạng chưa kết nối lúc tới giờ. Vì mỗi request chỉ có một mạng, trạng thái chung khi đó là `failed` | T |
+| `account_restricted` | Upload-Post tạm dừng tài khoản: lưu `restriction_reason`, `restricted_until`; không gửi mạng đó tới hết hạn, hai mạng kia vẫn đăng. **Không dùng kết nối lại để lách** | T |
+| `spam_risk_user_banned_from_posting`, YouTube "account … is suspended", Instagram "restricted or inactive" | Tài khoản bị mạng chặn: gợi ý quản lý dừng đăng của tài năng (7-5) | T, Q |
+| `content_rejected` (`spam_risk`, `spam_risk_text`) | Không gửi lại nguyên bài; mời sửa chú thích hoặc tư liệu | T |
+| `reached_active_user_cap` | TikTok hết hạn mức người dùng trong ngày; đăng lại ngày sau | T |
+| `tiktok_privacy_unavailable` | Tài khoản đổi sang riêng tư: mời mở công khai | T |
+| `tiktok_media_rejected`, `media_invalid_format` | Tư liệu sai yêu cầu của mạng | T |
+| `media_download_failed` | Upload-Post không tải được signed URL: kiểm hạn URL, báo vận hành | T |
+| `tiktok_publish_failed` | TikTok nhận rồi không đăng được. Người dùng có thể ra lệnh đăng lại | T |
+| `daily_cap_reached`, `instagram_publishing_limit_reached`, `youtube_channel_daily_limit` | Hết số bài trong ngày của tài khoản | T |
+| `youtube_project_daily_upload_limit` | §7.6 | T |
+| `youtube_api_quota_exceeded`, `platform_rate_limited`, `platform_unavailable`, `platform_integration_paused` | Lỗi tạm phía mạng hoặc Upload-Post; đăng lại sau | T |
+| `account_blocked`, `account_pending_deletion`, `profile_blocked_by_plan` | Tài khoản Upload-Post của hệ thống có vấn đề: mở cầu dao, báo vận hành ngay | T, Q |
+| `profile_not_found` | Hồ sơ mất: sự cố dữ liệu, báo vận hành, không tự tạo lại | Q |
+| Khác | `failed` với `UNRECOGNIZED`, vào xử lý tay | T, Q |
 
 `restriction_reason`:
 
@@ -606,7 +912,9 @@ Mã lỗi Upload-Post không trả thẳng ra giao diện. Lỗi phiên kết n�
 | TikTok `spam_risk_user_banned_from_posting` | 7 ngày |
 | TikTok `spam_risk_too_many_posts` | 1 giờ |
 
-Mã lỗi ứng dụng ổn định cho FE: `UPLOAD_POST_NOT_CONFIGURED`, `PUBLISHING_STOPPED`, `APPROVAL_REQUIRED`, `POST_VERSION_CONFLICT`, `NO_ELIGIBLE_DESTINATION`, `MEDIA_NOT_READY`, `PLATFORM_INPUT_INVALID`, `SCHEDULE_TIME_PASSED`, `PUBLICATION_OUTCOME_UNKNOWN`, `SOCIAL_REAUTH_REQUIRED`, `SOCIAL_ACCOUNT_HAS_SCHEDULES`, `CONNECT_ATTEMPT_EXPIRED`, `UPLOAD_POST_UNAVAILABLE`. Thông báo do FE dịch, lấy chữ từ `lib/messages.ts`.
+Không viết cứng các thời gian này: luôn lấy `restricted_until`.
+
+Mã lỗi ứng dụng cho FE (thêm vào `src/core/errors.ts`): `UPLOAD_POST_NOT_CONFIGURED`, `UPLOAD_POST_UNAVAILABLE`, `POSTING_STOPPED`, `NO_ELIGIBLE_DESTINATION`, `PLATFORM_INPUT_INVALID`, `SCHEDULE_TIME_PASSED`, `CANCEL_TOO_LATE`, `PUBLICATION_OUTCOME_UNKNOWN`, `SOCIAL_REAUTH_REQUIRED`, `SOCIAL_ACCOUNT_HAS_SCHEDULES`. Mã đã có thì dùng lại: `VERSION_CONFLICT`, `MEDIA_NOT_READY`, `SIGNATURE_INVALID`. Thông báo do FE dịch.
 
 ---
 
@@ -615,53 +923,76 @@ Mã lỗi ứng dụng ổn định cho FE: `UPLOAD_POST_NOT_CONFIGURED`, `PUBLI
 ### 10.1. Hủy một bài (SCD 7-2; quản lý ở M-09, tài năng ở T-16)
 
 - Cùng một luồng cho quản lý và tài năng; nhật ký ghi ai hủy. Tài năng chỉ hủy được bài của mình, tới trước giờ đăng ([QA] No.95, 106).
-- Sau khi hủy: bài quay về 投稿案, không tự hẹn lại; quản lý hủy thì báo tài năng ([QA] No.61, 134).
-- Bài `awaiting_approval`, 「期限切れ」 hoặc chưa gửi: hủy ở hệ thống, không gọi Upload-Post.
-- Bài đã gửi: `cancel_requested` → `DELETE /api/uploadposts/schedule/{job_id}` cho **từng delivery** → `cancelled`. Ghi nhật ký thao tác (C-03). `posts.cancel_reason = manager_cancelled` hoặc `talent_cancelled` (giá trị mới, thêm vào CHECK khi làm migration).
-- Hủy sát giờ: DELETE trả 200 vẫn chưa chứng minh bài chưa đăng. Đối soát lại; nếu đã đăng thì giữ `published` và báo "hủy không kịp". Không gọi xóa bài đã đăng để che.
-- DELETE trả 404: đối soát `status`/`history` (có thể đã chạy hoặc sai mã); không mặc định đã hủy.
-- Lỗi hủy: `cancel_failed`, bài vẫn hiện "đã hẹn", cho thử lại.
+- Sau khi hủy: bài quay về 投稿案 (bản nháp), xóa `scheduled_at`, không tự hẹn lại; quản lý hủy thì báo tài năng ([QA] No.61, 134).
 
-### 10.2. Dừng đăng tự động của một tài năng (SCD 7-5)
+Trong một giao dịch, với từng delivery chưa có kết quả cuối:
 
-1. Trong một giao dịch: đặt `stopped = true`, tăng `epoch` (UP-D6), tạo `domain_operations` `publishing.stop`, ghi nhật ký. Mọi lệnh gửi mới của tài năng đó bị từ chối (`PUBLISHING_STOPPED`) ngay sau khi commit.
-2. Delivery chưa gửi: hủy ở hệ thống. Delivery `submitted` hoặc `outcome_unknown`: tạo lệnh hủy như §10.1.
-3. Quét danh sách lịch ở Upload-Post theo hồ sơ để bắt lịch đã gửi mà mất phản hồi. Không xóa lịch không do hệ thống tạo.
-4. Lệnh dừng chỉ xong khi mọi delivery có kết quả rõ; màn quản trị hiện số bài chưa hủy được.
-5. Mở lại: chỉ mở cổng, **không** khôi phục bài đã hủy. `cancel_reason = auto_posting_paused`.
+| Delivery | Làm |
+|---|---|
+| `pending`, `first_sent_at` trống | → `cancelled`, không gọi Upload-Post |
+| `pending` đã có `first_sent_at`, `submitted`, `unknown` | → `cancel_requested`, ghi `publishing.cancel { deliveryId }` |
 
-Trong lúc dừng, AIコーチ vẫn nhắn và tạo bản nháp.
+Worker xử lý `publishing.cancel`. Chưa có `provider_job_ref` thì đối soát để tìm trước. Có rồi thì gọi `DELETE /api/uploadposts/schedule/{job_id}`:
 
-**Dừng hệ thống** (bảo trì, sự cố): trước khi tắt worker, chạy `publishing.stop` cho mọi tài năng có lịch, chờ có kết quả hủy, rồi mới tắt. Tắt VPS mà chưa hủy thì Upload-Post vẫn đăng đúng giờ. Hủy nhiều tài năng không nguyên tử: không báo "đã dừng hết" khi còn lịch chưa hủy xong.
+| Trả về | Làm |
+|---|---|
+| 200 | Đọc lại `status`: chưa đăng thì `cancelled`; đã đăng thì `published` |
+| 409 `scheduled_post_in_progress` (đang đăng, đã đăng, hoặc còn dưới 60 giây) | **Không hủy được nữa**. Chờ kết quả đăng thật |
+| 404 | Đối soát `status`/`history`; không mặc định là đã hủy |
+| Mất mạng, 5xx | Gọi lại được: hủy hai lần không gây hại |
+
+- Bài chỉ về `draft` khi mọi delivery đã `cancelled`. Có mạng đã đăng thì bài theo kết quả thật và báo "hủy không kịp ở <mạng>".
+- Màn hình ẩn nút hủy khi còn dưới 2 phút tới giờ đăng của mạng sớm nhất. Đây chỉ là gợi ý cho người dùng; quyết định vẫn ở kết quả của `DELETE`.
+- Không gọi xóa bài đã đăng để che. Upload-Post cũng không xóa được bài Instagram và TikTok qua API.
+
+### 10.2. Dừng đăng của một tài năng (SCD 7-5; [QA] No.60)
+
+**Khi dừng**, trong cùng giao dịch của `setPostingStop` (`src/modules/talent-admin/posting-stop.ts`):
+1. `is_posting_stopped = true`, ghi nhật ký (đã có).
+2. Mọi bài `scheduled` của tài năng: hủy như §10.1, bài về `draft`, báo tài năng.
+
+**Trong lúc dừng:** AIコーチ (trợ lý AI) vẫn nhắn và tạo bản nháp; tài năng vẫn chấp nhận bài được, bài thành `on_hold` (停止中のため保留, giữ chờ vì đang dừng), không lập delivery. Tới giờ mà vẫn dừng: `not_posted`, lý do `stopped`.
+
+**Khi mở lại:** bài `on_hold` còn kịp giờ thì `scheduled` và gửi. Bài đã bị hủy lúc dừng **không** tự khôi phục; tài năng chấp nhận lại.
+
+Hai tình huống sát nhau đã được khóa bằng trạng thái delivery, không cần thêm cột đếm:
+- worker chưa ghi `first_sent_at`: lệnh dừng đổi delivery thành `cancelled`, lệnh ghi của worker khớp 0 hàng và không POST;
+- worker đang POST: delivery thành `cancel_requested`, worker lưu `job_id` rồi ghi `publishing.cancel` (§7.5).
+
+Quản trị hiện số delivery còn `cancel_requested` hoặc `unknown`; chưa về 0 thì chưa báo "đã dừng xong".
+
+Công tắc này có áp cho tài khoản văn phòng không: chờ chốt (UP-Q02, §16).
+
+**Dừng hệ thống** (bảo trì, sự cố): trước khi tắt worker, hủy lịch của mọi tài năng và chờ có kết quả, rồi mới tắt. Tắt VPS mà chưa hủy thì Upload-Post vẫn đăng đúng giờ. Bảo trì ngắn thì không cần hủy: Upload-Post tự đăng, webhook được gửi lại.
 
 ### 10.3. Đăng lại bài lỗi (SCD 8-5)
 
-- Chỉ khi người dùng ra lệnh (tài năng hoặc quản lý). Không bao giờ tự động.
-- Chỉ các mạng lỗi, một lần đăng mới với `generation` mới (UP-D3) và khóa chống trùng mới. Giờ mới do AI chọn ở khung đăng kế tiếp.
-- Có hai cách:
-  - (a) gửi lại như delivery mới;
-  - (b) `POST /api/uploadposts/posts/retry`: chỉ đăng lại mạng lỗi, dùng lại tư liệu cũ.
+- Chỉ khi người dùng ra lệnh (tài năng ở T-17 hoặc quản lý ở M-09). Không bao giờ tự động.
+- Chỉ các mạng `failed`: thêm hàng delivery mới với `attempt_no` + 1, `operation_id` mới. Giờ mới do AI chọn ở khung đăng kế tiếp. Delivery cũ giữ nguyên làm lịch sử.
+- **Gửi như delivery mới, không dùng `posts/retry`:** bản gốc luôn còn trong Supabase Storage, còn `posts/retry` lỗi `retry_media_expired` khi Upload-Post đã xóa tư liệu, sinh `request_id` khác và phải theo dõi riêng.
+- Không cho đăng lại khi mạng đó còn delivery `unknown`, `submitted` hoặc `cancel_requested`.
+- `TIKTOK_INTERNAL_ERROR`, `TIKTOK_SENT_TO_INBOX`: hỏi tài năng đã xem trang TikTok chưa rồi mới cho đăng lại.
 
-  Chọn sau POC (UP-K07). Không dùng (b) khi delivery còn `outcome_unknown`.
-- Upload-Post có kiểm nội dung gần giống trong 48 giờ trên cùng tài khoản và mạng, nhưng trang của họ (17/12) ghi kiểm này **đang tắt** và không từ chối bài. Không dựa vào nó; nếu sau này bị từ chối vì trùng thì báo cụ thể, không thử vòng.
+### 10.4. Tạm nghỉ và rút khỏi hệ thống
 
-### 10.4. Rút khỏi hệ thống (退会, SCD 7-3)
-
-- Đổi sang 退会 → cùng luồng dừng từng tài năng (§10.2), `cancel_reason = talent_ended`.
-- Xóa hồ sơ Upload-Post (`DELETE /api/uploadposts/users`) chỉ sau khi mọi lịch đã hủy xong, để thôi tính phí. Số liệu và bài trong DB xóa theo việc xóa sau 6 tháng (P-18), không xóa lúc ngừng.
+- 一時停止 (tạm nghỉ) và 利用終了/退会 (kết thúc sử dụng) đều hủy mọi lịch như §10.1 (S5-04). Bài về `draft`. Mở lại sau tạm nghỉ không tự hẹn lại.
+- Kết thúc sử dụng: xóa hồ sơ Upload-Post (`DELETE /api/uploadposts/users`) chỉ sau khi mọi delivery có kết quả cuối, để thôi tính phí. Số liệu và bài trong DB xóa theo việc xóa sau 6 tháng, không xóa lúc ngừng.
+- Tạm nghỉ thì giữ hồ sơ, vì xóa là mất kết nối cả ba mạng.
 
 ---
 
 ## 11. Số liệu (SCD 8-7, 8-9, 3-10, 8-1)
 
 - Lệnh `metrics.collect` một lần mỗi ngày cho mỗi tài năng, khóa `(tài năng, ngày giờ Nhật)`; chạy trước lượt đề xuất chủ đề buổi sáng. Lỗi một mạng không bỏ số của hai mạng kia; lần sau lấy lại.
-- Ghi `follower_snapshots`, `post_metric_snapshots` (giữ nguyên tên chỉ số gốc). Thiếu số là `null` kèm lý do, **không phải 0**. Không coi `reach` = `views`.
+- Ghi `follower_snapshots`, `post_metric_snapshots` (chỉ 5 cột `views`, `likes`, `comments`, `saves`, `shares`). Thiếu số là `null` kèm lý do, **không phải 0**. Không coi `reach` = `views`.
+- Tài khoản mất phiên vẫn có thể trả HTTP 200, với `success: false` và "Reauth required" **bên trong khóa của mạng đó**: ghi `null`, chuyển tài khoản sang `lost`.
+- Số liệu ở Upload-Post mất sau 30 ngày (BR-DATA-06), nên không được bỏ lỡ nhiều ngày liền.
 
 | Số liệu | Nguồn |
 |---|---|
-| Người theo dõi Instagram, YouTube (YouTube là người đăng ký kênh) | `GET /api/analytics/{profile_username}` |
+| Người theo dõi Instagram, YouTube (YouTube là người đăng ký kênh) | `GET /api/analytics/{profile_username}?platforms=instagram,youtube` (`platforms` **bắt buộc**) |
 | Người theo dõi TikTok | **Không có** ở trang thống kê; lấy `followers_daily` của `GET /api/uploadposts/audience` (chỉ TikTok, tối đa 60 ngày, ngày cuối trước hôm nay) |
-| Số liệu từng bài | `GET /api/uploadposts/post-analytics/{request_id}` (cache 5 phút) |
+| Số liệu từng bài | `GET /api/uploadposts/post-analytics/{request_id}`, `request_id` = `post_deliveries.id` (cache 5 phút) |
 | Khung giờ tương tác (8-9) | `GET /api/uploadposts/best-times` (`profile_username`, `platform`, `timezone=Asia/Tokyo`): `best_times`, `by_hour`, `by_day_hour`, `confidence`, `warnings`; cache 24 giờ. YouTube chỉ có theo ngày. Instagram cần ≥ 100 người theo dõi |
 | Số lần upload đã dùng trong tháng | `GET /api/uploadposts/me` → `api_usage.count`; cảnh báo khi tới 80% |
 
@@ -679,11 +1010,12 @@ Số liệu theo trang công bố của Upload-Post; kiểm lại khi chọn gó
 | Giới hạn | Giá trị | Hệ thống làm |
 |---|---|---|
 | Request API theo gói | Basic 60/phút (300/10 phút); Professional 100 (500); Advanced 200 (1.000); Business 500 (2.500); mỗi hồ sơ +2/phút (+10/10 phút); trần 1.000/phút, 5.000/10 phút | Bộ giới hạn chung trong DB; đọc `X-RateLimit-*`; không suy hạn mức từ tên gói |
-| Bài mỗi tài khoản mạng trong 24 giờ trượt | Instagram 50, TikTok 15 (tính chung mọi ứng dụng đăng qua API; thêm trần 6 bài/phút), YouTube 30. Chỉ bài thành công bị tính; bài hẹn giờ được kiểm lại lúc tới giờ | Đọc `violations` trả về, không viết cứng con số |
+| Bài mỗi tài khoản mạng trong 24 giờ trượt | Instagram 50, TikTok 15 (tính chung mọi ứng dụng đăng qua API; thêm trần 6 bài/phút), YouTube 30. Chỉ bài thành công bị tính; bài hẹn giờ được kiểm lại lúc tới giờ | Đọc `cap`, `used_last_24h` trả về, không viết cứng con số |
+| Video YouTube mỗi ngày, **chung cho mọi khách của Upload-Post** | Không công bố con số; đặt lại 17:00 giờ Nhật (mùa hè 16:00) | §7.6 |
 | Lịch chờ mỗi tài khoản Upload-Post | Basic 20.000, Professional 30.000, Advanced 40.000, Business 50.000 (chỉ tính bài hẹn xa hơn 15 phút). Mỗi lịch giữ trước 1 lượt upload cho mỗi mạng; hủy trước giờ thì trả lại lượt (gói trả phí: không giới hạn lượt) | `SCHEDULED_POSTS_LIMIT` → sự cố hạn mức |
 | Nội dung trùng | Kiểm gần giống 48 giờ cùng hồ sơ, cùng mạng: **đang tắt**, không từ chối bài. Upload y hệt (cùng hồ sơ, mạng, mã băm nội dung) trong "một khoảng ngắn" trả lại request cũ. Gửi lại cùng `Idempotency-Key` trong 24 giờ nhận lại việc cũ **kể cả khi nội dung khác**; trùng khóa đang xử lý → 409 | Khóa gắn đúng một delivery, không dùng lại cho nội dung khác |
-| Chữ | Instagram 2.200 ký tự, ≤ 30 hashtag, ≤ 20 lần gắn @; TikTok 2.200 đơn vị UTF-16; YouTube tiêu đề 100, mô tả 5.000 | Kiểm trước khi gửi; không tự cắt |
-| Video | Instagram MP4/MOV ≤ 300 MB, 3 giây – 15 phút; TikTok 3 giây – 10 phút | §7.4 |
+| Chữ | Instagram 2.200 ký tự, ≤ 30 hashtag, ≤ 20 lần gắn @; TikTok video 2.200 đơn vị UTF-16, TikTok ảnh 4.000 (mô tả) và 90 (tiêu đề); YouTube tiêu đề 100, mô tả 5.000 | Kiểm trước khi gửi; không tự cắt |
+| Tư liệu | Video: Instagram MP4/MOV ≤ 300 MB, 3 giây – 15 phút; TikTok 3 giây – 10 phút. Ảnh: Instagram ≤ 8 MB; TikTok JPEG/WebP ≤ 20 MB, ≤ 35 ảnh | §7.4 |
 
 Gói (giá công bố ngày 17/12/2026, chưa thuế; trả năm rẻ hơn):
 
@@ -703,15 +1035,17 @@ Gói (giá công bố ngày 17/12/2026, chưa thuế; trả năm rẻ hơn):
 
 - Đưa API key, profile JWT hay token mạng xã hội ra trình duyệt, log, fixture, PR.
 - Log URL đăng nhập (`authorize_url`), URL tải có chữ ký, email, toàn bộ chú thích.
-- Gửi Upload-Post một bài (hay một mạng của bài) đang chờ duyệt hoặc 「期限切れ」 chưa duyệt, dính từ cấm, ngoài `posts.destinations`, khi công tắc dừng của tài năng đang bật, hoặc lịch mới khi đã quá tháng đầu chờ thanh toán.
-- Tự đăng lại bài lỗi; đổi `Idempotency-Key` để vượt chống trùng; gửi POST mới khi delivery đang `outcome_unknown`.
+- Gửi Upload-Post một bài đang chờ duyệt hoặc 「期限切れ」 (hết hạn) chưa duyệt, dính từ cấm, ngoài danh sách mạng đã chọn, khi đang dừng đăng, hoặc lịch mới khi đã quá tháng đầu chờ thanh toán.
+- Tự đăng lại bài lỗi hoặc bài YouTube đang bị dời; đổi `Idempotency-Key` để vượt chống trùng; gửi POST mới khi delivery đang `unknown`.
 - Bỏ `scheduled_date` để "đăng ngay" khi giờ đã qua (trừ delivery được duyệt sau 「期限切れ」, §7.1).
 - Đặt trần số bài/ngày trong mã.
-- Lấy HTTP 200 tổng thể làm kết quả của cả ba mạng.
+- Coi `success: true` là đã lên bài mà chưa qua `readOutcome` (§8.2).
+- Coi mọi 401 là khóa API hỏng: một tài khoản mất phiên sẽ làm dừng cả hệ thống.
 - Tin `connect_status` trên URL trả về mà không đọc lại hồ sơ.
-- Parse JSON webhook trước khi kiểm chữ ký; trả 200 trước khi ghi bền hộp thư.
+- Parse JSON webhook trước khi kiểm chữ ký; trả 200 trước khi ghi bền `provider_callbacks`; lưu email, tiêu đề, chú thích từ webhook.
 - Dùng kết nối lại để lách tạm dừng của Upload-Post hay của mạng.
-- Gọi `PATCH` lịch, xóa bài đã đăng, xóa hồ sơ khi còn lịch chưa hủy xong; cho ngắt tài khoản mạng còn lịch.
+- Gọi `PATCH` lịch, `posts/retry`, xóa bài đã đăng, xóa hồ sơ khi còn lịch chưa hủy xong; cho ngắt tài khoản mạng còn lịch.
+- Gắn nhạc qua API, bật nhãn quảng cáo, khi UP-Q06 và UP-Q08 chưa chốt.
 - Tắt worker hoặc VPS để "dừng đăng" mà chưa hủy lịch ở Upload-Post.
 - Tắt trigger chặn ghi để thử; chạy ca UP với tài khoản mạng xã hội thật của tài năng khi chưa được phép.
 
@@ -721,21 +1055,23 @@ Gói (giá công bố ngày 17/12/2026, chưa thuế; trả năm rẻ hơn):
 
 | Bước | Việc | Xong khi |
 |---|---|---|
-| 1 | POC với tài khoản thử (UP-K01〜K11, §15) | Có kết quả ghi theo CK §4, đã lược dữ liệu nhạy cảm |
-| 2 | Migration UP-D1〜D6 + bật ghi bảng đăng bài | `npm run db:diff` sạch; test TH quyền và ràng buộc |
-| 3 | `infra/upload-post` (client, form, webhook) + đồ giả | CK §2 qua với `fetch` giả |
-| 4 | Hồ sơ + Connect API + màn kết nối | CK UP-I01〜I06 |
-| 5 | Webhook + hộp thư + đối soát | CK UP-I07〜I11 |
-| 6 | Lập delivery + gửi lịch (要確認 trước; tài khoản văn phòng qua M-17; 自動投稿 sau P-12); duyệt từng mạng, 「期限切れ」 và đăng ngay sau duyệt | CK UP-I12〜I17 |
-| 7 | Hủy, dừng, 退会 | CK UP-I18〜I21 |
-| 8 | Số liệu | CK UP-I22〜I24 |
-| 9 | Đăng lại bài lỗi | CK UP-I25, UP-I26 |
+| 1 | `infra/upload-post` (client, form, webhook, result) + đồ giả | CK §2 qua với `fetch` giả. Không cần khóa API |
+| 2 | Migration §4.2 | Test TH quyền và ràng buộc |
+| 3 | Hồ sơ + Connect API + màn kết nối | CK UP-I01〜I06 |
+| 4 | Webhook + `provider_callbacks` + đối soát | CK UP-I07〜I11, UP-I27〜I30 |
+| 5 | Lập delivery + gửi lịch (要確認 trước; tài khoản văn phòng; 自動投稿) | CK UP-I12〜I17 |
+| 6 | Hủy, dừng, tạm nghỉ, kết thúc | CK UP-I18〜I21, UP-I31〜I33 |
+| 7 | Đăng lại bài lỗi | CK UP-I25, UP-I26 |
+| 8 | Số liệu, kiểm bản quyền Instagram | CK UP-I22〜I24, UP-I34 |
+| 9 | Thử với tài khoản thật (UP-K01〜K12, §15) | Có kết quả ghi theo CK §4, đã lược dữ liệu nhạy cảm |
+
+Bước 9 cần khóa API và tài khoản thử ba mạng (OI-375). Có sớm thì làm ngay, song song từ bước 1. **Chưa xong bước 9 thì không bật `UPLOAD_POST_PUBLISHING_ENABLED` ở production.**
 
 Tiêu chí xong chung:
 - không có bí mật ở FE, log, mã nguồn;
 - gửi lặp hoặc worker sập giữa chừng không tạo bài thứ hai;
 - bài chờ duyệt không có lịch ở Upload-Post; bài ảnh không gửi YouTube;
-- kết quả độc lập từng mạng;
+- kết quả độc lập từng mạng; một tài khoản hỏng không ảnh hưởng tài năng khác;
 - dừng và hủy không báo xong trước khi có bằng chứng;
 - số thiếu không thành 0.
 
@@ -746,13 +1082,45 @@ Tiêu chí xong chung:
 | Mã | Kiểm chứng | Dùng cho |
 |---|---|---|
 | UP-K01 | Kết nối cả ba mạng trên máy tính, PWA iPhone, Android; hủy, lỗi, đóng tab | §6 |
-| UP-K02 | Instagram cá nhân; YouTube nhiều kênh; TikTok riêng tư/công khai; `account_moved` | §6.3 |
-| UP-K03 | Lịch tương lai: Upload-Post chép tư liệu lúc nhận hay lúc đăng; signed URL hết hạn sau khi gửi | §7.4 |
-| UP-K04 | Trường chú thích của bài ảnh cho Instagram và TikTok; bài nhiều ảnh | §7.2 |
+| UP-K02 | Instagram cá nhân; YouTube nhiều kênh; TikTok riêng tư/công khai; `account_moved`; `capabilities` thật của từng mạng | §6.3, §7.2 |
+| UP-K03 | Lịch tương lai bằng signed URL hết hạn trước giờ đăng; video HEVC của iPhone; video WebM | §7.4 |
+| UP-K04 | Chú thích của bài ảnh TikTok dài hơn 90 ký tự gửi qua `tiktok_description`, không có `title`; Instagram qua `instagram_description`; bài nhiều ảnh | §7.2 |
 | UP-K05 | Quá hạn chờ hoặc sập sau POST: `Idempotency-Key` + `request_id` có đủ đối soát không | §8.3 |
-| UP-K06 | Hủy trước giờ và hủy sát giờ; hủy nhiều bài | §10 |
-| UP-K07 | `posts/retry` so với gửi mới: mã mới, tư liệu, chống trùng 48 giờ | §10.3 |
-| UP-K08 | Đủ bốn sự kiện webhook; chuỗi lỗi mất phiên thật của từng mạng | §8.1, §9 |
+| UP-K06 | Hủy trước giờ 1 giờ, 90 giây, 30 giây; hủy nhiều bài; mã 409 thật | §10.1 |
+| UP-K07 | Gửi lại một bài lỗi như delivery mới: có bị coi là trùng không | §10.3 |
+| UP-K08 | Đủ năm sự kiện webhook; `error_code` thật khi mất phiên của từng mạng | §8.1, §9 |
 | UP-K09 | Số liệu từng mạng, `audience`, `best-times` với tài khoản thật | §11 |
 | UP-K10 | Gói tối thiểu cho Connect API; hạn mức thật cho 100 hồ sơ | §12 |
 | UP-K11 | Quy định giao diện đăng thẳng của TikTok (chọn quyền riêng tư, cho sửa chữ trước khi đăng, tài khoản do một nhóm quản lý): rủi ro hạn chế bài hoặc tài khoản khi đăng qua Upload-Post | §1, §7.2 |
+| UP-K12 | Reel có và không có nhạc: kết quả kiểm bản quyền; tài khoản Nhật có `audio` không, có cần Trang Facebook không; bài hát bị gỡ trước giờ đăng | §7.7 |
+
+`upload_deferred` và `fallback_to_inbox` không tạo được theo ý muốn: chỉ thử bằng dữ liệu giả, và ghi lại payload thật khi gặp lần đầu.
+
+---
+
+## 16. Việc chờ quyết định
+
+Cột "Tạm làm" là cách agent làm trong lúc chờ. Không coi đó là quyết định đã chốt.
+
+| Mã | Câu hỏi | Hỏi ai | Tạm làm |
+|---|---|---|---|
+| UP-Q01 | Đăng ký hồ sơ Upload-Post lúc bấm kết nối lần đầu (OI-379) hay lúc sang 利用中? | Dexxa | Lúc bấm kết nối (§6.1) |
+| UP-Q02 | Công tắc dừng đăng có áp cho tài khoản văn phòng không? (OI-379 giả định là không) | Dexxa | Không áp, theo OI-379 |
+| UP-Q03 | Duyệt **theo từng mạng** ([QA] No.162) hay theo bài (S5-08)? DB thật chỉ duyệt theo bài: `posts.status` và `post_reviews` không có cột mạng | Dexxa, khách | Theo bài, đúng DB thật. Chốt theo mạng thì phải thêm cột mạng vào `post_reviews` và trạng thái duyệt vào delivery |
+| UP-Q04 | Bài đã hẹn của tài năng chờ thanh toán: vẫn đăng ([QA] No.151) hay không đăng ([QA] No.63, 86)? (OI-377) | Khách | Vẫn đăng, theo bản mới hơn |
+| UP-Q05 | Bài YouTube buổi sáng, trưa có được phép bị dời sang tối không (§7.6)? | Khách | Chấp nhận bị dời, báo tài năng |
+| UP-Q06 | Bài quảng cáo (案件): ai bật nhãn, ở màn nào? | Khách | Không gửi nhãn; tài năng tự ghi trong chú thích |
+| UP-Q07 | Có thêm ô xác nhận quyền dùng nhạc khi tải video không (§7.7)? | Khách | Chưa làm màn và cột |
+| UP-Q08 | Có gắn nhạc thư viện của Instagram, TikTok qua API không? Bài của tài năng có phải mục đích thương mại không? Nên hỏi chuyên gia pháp lý | Khách | Không gắn nhạc |
+
+---
+
+## 17. Nguồn
+
+Đọc ngày 23/12/2026:
+- Upload-Post: [mã lỗi](https://docs.upload-post.com/api/error-codes), [webhook](https://docs.upload-post.com/api/webhooks), [trạng thái](https://docs.upload-post.com/api/upload-status), [hạn mức YouTube](https://docs.upload-post.com/guides/youtube-upload-limit), [hạn mức người dùng TikTok](https://docs.upload-post.com/guides/reached-active-user-cap-error), [nhạc Instagram](https://docs.upload-post.com/api/instagram-audio), [nhãn quảng cáo](https://docs.upload-post.com/guides/paid-partnership).
+- Meta: [API âm thanh Instagram](https://developers.facebook.com/documentation/instagram-platform/content-publishing/audio-api), [quy định về nhạc](https://www.facebook.com/legal/music_guidelines).
+- TikTok: [thư viện nhạc thương mại](https://www.tiktok.com/legal/page/global/commercial-music-library-user-terms/en), [xác nhận sử dụng nhạc](https://www.tiktok.com/legal/page/global/music-usage-confirmation/en).
+- YouTube: [Shorts ba phút](https://support.google.com/youtube/answer/15424877?hl=en), [thư viện âm thanh](https://support.google.com/youtube/answer/3376882?hl=en).
+
+Tên màn hình, S5-xx, OI-xxx, BR-xxx, STATE.xxx là mã của kho `ai-talent-os-docs`.

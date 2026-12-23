@@ -1,0 +1,17 @@
+--- be-21/src/ai-core/context.ts	2026-12-23 10:38:53.000000000 +0000
++++ be-B/src/ai-core/context.ts	2026-12-23 11:10:11.422826720 +0000
+@@ -245,7 +245,13 @@
+     name: r.name,
+     sortOrder: r.sort_order,
+     version: r.version,
+-    body: async () => new TextDecoder().decode(await storage.read(r.storage_path)),
++    body: async () => {
++      const text = new TextDecoder().decode(await storage.read(r.storage_path));
++      if (r.scope !== 'global') return text;
++      const old = '- あいさつや日常の短い会話には、一言で応じる。';
++      if (!text.includes(old)) throw new Error('experiment: global line not found');
++      return text.replace(old, '- 日常の話（食べたもの、出かけた先、仕事や練習のことなど）には、中身に具体的に反応して、もう少し聞くか、投稿のアイデアにつなげる。あいさつだけのときは短く返す。');
++    },
+   }));
+   if (override) {
+     const tried = await overrideEntry(db, talentId, override);

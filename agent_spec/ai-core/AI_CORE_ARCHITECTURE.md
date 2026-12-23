@@ -4,7 +4,7 @@
 
 | Thành phần | Vai trò với AI Core |
 |---|---|
-| Tiến trình `api` (Hono) | REST và SSE cho Talent ([API_DESIGN.md](API_DESIGN.md)), webhook fal.ai. Ghi tin nhắn, tạo run, đẩy job; **không gọi model** |
+| Tiến trình `api` (Hono) | REST và SSE cho Talent ([API_DESIGN.md](API_DESIGN.md)), webhook fal.ai. Ghi tin nhắn, tạo run, đẩy job; **không gọi model**, trừ「試してみる」 của Manager ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §11, chờ duyệt US-25 G-3) |
 | Tiến trình `worker` | Hai hàng đợi BullMQ, gọi OpenAI, chạy công cụ, vòng kiểm video, dọn log. Giữ các bí mật `OPENAI_API_KEY`, `SUPABASE_MCP_TOKEN`, `FAL_KEY` |
 | Postgres (Supabase) | Nguồn sự thật: tin nhắn, run, chủ đề, bài đăng, video, đề xuất, tin tức, log đọc. Runtime dùng role `talent_runtime` |
 | Redis | Hàng đợi, khóa mỗi Talent, transcript trong ngày, sự kiện SSE, chống gửi lặp, lịch kiểm video |
@@ -124,7 +124,7 @@ Biến môi trường (đọc thẳng `process.env`, không qua schema env chung
 |---|---|---|---|
 | `ENABLE_AI_CORE` | tắt | api, worker | `true` mới gắn route và consumer |
 | `ENABLE_POST_SCHEDULE` | tắt | api, worker | `true` mới cho đặt/huỷ lịch; Sprint 3 tắt ([FLOW_AND_CARDS.md](FLOW_AND_CARDS.md) §2) |
-| `OPENAI_API_KEY` | — | worker | Bắt buộc |
+| `OPENAI_API_KEY` | — | worker | Bắt buộc. `api` chỉ cần khi có「試してみる」 (chờ duyệt US-25 G-3) |
 | `AI_COACH_MODEL` | — | worker | Model hội thoại, bắt buộc (đã chạy với `gpt-6-luna`) |
 | `AI_TASK_MODEL` | = `AI_COACH_MODEL` | worker | Model cho tin tức và phân tích ảnh |
 | `AI_TASK_CONCURRENCY` | 6 | worker | Số job song song của hàng `ai-tasks` (§8) |
@@ -183,54 +183,31 @@ Redis mất dữ liệu thì: transcript mở lại từ Postgres (một lần t
 ## 9. Triển khai
 
 - Cùng ảnh Docker cho `api` và `worker`; worker cần `ffmpeg`/`ffprobe`.
-- Bí mật của worker để ở file env riêng của worker (`.env.worker`), không đưa cho `api`.
+- Bí mật của worker để ở file env riêng của worker (`.env.worker`), không đưa cho `api`. Ngoại lệ duy nhất, khi US-25 G-3 được duyệt: `OPENAI_API_KEY` và `AI_COACH_MODEL` cho「試してみる」.
 - Thứ tự lần đầu: áp migration ([DATABASE_DESIGN.md](DATABASE_DESIGN.md) §3) bằng login owner → `npm run ai:sql-schema` (sinh lại mô tả bảng nếu schema khác) → bật `ENABLE_AI_CORE=true` ở cả hai → khởi động lại.
 - Webhook fal.ai cần đường HTTPS công khai tới `api` (`/api/v1/webhooks/fal`); không có thì để trống `FAL_WEBHOOK_BASE_URL`, worker tự hỏi fal mỗi 10 giây.
 
 ## 10. Phía Manager
 
-Việc Manager được làm qua AI: [README.md](README.md) mục "Phía Manager".
+Hai phần khác nhau, đừng trộn:
 
-### 10.1. Dùng lại gì của AIコーチ, khác gì
-
-| Phần | Dùng lại | Khác ở phía Manager |
+| Phần | Model chạy ở đâu | Tài liệu |
 |---|---|---|
-| Gọi model | `llm.ts` `runTurn`, `runTask`; `store:false`; không gửi nội dung lên trace ([AI_RUNTIME_DESIGN.md](AI_RUNTIME_DESIGN.md)) | Prompt riêng `MANAGER_PROMPT` ([PROMPTS.md](PROMPTS.md) §9), không dùng `PROMPTS.md` |
-| Hàng đợi, khóa, SSE | `agent-interactive`, nhịp tim run, kênh sự kiện | Khóa và transcript theo `managerId`, không theo `talentId` |
-| `sql_read` | `sql-read.ts` chế độ `open`, `supabase-mcp.ts`, `db_read_logs` ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §5) | Bỏ luật 6–7 (một talent), giữ luật 8 (cột ẩn) ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.2) |
-| Lệnh ghi | Command handler dùng chung với màn hình M-08, M-15/M-16 và module Bài đăng | Không tự viết đường ghi riêng cho AI |
-| Đề xuất | `business_proposals` (`channel='manager_chat'`) | Không hết hạn, xác nhận khi đối tượng đã đổi thì hỏi lại (`database-design/12` §5.4) |
-| Giai đoạn, nút | Không có | Không có `flow.ts`, `allowedActions`, `<guide>`; chỉ có thẻ đề xuất ([TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.1) |
-| Từ cấm | `ng-words.ts` | Câu trả lời cho Manager không lọc; chỉ kiểm nội dung sẽ đăng (bài của tài khoản văn phòng) và, nếu khách muốn, chỉ thị (README, V6) |
-| Trí nhớ dài hạn | Không dùng | Không có `memories.md` cho Manager |
+| Chat trên màn quản trị (M-17) và「試してみる」 (M-16) | OpenAI API, trong worker (M-17) và `api` (「試してみる」) | [MANAGER_DESIGN.md](MANAGER_DESIGN.md), đầy đủ: luồng, công cụ, API, bố cục mã |
+| ChatGPT của Manager qua `/mcp` | ChatGPT của Manager. Hệ thống không gọi OpenAI, chỉ cung cấp công cụ | [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6; làm sau, chờ khách trả lời (README, V2) |
 
-Prompt Manager là prompt riêng ([PROMPTS.md](PROMPTS.md) §9), không ghép từ các phần của prompt Talent.
-
-### 10.2. Kiến trúc
+Dùng lại từ phía Talent: `llm.ts` (`runTurn`, `store:false`, trace không nội dung), hàng `agent-interactive`, nhịp tim run, SSE, lọc bí mật. **Không** dùng: `flow.ts`, `allowedActions`, `<guide>`, transcript Redis, khóa Talent, `memories.md`, prompt Talent (trừ「試してみる」).
 
 ```mermaid
 flowchart LR
   AD[Màn quản trị M-17] -- REST/SSE --> API[api]
-  CG[ChatGPT của Manager] -- OAuth + /mcp --> API
+  API -- "câu cố định: 保存して / 予約して / やめる" --> CMD[lệnh ghi]
   API -- job manager_chat --> R[(Redis)] --> W[worker]
   W -- Agents SDK --> OAI[OpenAI]
-  W -- công cụ Manager --> CORE[manager-core]
-  API -- công cụ /mcp --> CORE
-  CORE --> PG[(Postgres)] & ST[(Storage)]
+  W -- chỉ đề xuất --> PG[(Postgres)]
+  CMD --> PG & ST[(Storage)]
+  CG[ChatGPT của Manager] -- OAuth + /mcp --> API
   API -- sql_read qua cổng nội bộ --> W -- execute_sql chỉ đọc --> MCP[Supabase MCP]
 ```
 
-- **M-17**: giống chat của Talent. API ghi tin, tạo run, đẩy job; worker gọi model và chạy công cụ.
-- **`/mcp`**: ChatGPT là model. Hệ thống không gọi OpenAI, không có prompt, chỉ cung cấp công cụ. `/mcp` chạy trong API; OAuth, `mcp_grants`, hạn mức theo [chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md](../chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md) §4–§5, §9.
-- **`sql_read` của `/mcp`**: token Supabase MCP chỉ ở worker, nên API gọi cổng nội bộ `POST /internal/sql-read` của worker (mạng nội bộ, `WORKER_INTERNAL_TOKEN`). Thân request: `{ managerId, mcpGrantId, query }`.
-
-Bố cục mã đề xuất, trong `src/ai-core/manager/`:
-
-| File | Việc |
-|---|---|
-| `manager-core.ts` | Công cụ đọc dùng chung (`talent_search`, `context_read`, `instruction_read`, `sql_read`) và kiểm tham số. Nhận `actor = { managerId, channel, conversationId?, runId?, mcpGrantId? }` |
-| `manager-tools.ts` | Công cụ của M-17 cho Agents SDK: phần đọc + `*_prepare` + `proposal_confirm` + `ui_show` |
-| `mcp-tools.ts` | Công cụ của `/mcp`: phần đọc + `profile_update`, `instruction_update` (ghi ngay sau khi ChatGPT hỏi) |
-| `manager-runner.ts` | Một lượt M-17: dựng lịch sử, gọi `runTurn`, lưu tin AI |
-| `manager-prompt.ts` | `MANAGER_PROMPT`, `MANAGER_PROMPT_VERSION` |
-| `manager-routes.ts` | REST và SSE của M-17 ([API_DESIGN.md](API_DESIGN.md) §8) |
+`/mcp` chạy trong `api`; OAuth, `mcp_grants`, hạn mức theo [chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md](../chatgpt-mcp-spec/HUONG_DAN_TICH_HOP_VI.md) §4–§5, §9. Token Supabase MCP chỉ ở worker, nên `sql_read` của `/mcp` đi qua cổng nội bộ `POST /internal/sql-read` của worker (mạng nội bộ, `WORKER_INTERNAL_TOKEN`), thân request `{ managerId, mcpGrantId, query }`. Mã của `/mcp`: `src/ai-core/manager/mcp-tools.ts`.

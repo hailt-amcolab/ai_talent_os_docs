@@ -25,7 +25,7 @@ const agent = new Agent({
   toolUseBehavior: stopAtTools ? (_, results) => /* ok:true của công cụ trong stopAtTools → isFinalOutput */ : undefined,
   outputType: outputSchema ? { type: 'json_schema', name, strict: true, schema } : undefined, // tác vụ
   modelSettings: {
-    store: false, parallelToolCalls: false, reasoning: { effort: 'low' },
+    store: false, parallelToolCalls: false, reasoning: { effort: 'medium' }, // chat: 'medium' từ 23/12/2026 (PROMPTS.md §12.5); việc nền vẫn 'low'
     providerData: { prompt_cache_key: cacheKey },
     text: { verbosity: 'low' },        // chỉ chat
     maxTokens: 1200,                    // chỉ chat
@@ -79,6 +79,8 @@ Trả `{ ok:true, json: JSON.parse(output_text), responseId, tokens }` hoặc `{
 | `scheduled_message` | `ai-tasks` | `runThreadTurn`, JSON `MESSAGE_SCHEMA` | Cả gói + `<task kind="scheduled_message" band>` | tin theo khung giờ |
 | `daily_news` | `ai-tasks` | `runTask` + `web_search`, `effort:'medium'`, hạn gấp đôi | `<task kind="daily_news">` + danh sách nhóm | `daily_news` |
 | `media_analysis` | `ai-tasks` | `runTask` với ảnh/khung hình, `effort:'low'` | Ảnh | `media_assets.ai_*` |
+| `manager_chat` | `agent-interactive` | `runTurn` + công cụ theo đối tượng | [MANAGER_DESIGN.md](MANAGER_DESIGN.md) §5.4 | `manager_ai_messages`, `business_proposals` |
+| `instruction_test` | Không qua hàng đợi, chạy trong request | `runTurn`, không công cụ, JSON `INSTRUCTION_TEST_SCHEMA` | Gói ngữ cảnh + chỉ thị đang soạn ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §11) | Không ghi gì ngoài `ai_runs` và nhật ký xem |
 
 ## 4. Vòng đời run
 
@@ -133,6 +135,7 @@ Mọi văn bản không đáng tin (dữ liệu, tin nhắn, tên, tóm tắt) �
 | `news` | `<data name="news">` | Tin hôm nay của các danh mục của Talent; không có thì nhóm chung. Dòng `- 「tiêu đề」 tóm tắt (url)` | 2.000 ký tự |
 | `agency_instructions` | `<agency_instructions>` | Các chỉ thị đang bật, thứ tự Talent → danh mục (theo `sort_order`) → toàn bộ; mỗi cái `<instruction scope="…" name="<tên danh mục>" version="N">nội dung</instruction>`; nội dung đọc từ Storage | 1.000 ký tự mỗi chỉ thị |
 | `profile` | `<data name="profile" version="N" isMinor="true|false">` | `プロフィール:` `方向性:` `趣味・特技:` `将来の目標:` `口調:` (hồ sơ, định hướng, sở thích, mục tiêu tương lai, giọng nói); `isMinor` = ngày sinh trong 18 năm gần nhất (JST) | 6.000 ký tự |
+| `notes` | `<data name="notes">` | Ghi chú bổ sung của Manager về Talent này (`talent_notes`, cũ trước): `- <nội dung>`, không kèm mã. **Thêm khi làm M-17** ([MANAGER_DESIGN.md](MANAGER_DESIGN.md) §7.3), dòng prompt ở [PROMPTS.md](PROMPTS.md) §11 | 4.000 ký tự, giữ phần mới nhất |
 | `goals` | `<data name="goals">` | Mỗi SNS (`instagram`, `tiktok`, `youtube`) có mục tiêu hoặc có số đo: `instagram: 目標 10,000（期限 2027-03-31） / 現在 2,430（7日で +120） / 達成率 24%`; mục tiêu mặc định 10.000; chưa có số đo → `現在 不明` | — |
 | `results_7d` | `<data name="results_7d">` | Mỗi bài có lượt đăng trong 7 ngày (theo `published_at`, không có thì `scheduled_at`): `ngày loại「30 ký tự đầu caption」 instagram: 閲覧 N いいね N コメント N 保存 N / tiktok: 失敗 (mã)` — số đo mới nhất mỗi lượt đăng | 3.000 ký tự |
 | `ng_words` | `<data name="ng_words">` | Mảng JSON các từ cấm | — |
@@ -191,14 +194,14 @@ Mọi văn bản không đáng tin (dữ liệu, tin nhắn, tên, tóm tắt) �
 4. Bỏ nhóm có `categoryId` lạ; `INSERT INTO daily_news (day, category_id, items[{title, summary, source_url}], ai_run_id) ON CONFLICT (day, category_id) DO NOTHING`.
 5. Xong (thành công hay lỗi) → tạo run `daily_themes` cho Talent (trường `input.forTalent` trong bản demo; bản thật: mọi Talent đến lượt).
 
-**`daily_themes`** (lượt hội thoại, §5) → JSON `{due, themes[], message:{send, body}}`:
+**`daily_themes`** (lượt hội thoại, §5) → JSON `{due, themes[], message:{body}}`:
 
 - `themesOutput`: `due` true thì đúng 3 chủ đề (tiêu đề 1–100, lý do ≤ 300, `newsUrl` hoặc null), false thì 0.
 - `due` → một `batch_id` mới, 3 dòng `theme_suggestions` (vị trí 1–3, `suggested_on` hôm nay, `ai_run_id`) trong một giao dịch, ghi bằng `ON CONFLICT (talent_id, suggested_on, position) DO NOTHING`: hôm nay đã có lô (run chạy lại) thì không thêm lô thứ hai, tin buổi sáng dùng lô có sẵn.
-- `message.send` → ghi tin `coach` `origin_kind='scheduled'` với thẻ `kpi` (luôn) và `theme_pick` (khi hôm nay có lô chủ đề và `choose_theme` được phép); rồi đặt `lastMsgId` của hội thoại = tin này (`advanceThread`), để lượt chat sau không coi nó là tin mới.
+- `message` → luôn ghi tin `coach` `origin_kind='scheduled'` (code quyết định việc gửi, AI chỉ viết nội dung; `body` rỗng là lỗi, chạy lại) với thẻ `kpi` (luôn) và `theme_pick` (khi hôm nay có lô chủ đề và `choose_theme` được phép); rồi đặt `lastMsgId` của hội thoại = tin này (`advanceThread`), để lượt chat sau không coi nó là tin mới.
 - JSON hỏng/khuôn sai → `failed TASK_OUTPUT_INVALID`. Chấp nhận JSON bọc trong khối ```` ```json ````.
 
-**`scheduled_message`** → `{send, body}` (≤ 1000 ký tự), áp như phần tin nhắn ở trên.
+**`scheduled_message`** → `{body}` (1–1000 ký tự), áp như phần tin nhắn ở trên.
 
 **`media_analysis`**
 
@@ -247,34 +250,8 @@ Ai tạo run `media_analysis`: API sau khi tải lên; worker sau khi gắn vide
 
 ## 13. Hội thoại của Manager (M-17)
 
-### 13.1. Hội thoại và lịch sử
-
-- Mỗi Manager có một hội thoại đang mở: `app_private.ai_conversations` với `kind='manager'`, `manager_id`. Nút "hội thoại mới" đóng dòng cũ (`closed`) và mở dòng mới.
-- Tin lưu ở `public.manager_ai_messages` (`sender` = `manager` hoặc `ai`); ảnh đính kèm lưu ở `manager_ai_message_attachments` (chỉ cho bài của tài khoản văn phòng). Không sửa, không xóa. Thời hạn giữ: chữ 1 năm, ảnh/video 3 tháng ([v0.6] mục 扱うデータ).
-- Lịch sử gửi cho model: tối đa 30 tin gần nhất của hội thoại đang mở, lấy từ DB. Không dùng transcript Redis theo ngày như Talent, vì Manager không có "ngày làm việc".
-  `ponytail:` cắt theo số tin; khi hội thoại dài làm vượt ngữ cảnh thì thêm tóm tắt (`kind='conversation_summary'` đã có trong `ai_runs`).
-- Khóa: một lượt chạy cùng lúc cho mỗi Manager, khóa Redis `aic:mlock:<managerId>`. Đang chạy mà gửi tin nữa → `409 RUN_IN_PROGRESS`.
-- Không có tin chủ động: AI chỉ trả lời khi Manager gửi.
-
-### 13.2. Một lượt
-
-1. `POST /api/v1/admin/ai-chat/messages` `{ text, attachmentIds? }`. Quyền `requireManager` (đã đăng nhập, đã qua TOTP, còn hiệu lực).
-2. API lưu tin Manager, tạo `ai_runs` (`kind='manager_chat'`), đẩy job vào `agent-interactive`.
-3. Worker dựng đầu vào:
-   - lịch sử (§13.1);
-   - khối `<session managerId=… now=…>`;
-   - khối `<data name="pending_proposals">`: các đề xuất `pending` của hội thoại;
-   - ảnh đính kèm (link ký tạm).
-4. `runTurn` với `MANAGER_PROMPT` và công cụ ở [TOOLS_AND_COMMANDS.md](TOOLS_AND_COMMANDS.md) §6.1. Không dùng `flow.ts`.
-5. Lưu tin AI kèm `ui_blocks` (thẻ đề xuất, thẻ kết quả). Phát SSE như phía Talent.
+[MANAGER_DESIGN.md](MANAGER_DESIGN.md) §4–§7: hội thoại theo đối tượng, một lượt AI, cổng xác nhận do code giữ.
 
 ## 14. 「試してみる」 ở M-16
 
-Không phải chat, chạy như tác vụ một lần (`ai_runs.kind='instruction_test'`):
-
-1. `POST /api/v1/admin/ai-instructions/test` `{ scope, scopeId?, text, talentId }`. Không lưu gì ngoài `ai_runs` ([TĐ] AC-2-5-05).
-2. Dựng gói ngữ cảnh của talent đã chọn như AIコーチ. Thay chỉ thị cùng phạm vi bằng `text` đang soạn.
-3. Gọi `runTask` với prompt Talent ([PROMPTS.md](PROMPTS.md) §1) và một khối `<task kind="instruction_test">`. Yêu cầu trả JSON `{ reply, draft: { caption, hashtags[] } }`, không công cụ.
-4. Trả về để màn hình hiện ở ❻. Ghi `manager_view_logs` cho talent đó.
-
-Prompt Talent đổi thì kết quả thử đổi theo, nên tính phiên bản theo `PROMPT_VERSION.talent`.
+[MANAGER_DESIGN.md](MANAGER_DESIGN.md) §11.

@@ -1,0 +1,55 @@
+--- be-21/src/ai-core/llm.ts	2026-12-23 10:38:53.000000000 +0000
++++ be-fix/src/ai-core/llm.ts	2026-12-23 11:17:20.304829770 +0000
+@@ -75,6 +75,8 @@
+   input: AgentInputItem[];
+   /** Cache key per talent, for cache accounting. */
+   cacheKey: string;
++  /** Only the blocks marked with `promptCacheBreakpoint` are written to the cache; the default also writes the end of the prompt. */
++  cacheMode?: 'explicit';
+   /**
+    * Secrets that must never reach the talent (the API key and the keys the caller holds). A secret in the reply,
+    * streamed or final, stops the run and fails the turn with SECRET_IN_OUTPUT.
+@@ -278,7 +280,7 @@
+         store: false,
+         parallelToolCalls: false,
+         reasoning: { effort: o.effort },
+-        providerData: { prompt_cache_key: o.cacheKey },
++        providerData: { prompt_cache_key: o.cacheKey, ...(o.cacheMode && { prompt_cache_options: { mode: o.cacheMode } }) },
+         ...(o.verbosity && { text: { verbosity: o.verbosity } }),
+         ...(o.maxTokens && { maxTokens: o.maxTokens }),
+         ...(o.toolChoice && { toolChoice: o.toolChoice }),
+@@ -635,9 +637,10 @@
+ export function classify(error: unknown): string {
+   if (error instanceof MaxTurnsExceededError) return 'MODEL_LIMIT_REACHED';
+   if (error instanceof ModelRefusalError) return 'MODEL_REFUSED';
+-  const err = error as { status?: number; code?: string; error?: { code?: string }; name?: string } | null;
++  const err = error as { status?: number; code?: string; type?: string; error?: { code?: string; type?: string }; name?: string } | null;
+   const code = err?.code ?? err?.error?.code;
+-  if (code === 'insufficient_quota' || code === 'billing_hard_limit_reached') return 'QUOTA_EXHAUSTED';
++  // The type covers every spend limit (the code changes: api_key_spend_limit_exceeded...); a streamed error has no status.
++  if ((err?.type ?? err?.error?.type) === 'insufficient_quota' || code === 'insufficient_quota' || code === 'billing_hard_limit_reached') return 'QUOTA_EXHAUSTED';
+   if (code === 'content_policy_violation' || code === 'content_filter') return 'MODEL_REFUSED';
+   const status = err?.status;
+   if (status === 401 || status === 403) return 'MODEL_AUTH';
+--- be-21/src/ai-core/scheduled-messages.ts	2026-12-23 10:38:53.000000000 +0000
++++ be-fix/src/ai-core/scheduled-messages.ts	2026-12-23 11:17:20.304829770 +0000
+@@ -315,7 +315,8 @@
+   const text = [...parts.day, ...parts.turn].map((part) => part.block).concat(task, sessionBlock(talentId, now)).join('\n\n');
+   const input: AgentInputItem[] = [
+     { role: 'system', content: talentPromptOf(config) } as AgentInputItem,
+-    { role: 'user', content: text } as AgentInputItem,
++    // The static prompt ends here and is the same for every talent, so all runs of a band read one cache entry.
++    { role: 'user', content: [{ type: 'input_text', text: 'ここから下は、このタレントのデータと今回の仕事。', promptCacheBreakpoint: { mode: 'explicit' } }, { type: 'input_text', text }] } as AgentInputItem,
+   ];
+   await db.$executeRaw`
+     UPDATE app_private.ai_runs SET conversation_id = ${conversation.id}::uuid, model = ${config.model ?? null}
+@@ -329,7 +330,8 @@
+       name: 'task_scheduled_message',
+       talentId,
+       input: items,
+-      cacheKey: 'scheduled_message:' + talentId,
++      cacheKey: 'scheduled_message',
++      cacheMode: 'explicit',
+       secrets: [...config.secrets],
+       ngWords,
+       effort: 'low',
