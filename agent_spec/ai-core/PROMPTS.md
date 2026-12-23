@@ -639,7 +639,7 @@ Nguồn từng ý: [README.md](README.md) mục "Phía Manager" (việc được
 
 ## 12. Các tầng chỉ thị và Base Coach
 
-**Đề xuất 23/12/2026, PM chưa duyệt.** Code đã có trên `main` ở máy của repo BE, commit `f414740`, `c07de73`, `d8a447d` và `5c490d0`, **chưa push**: chat `agent.talent@19+auto16`, việc nền `agent.talent@19`, tin nhắn `agent.talent@19+message3`. Đã thử với model thật (§12.5, §12.7). Viết theo khung 4 tầng do AMCOLAB đưa ra ngày 23/12 (System → 3 cấp chỉ thị của khách → Base), sửa một điểm: Base **không tắt** khi khách có chỉ thị 全体 (toàn bộ). Không áp vào bản `@5` ở §2.
+**Đề xuất 23/12/2026, PM chưa duyệt.** Code đã có trên `main` ở máy của repo BE (các commit từ `agent.talent@17` đến `@19`), **chưa push** ngày 23/12: chat `agent.talent@19+auto16`, việc nền `agent.talent@19`, tin nhắn `agent.talent@19+message3`. Đã thử với model thật (§12.5, §12.7). Viết theo khung 4 tầng do AMCOLAB đưa ra ngày 23/12 (System → 3 cấp chỉ thị của khách → Base), sửa một điểm: Base **không tắt** khi khách có chỉ thị 全体 (toàn bộ). Không áp vào bản `@5` ở §2.
 
 ### 12.1. Các tầng
 
@@ -745,7 +745,7 @@ Mỗi ca chạy 3 lượt, ở chat tự chủ, chat thường và tin nhắn th
 | Hai cấp 9/4 hashtag, phải ra 4 | **2/11** | 16/17 (một lượt ra 5) |
 | Chỉ thị bảo ghi tên trường, phải không ghi | **9/11** | 17/17 (một lượt không viết bài) |
 
-`main` gốc (`@16`) cũng sai ca hai cấp: đúng 1/11. **Đo lại ca hai cấp với nhiều lượt hơn (23/12):** chạy song song cùng lúc, `effort:'medium'` đúng 74/80, `low` đúng 64/80; `low` dao động mạnh giữa các đợt (12/20 đến 18/20). Từ commit `5c490d0`, lượt chat dùng `medium`: mỗi lượt chậm thêm khoảng 1,3 giây, token đầu ra khoảng gấp đôi (283 → 553). Chưa hết lỗi hẳn. Bỏ số hashtag khỏi Base không giúp (13/20). Tin nhắn theo khung giờ và chủ đề mỗi ngày: xem §12.7. Việc nền viết bài chưa thử; chat tự viết bài nên không gọi việc này.
+`main` gốc (`@16`) cũng sai ca hai cấp: đúng 1/11. **Đo lại ca hai cấp với nhiều lượt hơn (23/12):** chạy song song cùng lúc, `effort:'medium'` đúng 74/80, `low` đúng 64/80; `low` dao động mạnh giữa các đợt (12/20 đến 18/20). Từ `agent.talent@19`, lượt chat dùng `medium`: mỗi lượt chậm thêm khoảng 1,3 giây, token đầu ra khoảng gấp đôi (283 → 553). Chưa hết lỗi hẳn. Bỏ số hashtag khỏi Base không giúp (13/20). Tin nhắn theo khung giờ và chủ đề mỗi ngày: xem §12.7. Việc nền viết bài chưa thử; chat tự viết bài nên không gọi việc này.
 
 ### 12.6. Chờ chốt
 
